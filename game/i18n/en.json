@@ -1309,5 +1309,13 @@
   "Klima: kahler Fels, Wind": "Climate: bare rock, wind",
   "Leben: keine, ein Jägerwrack kühlt noch ab": "Life: none, a hunter wreck is still cooling",
   "Gefahr: steile Schlucht, Brände am Wrack": "Danger: steep canyon, fires at the wreck",
-  "Fund: Flugschreiber und Waffe eines Jägers": "Find: a hunter's flight recorder and weapon"
+  "Fund: Flugschreiber und Waffe eines Jägers": "Find: a hunter's flight recorder and weapon",
+
+  "PROTOKOLL KOPIEREN": "COPY LOG",
+  "KOPIERT – IM CHAT EINFÜGEN": "COPIED – PASTE IN CHAT",
+  "KOPIEREN FEHLGESCHLAGEN": "COPY FAILED",
+  "%d Protokolle kopiert – jetzt im Chat einfügen": "%d logs copied – paste them into the chat",
+  "ALLE PROTOKOLLE KOPIEREN": "COPY ALL LOGS",
+  "1 Protokoll kopiert – jetzt im Chat einfügen": "1 log copied – paste it into the chat",
+  "Kopieren fehlgeschlagen": "Copy failed"
 }

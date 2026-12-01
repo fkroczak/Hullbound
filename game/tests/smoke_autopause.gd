@@ -53,6 +53,18 @@ func _process(_delta: float) -> bool:
 	screen.run.result = "verloren"
 	screen._show_run_over()
 	check(str(screen.banner.text).contains("run-"), "Run-Ende ohne Protokoll: " + str(screen.banner.text))
+	check(screen.banner.autowrap_mode != TextServer.AUTOWRAP_OFF, "Ende-Banner bricht lange Zeilen nicht um")
+	check(screen.log_button != null and screen.log_button.visible, "Run-Ende ohne Knopf zum Kopieren des Protokolls")
+	check(screen.log_button.get_index() > screen.banner.get_index(), "Kopier-Knopf liegt unter dem Banner")
+	check(RunLog.latest_file() == screen._log_file, "Neuestes Protokoll ist nicht das gerade geschriebene")
+	var exported := RunLog.export_text(screen._log_file)
+	check(JSON.parse_string(exported) is Dictionary and not exported.contains("\n"), "Protokoll-Export kein einzeiliges JSON")
+	screen._on_log_button()
+	var bundle: Variant = JSON.parse_string(RunLog.export_all_text())
+	check(bundle is Dictionary and (bundle.runlogs as Array).size() == RunLog.files().size() \
+		and str(bundle.runlogs.back().file) == screen._log_file.get_file(), "Bündel aller Protokolle falsch")
+	check(RunLog.copy_all_to_clipboard() == RunLog.files().size(), "Alle Protokolle kopieren meldet falsche Anzahl")
+	check(screen.log_button.label != Loc.t("PROTOKOLL KOPIEREN"), "Kopier-Knopf meldet nichts")
 	for f in DirAccess.get_files_at(RunLog.dir):
 		DirAccess.remove_absolute(RunLog.dir.path_join(f))
 	print("Auto-Pause-Rauchtest: %d Fehler" % failures)

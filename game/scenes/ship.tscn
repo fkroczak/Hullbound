@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://scripts/view/map_view.gd" id="18_map"]
 
 [sub_resource type="StyleBoxFlat" id="BannerBg"]
+content_margin_left = 12.0
+content_margin_right = 12.0
 bg_color = Color(0.027, 0.031, 0.059, 0.72)
 
 [node name="Ship" type="Node2D"]
@@ -204,6 +206,7 @@ theme_override_styles/normal = SubResource("BannerBg")
 text = "Sieg"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
 
 [node name="EventDialog" type="Control" parent="HUD"]
 visible = false
