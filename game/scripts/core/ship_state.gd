@@ -840,9 +840,10 @@ func add_weapon(weapon_id: String) -> bool:
 	return false
 
 
-## Eingebaute Waffe ins Lager. Falsch, wenn das Lager voll ist.
+## Eingebaute Waffe ins Lager. Falsch, wenn das Lager voll ist oder es die letzte eingebaute Waffe
+## wäre (ohne Waffe bliebe im nächsten Kampf nur die Flucht).
 func store_weapon(idx: int) -> bool:
-	if idx < 0 or idx >= weapons.size() or stored_weapons.size() >= Upgrades.weapon_storage():
+	if idx < 0 or idx >= weapons.size() or weapons.size() <= 1 or stored_weapons.size() >= Upgrades.weapon_storage():
 		return false
 	stored_weapons.append(weapons[idx].id)
 	weapons.remove_at(idx)

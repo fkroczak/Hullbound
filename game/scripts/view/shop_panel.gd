@@ -147,7 +147,7 @@ func _draw_supplies(area: Rect2) -> void:
 		var card := Rect2(area.position.x, y, area.size.x, 22)
 		_card(card)
 		HudStyle.icon(self, card.position + Vector2(6, 8), "fuel" if o.has("fuel") else "hull", HudStyle.COLOR_FUEL if o.has("fuel") else HudStyle.COLOR_OK)
-		HudStyle.text(self, card.position + Vector2(18, 14), o.text, HudStyle.COLOR_TEXT, card.size.x - BTN_W - 24)
+		HudStyle.text(self, card.position + Vector2(18, 14), o.text, HudStyle.COLOR_WARN if o.get("last_fuel", false) else HudStyle.COLOR_TEXT, card.size.x - BTN_W - 24)
 		_cost_button(Rect2(card.end.x - BTN_W - 3, y + 3, BTN_W, 16), o.cost, o.enabled, "supply", i)
 		y += 25.0
 	if run.shop_goods().get("battery", false) and ship.get_system("batterie") == null:
