@@ -93,3 +93,26 @@ Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`
 | Spielstand | Version 7 (`module_rooms`, `bot_stock`, Händlermodule) | Neue Daten | `save_game.gd` |
 
 **Offen:** Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben; Gegner-Teleporter als eigener Raum im Sprite (artgen).
+
+## Prolog und Planetenkarte
+
+| Entscheidung | Warum | Ändern in |
+| --- | --- | --- |
+| Prolog in zwei Teilen: begehbare Planetenkarte Keth-4, danach an Bord (Energie, Türen, Kampf, Sprung, Karte) | Vorgabe „begehbare Karte“ und „Prolog ersetzt Tutorial“; die Schiffsschritte des alten Tutorials bleiben erhalten | `scripts/planet_screen.gd` (`STEPS`), `TutorialCoach.SHIP_STEPS` |
+| An der Rettungskapsel werden die Bordtätigkeiten geübt: Brand vor der Luke löschen, verklemmte Luke aufbrechen, Leck in der Kapsel flicken (danach strömt Luft nach), Heilen an einer Medkit-Station am Landeplatz | Nutzerwunsch; dieselben Befehle wie an Bord | `data/planets/keth4.json` (`*`, `+`, `X`, `H`, `air_rect`) |
+| Reihenfolge erzwungen durch die Karte: Der Brand liegt auf der einzigen Kachel vor der Luke, Ssael liegt hinter Luke und Leck | Erst wenn Brand gelöscht und Luke offen ist, erreicht man sie (Wunsch); kein Sonderskript nötig | `keth4.json` |
+| Regeln wie im Schiff: Feuerschaden, Löschtempo, Flickzeit, Ersticken, Medbay-Heilung (Stufe 2) und Aufbrechzeit kommen aus den Konstanten von `ShipState` | Lernen auf dem Planeten gilt an Bord; ShipState selbst ist an Räume, Systeme und Energie gebunden, darum eigene schlanke Logik mit denselben Zahlen | `PlanetState` (Konstantenblock) |
+| Vereinfachungen gegenüber dem Schiff: Feuer breitet sich nicht aus und hängt nicht von der Luft ab; Luft gibt es nur im Innenraum der Kapsel (draußen atembar); Giftgas 8 LP/s für Atmende | Prolog soll lesbar bleiben; Planeten-Ereignisse im Run können das später verschärfen | `PlanetState` |
+| Im Prolog stirbt niemand (mindestens 1 LP); der Countdown (75 s) endet nur mit Warnung | Ein Einstieg, der scheitern kann, frustriert | `PlanetState.protected`, `planet_screen.gd` (`ALARM_TIME`) |
+| Verletzungen vom Planeten kommen mit an Bord, aber mindestens 60 % LP | Beim Test kam eine Figur mit 1 LP in den Kampf und starb; Folgen ja, Tod im Prolog nein | `Prolog.MIN_HP_SHARE` |
+| Erster Gegner: neuer **Jäger-Späher** (Hülle 10, ein Pulslaser, ein Schildbalken), Kampf beginnt erst mit dem Hinweis „Feindkontakt“; die Nachbarknoten sind ruhig | Passt zur Story (Jäger-Alarm), schwach genug für den Einstieg; kein zufälliger zweiter Kampf | `data/ships/jaeger_spaeher.json`, `scripts/core/prolog.gd`, `RunState.scripted_enemy` |
+| Menüpunkt PROLOG statt TUTORIAL; beim allerersten Start ohne Spielstand ein Kasten „Prolog spielen / Überspringen“ (Merker `user://prolog.json`) | Vorgabe | `title_screen.gd`, `Game.prolog_offered` |
+| Planetenkarten aus Zeichenraster; Zufallskarten aus Bausteinen (Start, je 2 Mittelstücke aus Gas/Höhle/Wrack/Kristalle, Ziel) mit garantiertem Durchgang (Test über 30 Seeds) | Vorbereitung für Planeten-Ereignisse im Run (Mischform); noch nicht im Run eingebaut | `data/planets/blocks.json`, `PlanetState.generate` |
+| Grafik prozedural im View mit Farben der festen Palette, Crew und Ssael aus den vorhandenen Sprites (Veyari liegend), Schiff als verkleinerte Schiffsgrafik | Schneller als neue Sprites über `tools/artgen`, sieht im Stil passend aus; bei Bedarf später durch Sprites ersetzen | `scripts/view/planet_view.gd` |
+| Story: Lexikon-Reiter GESCHICHTE mit 16 Fragmenten (Prolog, drei Logbücher von Ssael Varen als Fundstücke, abgefangener Jäger-Funk, je Sektor 2–4, drei Bosse, zwei Enden). Sektor-Fragmente schalten sich beim Erreichen des Sektors frei; Boss- und End-Fragmente sind angelegt, ihre Freischaltung gehört zu den Bossen und zum Finale | Nutzerwunsch „Story erweitern“; Fragmente bleiben über Runs hinweg | `data/story.json`, `ship_screen._discover`, GDD „Prolog und Story-Bogen“ |
+| Verschwörung: Auf dem Kristall stehen auch Namen aus dem Konkordat (Direktor Hal-Imre, eine Werft des Konkordats beliefert die Jäger) | Gibt den Bossen und dem Finale eine Entscheidung mit Gewicht (übergeben oder zerstören) | `data/story.json` |
+| Lexikon mit vier Reitern: Reiter schmaler (56 px), „Entdeckt x/y“ nur, wenn daneben Platz ist | GESCHICHTE und TECHNIK (Entern) beide behalten | `codex_view.gd` |
+
+Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten- und Prolog-Tests am Ende) und `xvfb-run godot --path game --script res://tests/drive_prolog.gd -- <ordner>` spielt den ganzen Prolog automatisch durch und speichert Bildschirmfotos (Beispiele in `docs/bilder/prolog/`).
+
+**Offen:** Planeten-Ereignisse im Run mit begehbaren Stufen; Freischaltung der Boss- und End-Fragmente; eigene Sprites für Kapsel, Gas und Medkit; Musik eigens für den Prolog (jetzt „Signal im Nebel“, ab dem Alarm „Schatten der Jäger“).

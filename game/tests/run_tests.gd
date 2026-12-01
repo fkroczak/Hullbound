@@ -2427,3 +2427,126 @@ func test_modules_survive_save_and_load() -> void:
 		check(loaded.ship.get_system("teleporter").capacity == 2, "Teleporterstufe falsch")
 		check(loaded.ship.systems.has("droiden") and loaded.ship.bot_stock == 1, "Droiden-Bay oder Bots falsch")
 	SaveGame.clear()
+
+
+# --- Prolog und Planetenkarte ---
+
+
+func _prolog_planet() -> PlanetState:
+	var p := PlanetState.load_json("res://data/planets/keth4.json")
+	p.protected = true
+	for n in ["Mara Voss", "Jonas Reil", "Ilka Brandt"]:
+		p.add_crew(CrewMember.new(n, "mensch", Vector2i.ZERO))
+	return p
+
+
+## Lässt die Zeit laufen, bis `done` wahr ist (höchstens `limit` Sekunden). Wahr bei Erfolg.
+func _run_planet(p: PlanetState, done: Callable, limit := 60.0) -> bool:
+	var t := 0.0
+	while t < limit:
+		p.update(0.1)
+		t += 0.1
+		if done.call():
+			return true
+	return false
+
+
+func test_prolog_map_is_valid() -> void:
+	var p := _prolog_planet()
+	check(p.validate().is_empty(), "Prolog-Karte: %s" % ", ".join(p.validate()))
+	check(p.size == Vector2i(26, 12), "Prolog-Karte hat %s Kacheln" % p.size)
+	check(p.starts.size() == 3 and not p.ship_tiles.is_empty() and p.targets.has("person"), "Start, Landeplatz oder Ssael fehlt")
+	check(p.fires.size() == 1 and p.doors.size() == 1 and p.breaches.size() == 1 and p.medkits.size() == 1, "Brand, Luke, Leck oder Medkit fehlt")
+	check(p.pickups.size() == 3, "3 Logbuch-Fundstücke erwartet")
+	for id: String in p.pickups.values():
+		check(not Codex.story(id).is_empty(), "Fundstück ohne Story-Fragment: %s" % id)
+	check(not p.has_air(), "Kapsel sollte am Anfang kaum Luft haben")
+
+
+func test_planet_capsule_needs_fire_door_and_breach() -> void:
+	var p := _prolog_planet()
+	var m := p.crew[0]
+	var person: Vector2i = p.targets["person"]
+	check(p.find_path(m.tile, person + Vector2i.LEFT).is_empty(), "Ssael ohne geöffnete Luke erreichbar")
+	# Neben den Brand stellen: löschen
+	check(p.order_move(m, Vector2i(19, 8)), "Kein Weg neben den Brand")
+	check(_run_planet(p, func() -> bool: return p.fires.is_empty()), "Brand nicht gelöscht")
+	check(p.fires_out == 1, "Gelöschter Brand nicht gezählt")
+	# Vor die Luke: aufbrechen
+	check(p.order_move(m, Vector2i(19, 7)), "Kein Weg vor die Luke")
+	check(_run_planet(p, func() -> bool: return p.doors.is_empty()), "Luke nicht aufgebrochen")
+	# Aufs Leck: flicken, danach strömt Luft nach
+	check(p.order_move(m, Vector2i(21, 8)), "Kein Weg zum Leck")
+	check(_run_planet(p, func() -> bool: return p.breaches.is_empty() and p.has_air()), "Leck nicht geflickt oder keine Luft")
+	check(p.order_move(m, person), "Laufbefehl auf Ssael (blockiert) sollte daneben enden")
+	check(_run_planet(p, func() -> bool: return p.someone_near("person")), "Ssael nicht erreicht")
+	check(m.hp >= 1.0, "Geschützte Figur gestorben")
+
+
+func test_planet_hazards_and_medkit() -> void:
+	var p := _prolog_planet()
+	var human := p.crew[1]
+	human.tile = Vector2i(16, 4)  # mitten im Gas
+	var bot := CrewMember.new("K-7", "androide", Vector2i(17, 4))
+	p.crew.append(bot)
+	p.update(1.0)
+	check(human.hp < human.max_hp, "Gas schadet Atmenden nicht")
+	check(bot.hp == bot.max_hp, "Gas schadet Androiden")
+	human.tile = p.medkits[0]
+	var before := human.hp
+	p.update(1.0)
+	check(human.hp > before, "Medkit-Station heilt nicht")
+	human.hp = 5.0
+	human.tile = Vector2i(16, 4)
+	p.update(5.0)
+	check(human.hp >= 1.0 and p.crew.has(human), "Im Prolog darf niemand sterben")
+	p.protected = false
+	p.update(5.0)
+	check(not p.crew.has(human) and p.lost.has(human), "Ohne Schutz stirbt man im Gas")
+
+
+func test_planet_all_aboard_and_alarm() -> void:
+	var p := _prolog_planet()
+	check(not p.all_aboard(), "Startplätze zählen nicht als an Bord")
+	for m in p.crew:
+		check(p.order_move(m, p.ship_tiles[0]), "Kein Weg zum Schiff")
+	check(_run_planet(p, func() -> bool: return p.all_aboard()), "Crew kommt nicht an Bord")
+	p.alarm = 2.0
+	p.update(3.0)
+	check(p.alarm == 0.0, "Countdown läuft nicht ab")
+
+
+func test_planet_generated_maps_are_valid() -> void:
+	for seed_value in range(1, 31):
+		var p := PlanetState.generate(seed_value, 2)
+		check(p != null and p.validate().is_empty(), "Erzeugte Karte %d: %s" % [seed_value, ", ".join(p.validate()) if p else "null"])
+		check(p.size.x == 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
+	var a := PlanetState.generate(7, 2)
+	var b := PlanetState.generate(7, 2)
+	check(a.terrain == b.terrain, "Gleicher Seed, andere Karte")
+
+
+func test_story_fragments() -> void:
+	var ids := Codex.story_ids()
+	check(ids.size() >= 10, "Zu wenige Story-Fragmente")
+	for id in ids:
+		var d := Codex.story(id)
+		for key in ["title", "text", "hint", "chapter"]:
+			check(str(d.get(key, "")) != "", "Story %s ohne %s" % [id, key])
+	var s3 := Codex.story_for_sector(3)
+	check(s3.has("sektor2") and s3.has("sektor3") and not s3.has("sektor4"), "Sektor-Fragmente falsch: %s" % [s3])
+
+
+func test_prolog_ship_run() -> void:
+	var run := Prolog.ship_run(20261124, {"Jonas Reil": 70.0, "Ilka Brandt": 5.0})
+	check(str(run.enemy_spec().ship).ends_with("jaeger_spaeher.json"), "Prolog-Gegner ist nicht der Jäger-Späher")
+	for id: int in run.node().links:
+		check(run.map.node(id).type == "leer", "Nachbar im Prolog nicht ruhig")
+	for m in run.ship.crew:
+		if m.display_name == "Jonas Reil":
+			check(m.hp == 70.0, "Verletzung vom Planeten nicht übernommen")
+		elif m.display_name == "Ilka Brandt":
+			check(m.hp == m.max_hp * Prolog.MIN_HP_SHARE, "Schwer Verletzte kommt nicht mit Mindest-LP an Bord")
+	run.pending_battle[run.current] = {}
+	var enemy := run.create_enemy()
+	check(enemy.layout.id == "jaeger_spaeher" and enemy.weapons.size() == 1, "Späher falsch gebaut")

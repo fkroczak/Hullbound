@@ -1,0 +1,30 @@
+{
+  "_doc": "Prolog: Landeplatz links (S) mit Medkit-Station (H), Giftgasfeld in der Mitte (unten gasfrei umgehbar, gerade durch kostet Lebenspunkte), Rettungskapsel rechts: Brand (*) vor der verklemmten Luke (+), innen ein Leck (X) und kaum Luft (air_rect = Innenraum x, y, Breite, Höhe), dahinter Ssael Varen (V). Fundstücke (L) in Lesereihenfolge: pickups. Zeichen siehe scripts/core/planet_state.gd.",
+  "id": "keth4",
+  "name": "Keth-4",
+  "rows": [
+    "##########################",
+    "#.....,......#..L..,....##",
+    "#.SSSSS.....##..~~~~....K#",
+    "#.SSSSS..,.....~~~~~~.,..#",
+    "#.SSSSS.......~~~~~~~....#",
+    "#.SSSSS....#..~~~~~~~..K.#",
+    "#......H...##.~~~~~~=====#",
+    "#..@@@.....,..~~~~~*+..V=#",
+    "#....,..#......~~~~.=XL.=#",
+    "#K.......##.........=====#",
+    "#.....,..L..,..K.........#",
+    "##########################"
+  ],
+  "pickups": [
+    "logbuch_faltkern",
+    "logbuch_kapsel",
+    "logbuch_flucht"
+  ],
+  "air_rect": [
+    21,
+    7,
+    3,
+    2
+  ]
+}
