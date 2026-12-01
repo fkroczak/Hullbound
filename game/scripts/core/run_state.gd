@@ -89,6 +89,9 @@ var visited: Dictionary = {}
 var cleared: Dictionary = {}
 ## Kämpfe, die ein Ereignis ausgelöst hat: Knoten -> Effekte nach dem Sieg.
 var pending_battle: Dictionary = {}
+## Fester Gegner für den aktuellen Knoten (Prolog: Jäger-Späher), Aufbau wie enemy_spec; leer =
+## normal. Wird nicht gespeichert (der Prolog speichert nie).
+var scripted_enemy: Dictionary = {}
 ## Ereignis je Ereignis-Knoten (beim Start festgelegt, damit die Karte Notrufe zeigen kann).
 var node_events: Dictionary = {}
 var fuel := 0
@@ -1264,6 +1267,8 @@ func _stage_for(depth: int) -> Dictionary:
 func enemy_spec(id := -1) -> Dictionary:
 	if id < 0:
 		id = current
+	if id == current and not scripted_enemy.is_empty():
+		return scripted_enemy.duplicate()
 	var n := map.node(id)
 	var per_sector := (sector - 1) * int(_enemy_table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0))
 	if id == current and hunter_battle:

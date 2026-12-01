@@ -1,5 +1,6 @@
 extends Control
-## Hauptmenü. Startseite mit SPIELEN, TUTORIAL, LEXIKON und EINSTELLUNGEN.
+## Hauptmenü. Startseite mit SPIELEN, PROLOG, LEXIKON und EINSTELLUNGEN. Beim allerersten Start
+## (kein Spielstand, Prolog noch nie angeboten) fragt ein Kasten, ob der Prolog gespielt werden soll.
 ## SPIELEN zeigt die zwei Spielmodi nebeneinander, je mit „Weiter“ (falls ein Run gespeichert ist)
 ## und „Neuer Run“. Ein neuer Run überschreibt einen gespeicherten erst nach einem zweiten Antippen.
 ## NEUER RUN öffnet die Startauswahl (Schiff, Crew, Waffen, Perks, Schwierigkeit; LoadoutView).
@@ -36,6 +37,8 @@ var _smoke: Array[Dictionary] = []
 var _spark_timer := 0.0
 var _smoke_timer := 0.0
 var _rng := RandomNumberGenerator.new()
+## Erster Start: Prolog anbieten (Kasten über dem Menü).
+var _offer := false
 
 
 func _ready() -> void:
@@ -49,6 +52,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	Music.situation("titel")
+	_offer = not Game.prolog_offered() and not SaveGame.exists(RunState.MODE_HUNT) \
+		and not SaveGame.exists(RunState.MODE_ENDLESS)
 
 
 func _layout() -> void:
@@ -120,6 +125,25 @@ func _draw() -> void:
 		_draw_modes()
 	var version := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	HudStyle.text(self, Vector2(size.x - HudStyle.text_width(version) - 4, size.y - 4), version, HudStyle.COLOR_DIM)
+	if _offer:
+		_draw_offer()
+
+
+## Erster Start: Kasten mit PROLOG SPIELEN und ÜBERSPRINGEN; nur diese beiden Knöpfe gelten.
+func _draw_offer() -> void:
+	_buttons.clear()
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#07080F", 0.7))
+	var w := 220.0
+	var text := Loc.t("Eine Rettungskapsel auf Keth-4, eine sterbende Forscherin und ein Kristall, den die Jäger um jeden Preis zurückwollen. Der Prolog erzählt, wie alles beginnt, und zeigt die Steuerung.")
+	var lines := HudStyle.wrap_text(text, w - 12)
+	var h := 22.0 + lines.size() * 10.0 + 26.0
+	var box := Rect2(roundf((size.x - w) / 2.0), roundf((size.y - h) / 2.0), w, h)
+	HudStyle.box(self, box, HudStyle.COLOR_WARN, Color("#0A0B16", 0.96))
+	HudStyle.text(self, box.position + Vector2(6, 13), Loc.t("Willkommen, Captain"), COLOR_TITLE)
+	HudStyle.paragraph(self, box.position + Vector2(6, 25), text, w - 12, HudStyle.COLOR_TEXT)
+	var by := box.end.y - 20
+	_button(Rect2(box.position.x + 6, by, 112, 15), Loc.t("PROLOG SPIELEN"), HudStyle.COLOR_OK, "prolog")
+	_button(Rect2(box.end.x - 6 - 88, by, 88, 15), Loc.t("ÜBERSPRINGEN"), HudStyle.COLOR_DIM, "skip_prolog")
 
 
 ## Logo mit Funken am Einschussloch; `y` ist die Grundlinie des Untertitels.
@@ -141,7 +165,7 @@ func _draw_start() -> void:
 	_draw_title(60)
 	var entries := [
 		["play", "SPIELEN", HudStyle.COLOR_OK],  # i18n
-		["tutorial", "TUTORIAL", HudStyle.COLOR_WARN],  # i18n
+		["prolog", "PROLOG", HudStyle.COLOR_WARN],  # i18n
 		["codex", "LEXIKON", HudStyle.COLOR_SHIELD],  # i18n
 		["settings", "EINSTELLUNGEN", HudStyle.COLOR_TEXT],  # i18n
 	]
@@ -245,9 +269,12 @@ func _gui_input(event: InputEvent) -> void:
 				_page = "modes"
 			"back":
 				_page = "start"
-			"tutorial":
-				Game.start_tutorial()
-				Game.to_ship()
+			"prolog":
+				_offer = false
+				Game.start_prolog()
+			"skip_prolog":
+				_offer = false
+				Game.mark_prolog_offered()
 			"codex":
 				_codex.open()
 			"settings":
