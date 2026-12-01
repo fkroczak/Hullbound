@@ -120,3 +120,21 @@ static func codex_tabs_x(width: float, count := CODEX_TABS) -> float:
 ## Passen die Reiter nicht neben den Titel „LEXIKON“ (schmaler Bildschirm, etwa Tablet 4:3)?
 static func codex_tabs_need_own_row(width: float) -> bool:
 	return codex_tabs_x(width) < 8.0 + text_width(Loc.t("LEXIKON"), 11) + 6.0
+
+
+## Lexikon-Liste: Zeilen nicht niedriger als CODEX_MIN_ITEM_H, darunter wird geblättert (Pfeile mit
+## CODEX_ARROW_H unter der Liste). Einträge je Seite bei `room` Pixeln Höhe für die Liste.
+const CODEX_MIN_ITEM_H := 13.0
+const CODEX_ARROW_H := 14.0
+
+
+static func codex_page_size(room: float, count: int) -> int:
+	if count * CODEX_MIN_ITEM_H <= room:
+		return count
+	return maxi(int((room - CODEX_ARROW_H - 2.0) / CODEX_MIN_ITEM_H), 1)
+
+
+## Erster sichtbarer Eintrag nach dem Blättern um `dir` Seiten (−1 / +1), begrenzt auf die Liste.
+static func codex_scroll(first: int, dir: int, room: float, count: int) -> int:
+	var per_page := codex_page_size(room, count)
+	return clampi(first + dir * per_page, 0, maxi(count - per_page, 0))

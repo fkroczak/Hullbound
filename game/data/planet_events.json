@@ -1,9 +1,10 @@
 {
-  "_doc": "Planeten-Ereignisketten (Format wie data/events.json). pool planet: Anfang einer Kette, steht auf einem Planeten-Knoten der Karte (RunState._place_planets). pool planet_stufe: Folgestufen, nur über next oder walk erreichbar. Zusätzliche Effekte: land (Landen: in der Jagd rückt die Front einen Sprung vor), story (Story-Fragment aus data/story.json fürs Lexikon). Zusätzlich im Outcome: walk {middle (1–3 Mittelstücke), goal (id eines Zielstücks aus data/planets/blocks.json, leer = zufällig), next (Ereignis nach Erfolg), fail (Ereignis nach Abbruch oder Tod des Teams)}: Das Außenteam (bis zu 3 Crew) läuft über eine begehbare Karte; Verletzungen und Tote kommen an Bord.",
+  "_doc": "Planeten-Ereignisketten (Format wie data/events.json). scan (nur am Anfang einer Kette): Texte für den Planeten-Scan auf der Karte, klima ab Sensorstufe 1, leben und gefahr ab 2, fund ab 3 (siehe Sensors). pool planet: Anfang einer Kette, steht auf einem Planeten-Knoten der Karte (RunState._place_planets). pool planet_stufe: Folgestufen, nur über next oder walk erreichbar. Zusätzliche Effekte: land (Landen: in der Jagd rückt die Front einen Sprung vor), story (Story-Fragment aus data/story.json fürs Lexikon), upgrade (System-ID: ein Balken mehr, wenn es an Bord und nicht voll ist, sonst 15 Rohstoffe). Zusätzlich im Outcome: walk {middle (1–3 Mittelstücke), goal (id eines Zielstücks aus data/planets/blocks.json, leer = zufällig), next (Ereignis nach Erfolg), fail (Ereignis nach Abbruch oder Tod des Teams)}: Das Außenteam (bis zu 3 Crew) läuft über eine begehbare Karte; Verletzungen und Tote kommen an Bord.",
   "events": [
     {
       "id": "p_kristallwelt", "pool": "planet", "scene": "planet",
       "title": "Singende Kristallwelt",
+      "scan": {"klima": "Klima: kalt, dünne Luft, überall Kristall", "leben": "Leben: keine Lebenszeichen, nur ein Summen", "gefahr": "Gefahr: gering", "fund": "Fund: Kristallgitter (Rohstoffe, Treibstoff)"},
       "text": "Ein kleiner Planet, ganz von Kristallen überzogen. Die Sensoren fangen ein leises, gleichmäßiges Summen auf, als würde der Boden atmen.",
       "choices": [
         {"text": "Landen", "outcomes": [
@@ -56,6 +57,7 @@
     {
       "id": "p_echowelt", "pool": "planet", "scene": "planet",
       "title": "Die doppelte Welt",
+      "scan": {"klima": "Klima: gemäßigt, Bild flackert doppelt", "leben": "Leben: Spuren einer zweiten Welt", "gefahr": "Gefahr: Ruinen, Brände", "fund": "Fund: Datenspeicher (Geschichte, Rohstoffe)"},
       "text": "Die Sensoren zeigen diesen Planeten zweimal, leicht versetzt. Das zweite Bild flackert. Hier ist ein Jäger gesprungen, vor nicht allzu langer Zeit.",
       "choices": [
         {"text": "Landen und nachsehen", "outcomes": [
@@ -101,6 +103,7 @@
     {
       "id": "p_jaegerdepot", "pool": "planet", "scene": "planet",
       "title": "Depot der Jäger",
+      "scan": {"klima": "Klima: Wüstenmond, trocken", "leben": "Leben: keine, eine Wachdrohne kreist", "gefahr": "Gefahr: Wachdrohne, bei Alarm ein Wachschiff", "fund": "Fund: Lager der Jäger (Rohstoffe, Treibstoff)"},
       "text": "Auf einem Wüstenmond steht ein Versorgungsdepot mit dem Zeichen der Jägerflotte. Keine Schiffe in der Nähe, nur eine Wachdrohne zieht ihre Kreise.",
       "choices": [
         {"text": "Landen", "outcomes": [
@@ -160,6 +163,7 @@
     {
       "id": "p_absturz", "pool": "planet", "scene": "planet",
       "title": "Absturz im Nebelwald",
+      "scan": {"klima": "Klima: feucht, dichter Nebelwald", "leben": "Leben: ein schwaches Signal, menschlich", "gefahr": "Gefahr: Brände, verklemmte Luke", "fund": "Fund: Überlebender des Konkordats"},
       "text": "Ein Kurierschiff mit der Kennung des Konkordats ist in einen Wald gestürzt. Ein schwaches Lebenszeichen, daneben Brandherde.",
       "choices": [
         {"text": "Landen", "outcomes": [
@@ -209,6 +213,7 @@
     {
       "id": "p_dschungel", "pool": "planet", "scene": "planet",
       "title": "Ruinen im Dschungel",
+      "scan": {"klima": "Klima: heiß, Dschungel", "leben": "Leben: viel, etwas Großes nistet in den Höhlen", "gefahr": "Gefahr: lange, enge Höhlen", "fund": "Fund: alte Waffenkammer (Waffe oder Rohstoffe)"},
       "text": "Unter einem dichten Blätterdach liegen die Reste einer alten Siedlung. Die Sensoren erfassen Metall in den Höhlen darunter.",
       "choices": [
         {"text": "Landen", "outcomes": [
@@ -258,6 +263,7 @@
     {
       "id": "p_giftmond", "pool": "planet", "scene": "planet",
       "title": "Giftmond mit Schürfplattform",
+      "scan": {"klima": "Klima: giftige Atmosphäre", "leben": "Leben: keine, die Luft ist tödlich", "gefahr": "Gefahr: hoch, Giftgas überall", "fund": "Fund: volle Tanks mit Rohbrennstoff"},
       "text": "Ein Mond in grünem Dunst. Auf der Oberfläche steht eine verlassene Schürfplattform, ihre Tanks voll mit Rohbrennstoff. Die Atmosphäre ist giftig.",
       "choices": [
         {"text": "Landen", "outcomes": [
@@ -303,6 +309,157 @@
       "title": "Umkehr",
       "text": "Das Team kehrt hustend zum Shuttle zurück, ohne die Plattform erreicht zu haben.",
       "choices": [{"text": "Abheben", "outcomes": [{"text": "Der Nebel schließt sich hinter dem Shuttle.", "effects": {}}]}]
+    },
+    {
+      "id": "p_eiskuppel", "pool": "planet", "scene": "planet",
+      "title": "Die Kuppel im Eis",
+      "scan": {"klima": "Klima: Eismond, klirrend kalt", "leben": "Leben: keine, aber eine Station sendet noch", "gefahr": "Gefahr: gering, eine Luke ist verriegelt", "fund": "Fund: Sensorphalanx und Labordaten"},
+      "text": "Auf einem Eismond steht eine Forschungskuppel des Konkordats. Ihr Notsender wiederholt seit Monaten dieselbe Zeile: »Station geräumt. Messreihe unvollständig.«",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle setzt auf dem Eis auf. Die Kuppel liegt halb unter Schnee, nur der Sendemast ragt heraus.", "effects": {"land": true}, "next": "p_eis_kuppel"}
+        ]},
+        {"text": "Den Sender aus dem Orbit auslesen", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Eure Veyari entschlüsselt die Kopfzeilen der Messreihe. Dieselben Faltechos, die Ssael Varen gezählt hat, hier aufgezeichnet von anderen.", "effects": {"scrap": 5, "story": "planet_kuppel"}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Der Notsender verhallt im Rauschen.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_eis_kuppel", "pool": "planet_stufe", "scene": "planet",
+      "title": "Vor der Kuppel",
+      "text": "Die Hauptluke ist verriegelt, dahinter brennt noch Notlicht. Bis zur Kuppel ist es ein Stück über Eis und Geröll.",
+      "choices": [
+        {"text": "Außenteam zur Kuppel schicken", "outcomes": [
+          {"text": "Das Team zieht die Kälteanzüge an.", "walk": {"middle": 2, "goal": "forschungskuppel", "next": "p_eis_labor", "fail": "p_eis_sturm"}}
+        ]},
+        {"text": "Die Kuppel fernsteuern", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide meldet sich beim Stationsrechner als Wartungseinheit an. Die Luke öffnet sich, ein Lastenschlitten bringt alles zum Shuttle.", "next": "p_eis_labor"}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Zu kalt, zu still. Das Team kehrt um.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_eis_labor", "pool": "planet_stufe", "scene": "planet",
+      "title": "Das Labor",
+      "text": "Im Labor steht eine Sensorphalanx, wie sie nur Forschungsschiffe tragen. Daneben ein Datenkern mit der unvollständigen Messreihe.",
+      "choices": [
+        {"text": "Die Sensorphalanx ausbauen", "outcomes": [
+          {"text": "Die Techniker verbinden die Phalanx mit euren Sensoren. Die Karte wird schärfer.", "effects": {"upgrade": "sensoren"}}
+        ]},
+        {"text": "Den Datenkern mitnehmen", "outcomes": [
+          {"text": "Der Kern enthält die ganze Messreihe und einen Räumungsbefehl. Unterschrift: Werftkommission.", "effects": {"scrap": 10, "story": "planet_kuppel"}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_eis_sturm", "pool": "planet_stufe", "scene": "planet",
+      "title": "Eissturm",
+      "text": "Ein Sturm zieht auf, die Sicht fällt auf wenige Meter. Das Team kehrt um, bevor es den Weg zurück nicht mehr findet.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Das Shuttle hebt im Schneetreiben ab.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_funkmast", "pool": "planet", "scene": "planet",
+      "title": "Verstummter Funkmast",
+      "scan": {"klima": "Klima: warm, sumpfig", "leben": "Leben: Sporen, keine Siedler", "gefahr": "Gefahr: Gasblasen aus dem Sumpf", "fund": "Fund: Relaisspeicher der Händlergilde"},
+      "text": "Ein Relaismast der Händlergilde steht mitten in einem Sumpf. Seit er schweigt, fliegen die Händler hier blind.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle sinkt bis zu den Kufen im Schlamm ein. Über dem Sumpf hängen gelbe Schwaden.", "effects": {"land": true}, "next": "p_funk_sumpf"}
+        ]},
+        {"text": "Den Mast aus dem Orbit neu starten", "requires": {"species": "androide"}, "outcomes": [
+          {"weight": 0.6, "text": "Euer Androide findet den Fehler im Startprogramm. Der Mast meldet sich bei der Gilde zurück, mit eurer Kennung als Retter.", "effects": {"flag": "gilde_freund"}},
+          {"weight": 0.4, "text": "Der Mast antwortet nicht. Die Hardware unten im Sumpf ist hinüber.", "effects": {}, "next": "p_funk_sumpf"}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Ein stummer Mast mehr im All.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_funk_sumpf", "pool": "planet_stufe", "scene": "planet",
+      "title": "Durch den Sumpf",
+      "text": "Zwischen Shuttle und Mast liegen Tümpel, aus denen giftiges Gas blubbert. Der Weg hindurch ist kurz, aber nicht gesund.",
+      "choices": [
+        {"text": "Außenteam zum Mast schicken", "outcomes": [
+          {"text": "Das Team stapft los.", "walk": {"middle": 1, "goal": "funkmast", "next": "p_funk_mast", "fail": "p_funk_umkehr"}}
+        ]},
+        {"text": "Einen Petrani durch das Gas schicken", "requires": {"species": "petrani"}, "outcomes": [
+          {"text": "Euer Petrani watet ohne Eile durch die Schwaden und ruft vom Mast aus zurück, dass alles in Ordnung ist.", "next": "p_funk_mast"}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Der Sumpf behält seinen Mast.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_funk_mast", "pool": "planet_stufe", "scene": "planet",
+      "title": "Der Mast",
+      "text": "Ein Blitzschlag hat die Steuerung verschmort. Der Relaisspeicher ist heil: Routen, Preise und Kennungen der Gilde.",
+      "choices": [
+        {"text": "Den Mast reparieren und der Gilde melden", "outcomes": [
+          {"text": "Der Mast funkt wieder. Die Gilde bedankt sich mit einem Gildenbrief.", "effects": {"flag": "gilde_freund", "scrap": 4}}
+        ]},
+        {"text": "Den Speicher ausbauen und verkaufen", "outcomes": [
+          {"text": "Gildendaten bringen bei den richtigen Leuten gutes Geld. Die Gilde wird davon hören.", "effects": {"scrap": 22, "flag": "ruf_schlecht"}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_funk_umkehr", "pool": "planet_stufe", "scene": "planet",
+      "title": "Umkehr",
+      "text": "Das Team kommt hustend zum Shuttle zurück. Der Mast bleibt stumm.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Das Shuttle reißt sich aus dem Schlamm los.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_spaeherwrack", "pool": "planet", "scene": "planet",
+      "title": "Absturzstelle in der Schlucht",
+      "scan": {"klima": "Klima: kahler Fels, Wind", "leben": "Leben: keine, ein Jägerwrack kühlt noch ab", "gefahr": "Gefahr: steile Schlucht, Brände am Wrack", "fund": "Fund: Flugschreiber und Waffe eines Jägers"},
+      "text": "In einer tiefen Schlucht liegt ein Jäger-Späher, die Nase im Fels. Seine Kennung blinkt schwach: »Späher Drei«.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle setzt am Rand der Schlucht auf. Unten qualmt das Wrack.", "effects": {"land": true}, "next": "p_wrack_schlucht"}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Wer einen Jäger anfasst, holt die anderen. Ihr fliegt weiter.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_wrack_schlucht", "pool": "planet_stufe", "scene": "planet",
+      "title": "Hinab in die Schlucht",
+      "text": "Ein schmaler Pfad führt zwischen Felsen hinunter zum Wrack. Die Luke ist verbogen, aus dem Heck schlagen Flammen.",
+      "choices": [
+        {"text": "Außenteam zum Wrack schicken", "outcomes": [
+          {"text": "Das Team sichert sich mit Seilen und steigt ab.", "walk": {"middle": 2, "goal": "wrack_fund", "next": "p_wrack_kern", "fail": "p_wrack_leer"}}
+        ]},
+        {"text": "Die Felswand hinunterklettern", "requires": {"species": "kithra"}, "outcomes": [
+          {"text": "Euer Kith'ra läuft die senkrechte Wand hinab wie über einen Flur und zwängt sich durch einen Riss im Rumpf. Von innen geht die Luke auf.", "next": "p_wrack_kern"}
+        ]},
+        {"text": "Die Luke aufreißen", "requires": {"species": "ormok"}, "outcomes": [
+          {"weight": 0.7, "text": "Euer Ormok stemmt die Luke mit bloßen Händen auf. Der Rahmen kreischt, dann gibt er nach.", "next": "p_wrack_kern"},
+          {"weight": 0.3, "text": "Die Luke gibt nach, und ein Funkenregen aus dem Heck mit ihr.", "effects": {"crew_hp": -25}, "next": "p_wrack_kern"}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Das Wrack bleibt, wo es ist.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_wrack_kern", "pool": "planet_stufe", "scene": "planet",
+      "title": "Das Cockpit des Spähers",
+      "text": "Der Pilotensitz ist leer, die Gurte sind sauber gelöst. Im Armaturenbrett steckt der Flugschreiber, unter dem Rumpf hängt ein unversehrter Pulslaser.",
+      "choices": [
+        {"text": "Den Flugschreiber auslesen", "outcomes": [
+          {"text": "Die letzte Aufzeichnung ist ein Befehl, keine Meldung. Er kommt nicht von der Fregatte.", "effects": {"scrap": 8, "story": "planet_spaeher"}}
+        ]},
+        {"text": "Den Pulslaser abmontieren", "outcomes": [
+          {"text": "Die Waffe ist sauber gewartet und sofort einsatzbereit.", "effects": {"weapon": "pulslaser"}}
+        ]},
+        {"text": "Alles zerlegen", "outcomes": [
+          {"text": "Jägertechnik bringt gute Teile.", "effects": {"scrap": 20}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_wrack_leer", "pool": "planet_stufe", "scene": "planet",
+      "title": "Zu heiß",
+      "text": "Die Flammen springen auf den Pfad über. Das Team kehrt um, bevor der Rückweg brennt.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Hinter dem Shuttle steigt schwarzer Rauch aus der Schlucht.", "effects": {}}]}]
     }
   ]
 }

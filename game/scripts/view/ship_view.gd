@@ -11,7 +11,12 @@ extends Node2D
 ## - Die ausgewählte Figur erneut antippen oder neben das Schiff tippen hebt die Auswahl auf.
 ## - Tür oder Luftschleuse antippen öffnet bzw. schließt sie.
 ##
-## Gegnerschiff (hostile = true): Einen Raum antippen meldet room_tapped (Ziel wählen).
+## Teleporter-Auswahl (pick_mode): Eine Figur antippen meldet crew_picked statt sie zu wählen;
+## `marked` sind die Leute, die mitbeamen (blauer Rahmen).
+##
+## Gegnerschiff (hostile = true): Einen Raum antippen meldet room_tapped (Ziel wählen). Eigene Leute
+## drüben (`own_away`) lassen sich antippen und auswählen (away_selected); der nächste Raum ist dann
+## ihr Ziel.
 ## Fadenkreuze zeigen die Ziele der eigenen Waffen mit ihrer Nummer.
 ## Was man im Gegnerschiff sieht, hängt an den eigenen Sensoren (`sensor_level`):
 ## 0 = nur der Grundriss, 1 = welcher Raum welches System ist (Symbole, Konsolen),
@@ -20,6 +25,10 @@ extends Node2D
 signal selection_changed(member: CrewMember, room_idx: int)
 signal room_tapped(room_idx: int)
 signal hatch_toggled(kind: String, open: bool)
+## Teleporter-Auswahl: Figur angetippt (nur mit pick_mode).
+signal crew_picked(member: CrewMember)
+## Gegnerschiff: eigene Person drüben angetippt (null = Auswahl aufgehoben).
+signal away_selected(member: CrewMember)
 
 ## Reihenfolge im Sprite-Sheet: unten, oben, links, rechts.
 const FRAME_BY_FACING := {
@@ -29,6 +38,8 @@ const FRAME_BY_FACING := {
 	Vector2i.RIGHT: 3,
 }
 const COLOR_SELECTED := Color("#5DCAA5")
+## Rahmen um Leute, die beim Teleporter mitkommen, und um eigene Leute drüben.
+const COLOR_BEAM := Color("#85B7EB")
 const COLOR_TARGET := Color("#9FE1CB")
 ## Grüner Rahmen um den Raum, in den eine Figur geschickt wurde.
 const COLOR_ORDER := Color("#5DCAA5")
@@ -73,6 +84,11 @@ var aim_weapons: Array[Weapon] = []
 ## Ladebalken des Sprungantriebs unter dem Schiff (Gegner auf der Flucht).
 var show_jump := false
 var aim_selected := -1
+## Teleporter-Auswahl: Antippen einer Figur meldet crew_picked; `marked` bekommt einen blauen Rahmen.
+var pick_mode := false
+var marked: Array = []
+## Gegnerschiff: die eigenen Leute drüben (ShipState.away des Spielers).
+var own_away: Array = []
 
 var _press_pos := Vector2.ZERO
 var _press_time := 0
@@ -263,8 +279,17 @@ func _draw() -> void:
 		if member.is_moving() and not hostile:
 			var color := COLOR_TARGET if member == selected else Color(COLOR_TARGET, 0.45)
 			_draw_tile_frame(layout.tile_center(Vector2(member.destination())), color, true)
+	for member: CrewMember in marked:
+		if state.crew.has(member):
+			_draw_tile_frame(layout.tile_center(member.tile_position()).round(), COLOR_BEAM, false)
+	if hostile:
+		for member: CrewMember in own_away:
+			if state.intruders.has(member) and member != selected:
+				_draw_tile_frame(layout.tile_center(member.tile_position()).round(), Color(COLOR_BEAM, 0.6), true)
 	if selected:
 		_draw_tile_frame(layout.tile_center(selected.tile_position()).round(), COLOR_SELECTED, false)
+		if hostile and selected.is_moving():
+			_draw_tile_frame(layout.tile_center(Vector2(selected.destination())), COLOR_TARGET, true)
 	if hostile:
 		_draw_aims()
 	_draw_crew_health()
@@ -656,6 +681,13 @@ func _hostile_input(event: InputEventMouseButton) -> void:
 	if not _pressed:
 		return
 	_pressed = false
+	var layout := state.layout
+	var in_tiles := (local - Vector2(layout.grid_origin)) / layout.tile_size - Vector2(0.5, 0.5)
+	var mine := _away_near(in_tiles)
+	if mine:
+		_set_selection(null if mine == selected else mine, -1)
+		away_selected.emit(selected)
+		return
 	var room := state.layout.room_index_at(state.layout.local_to_tile(local))
 	if room < 0:
 		# Knapp daneben: nächsten Raum nehmen, damit der Daumen nicht genau treffen muss
@@ -669,6 +701,20 @@ func _hostile_input(event: InputEventMouseButton) -> void:
 		room_tapped.emit(room)
 
 
+## Eigene Person drüben in der Nähe einer Position (in Kacheln) oder null.
+func _away_near(pos: Vector2) -> CrewMember:
+	var best: CrewMember = null
+	var best_dist := HIT_RADIUS
+	for member: CrewMember in own_away:
+		if not state.intruders.has(member):
+			continue
+		var dist := member.tile_position().distance_to(pos)
+		if dist <= best_dist:
+			best = member
+			best_dist = dist
+	return best
+
+
 ## Antippen an einer Position relativ zum Schiff. Andere Eingabearten
 ## (Controller, Tastatur) können später ebenfalls hierüber gehen.
 func tap(local_pos: Vector2, long_press := false) -> void:
@@ -677,6 +723,9 @@ func tap(local_pos: Vector2, long_press := false) -> void:
 	var room := layout.room_index_at(tile)
 	var in_tiles := (local_pos - Vector2(layout.grid_origin)) / layout.tile_size - Vector2(0.5, 0.5)
 	var near := state.crew_near(in_tiles, HIT_RADIUS)
+	if pick_mode and near:
+		crew_picked.emit(near)
+		return
 
 	if selected and long_press and room >= 0 and near != selected:
 		if state.order_move_to_tile(selected, tile, true):

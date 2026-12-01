@@ -47,8 +47,12 @@ extends RefCounted
 ## `away` sind eigene Leute, die gerade drüben sind (dort in `intruders`).
 ##
 ## Module in Erweiterungsräumen (install_module): Batterie, Teleporter, Droiden-Bay. Die Droiden-Bay
-## schickt je Energiebalken einen Abwehrbot (`bots`) gegen Enterer; Bots arbeiten nicht, atmen nicht
-## und brennen nicht. Zerstörte Bots fehlen, bis neue gekauft werden (`bot_stock`).
+## schickt je Energiebalken einen Bot (`bots`) los, im Kampf und danach. Sind Enterer an Bord, kämpfen
+## die Bots gegen sie (Abwehrbots). Sonst arbeiten sie als Reparaturbots: Sie fliegen in Räume mit
+## Feuer, Leck oder beschädigtem System (am liebsten dorthin, wo niemand von der Crew ist), löschen,
+## flicken und reparieren dort mit BOT_REPAIR (langsamer als Crew) und kehren ohne Arbeit in die Bay
+## zurück. Bots atmen nicht und brennen nicht. Zerstörte Bots fehlen, bis neue gekauft werden
+## (`bot_stock`).
 ##
 ## Konsolenregel (Räume mit Konsole, siehe data/ships/*.json):
 ## 1. Ist die Konsole frei, setzt sich die erfahrenste Person im Raum hin.
@@ -108,6 +112,8 @@ const MODULES := {
 const BOT_HP := 60.0
 const BOT_MELEE := 3.0
 const BOT_NAME := "Abwehrbot"  # i18n
+## Arbeitstempo eines Bots beim Löschen, Flicken und Reparieren (Crew ohne Erfahrung = 1).
+const BOT_REPAIR := 0.5
 ## Reihenfolge, in der Enterer Systeme angreifen, wenn mehrere gleich weit weg sind.
 const SABOTAGE_PRIORITY := ["waffen", "schilde", "reaktor", "teleporter", "antrieb", "cockpit", "lebenserhaltung",
 	"medbay", "sensoren", "droiden", "batterie"]
@@ -163,6 +169,9 @@ var boarding: Dictionary = {}
 var boarders: Array[CrewMember] = []
 ## Enterer -> Sekunden Sabotage im aktuellen Raum.
 var _sabotage := {}
+## Enterer mit festem Zielraum (Befehl des Spielers an sein Außenteam): Enterer -> Raum. Sie gehen
+## dorthin, kämpfen und sabotieren dort und ziehen nicht weiter.
+var _hold := {}
 ## Meldungen für die Darstellung (z. B. Reparatur fertig); wer sie liest, leert die Liste.
 var events: Array[Dictionary] = []
 
@@ -466,8 +475,8 @@ func average_oxygen() -> float:
 
 ## Alle Personen im Raum löschen, flicken oder reparieren – in dieser Reihenfolge.
 func _crew_work(delta: float) -> void:
-	var idle := {}  # Raum -> [stehende Personen]
-	for member in crew:
+	var idle := {}  # Raum -> [stehende Personen und Bots]
+	for member in crew + bots:
 		member.activity = "kaempfen" if _fighting.has(member) else ""
 		if not member.is_moving() and not _fighting.has(member):
 			var room := layout.room_index_at(member.tile)
@@ -485,7 +494,7 @@ func _crew_work(delta: float) -> void:
 				var t: Vector2i = room_fires[i % room_fires.size()]
 				workers[i].set_activity("loeschen", t)
 				if fires.has(t):
-					fires[t] -= delta * EXTINGUISH * workers[i].repair_factor() * repair_speed
+					fires[t] -= delta * EXTINGUISH * _work_factor(workers[i]) * repair_speed
 					if fires[t] <= 0.0:
 						fires.erase(t)
 						events.append({"type": "extinguished", "tile": t, "room": room})
@@ -497,7 +506,7 @@ func _crew_work(delta: float) -> void:
 			var power := 0.0
 			for member: CrewMember in workers:
 				member.set_activity("flicken", t)
-				power += member.repair_factor()
+				power += _work_factor(member)
 			breaches[t] += delta * power * repair_speed / BREACH_REPAIR_TIME
 			if breaches[t] >= 1.0:
 				breaches.erase(t)
@@ -507,13 +516,26 @@ func _crew_work(delta: float) -> void:
 		var workers := 0.0
 		if sys.damage > 0 and room >= 0 and not busy.has(room) and idle.has(room):
 			for member: CrewMember in idle[room]:
-				workers += member.repair_factor()
+				workers += _work_factor(member)
 				var console: Variant = layout.console_of(room)
 				member.set_activity("reparieren", console if console != null and console != member.tile else layout.rooms[room].pos)
 		if workers <= 0.0 and sys.damage > 0:
 			workers = perk_value("drone_repair")  # Reparaturdrohne arbeitet, wo niemand steht
 		if sys.repair(delta, workers * repair_speed):
 			events.append({"type": "repaired", "system": sys.id, "room": room})
+
+
+## Arbeitstempo beim Löschen, Flicken, Reparieren: Crew nach Spezies und Erfahrung, Bots fest.
+func _work_factor(member: CrewMember) -> float:
+	return BOT_REPAIR if bots.has(member) else member.repair_factor()
+
+
+## Gibt es in diesem Raum etwas zu tun (Feuer, Leck, beschädigtes System)?
+func room_needs_work(room: int) -> bool:
+	if not fires_in_room(room).is_empty() or not breaches_in_room(room).is_empty():
+		return true
+	var sys: ShipSystem = systems.get(layout.rooms[room].system)
+	return sys != null and sys.damage > 0
 
 
 func _update_oxygen(delta: float) -> void:
@@ -635,6 +657,7 @@ func _hurt(member: CrewMember, amount: float) -> void:
 	elif intruders.has(member):
 		intruders.erase(member)
 		_sabotage.erase(member)
+		_hold.erase(member)
 		events.append({"type": "intruder_died", "name": member.display_name, "tile": member.tile_position(), "member": member})
 	elif bots.has(member):
 		bots.erase(member)
@@ -911,6 +934,7 @@ func end_combat() -> void:
 	bots.clear()  # Abwehrbots warten in der Droiden-Bay
 	intruders.clear()
 	_sabotage.clear()
+	_hold.clear()
 	_door_break.clear()
 	_fighting.clear()
 	events.clear()
@@ -1121,12 +1145,34 @@ func _walk_to(member: CrewMember, target: Vector2i) -> bool:
 # --- Entern: Sabotage, Teleporter, Abwehrbots ---
 
 
+## Schickt einen Enterer in einen Raum und hält ihn dort (Befehl an das eigene Außenteam).
+func hold_intruder(member: CrewMember, room_idx: int) -> bool:
+	if not intruders.has(member) or room_idx < 0 or room_idx >= layout.rooms.size():
+		return false
+	_hold[member] = room_idx
+	_sabotage.erase(member)
+	if layout.room_index_at(member.destination()) == room_idx:
+		return true
+	return move_intruder(member, room_idx)
+
+
+## Raum, in dem ein Enterer auf Befehl bleibt (-1 = keiner, er handelt selbst).
+func held_room(member: CrewMember) -> int:
+	return int(_hold.get(member, -1))
+
+
 ## Enterer ohne Gegner im Raum: System beschädigen oder zum nächsten heilen System ziehen.
+## Wer einen festen Zielraum hat (`_hold`), läuft dorthin und bleibt dort.
 func _intruder_ai(delta: float) -> void:
 	for member in intruders:
 		if _fighting.has(member) or member.is_moving() or member.activity == "aufbrechen":
 			continue
 		var room := layout.room_index_at(member.tile)
+		if _hold.has(member) and room != _hold[member]:
+			_sabotage.erase(member)
+			if not move_intruder(member, _hold[member]):
+				_hold.erase(member)  # Raum nicht erreichbar: wieder selbstständig
+			continue
 		var sys: ShipSystem = systems.get(layout.rooms[room].system) if room >= 0 else null
 		if sys and sys.usable() > 0:
 			member.set_activity("sabotieren", layout.rooms[room].pos)
@@ -1139,6 +1185,8 @@ func _intruder_ai(delta: float) -> void:
 				_rebalance()
 			continue
 		_sabotage.erase(member)
+		if _hold.has(member):
+			continue  # bleibt auf Befehl im Raum, auch wenn dort nichts mehr heil ist
 		var next := next_sabotage_room(member)
 		if next >= 0 and next != room:
 			move_intruder(member, next)
@@ -1230,6 +1278,7 @@ func _place(member: CrewMember, tile: Vector2i) -> void:
 func release(member: CrewMember) -> void:
 	_fighting.erase(member)
 	_sabotage.erase(member)
+	_hold.erase(member)
 	if crew.has(member):
 		crew.erase(member)
 		away.append(member)
@@ -1248,11 +1297,12 @@ func crew_in_teleporter() -> Array[CrewMember]:
 	return out
 
 
-## Abwehrbots: so viele wie Energie in der Droiden-Bay (höchstens bot_stock), nur im Kampf. Sie
-## laufen zu Enterern und kämpfen; ohne Enterer kehren sie in die Bay zurück.
+## Bots der Droiden-Bay: so viele wie Energie in der Bay (höchstens bot_stock). Mit Enterern an Bord
+## laufen sie zu ihnen und kämpfen; sonst fliegen sie in Räume mit Arbeit (Reparaturbots, siehe
+## _bot_task_room), ohne Arbeit zurück in die Bay.
 func _update_bots(delta: float) -> void:
 	var room := layout.room_of_system("droiden")
-	var wanted := mini(level("droiden"), bot_stock) if room >= 0 and in_combat else 0
+	var wanted := mini(level("droiden"), bot_stock) if room >= 0 else 0
 	while bots.size() > wanted:
 		bots.pop_back()
 	while bots.size() < wanted:
@@ -1263,19 +1313,63 @@ func _update_bots(delta: float) -> void:
 		bot.max_hp = BOT_HP
 		bot.hp = BOT_HP
 		bots.append(bot)
+	var claimed := {}  # Raum -> true: dort arbeitet schon ein Bot
+	for bot in bots:
+		if not bot.is_moving() and intruders.is_empty():
+			var here := layout.room_index_at(bot.tile)
+			if here >= 0 and room_needs_work(here) and not claimed.has(here):
+				claimed[here] = true
 	for i in bots.size():
 		var bot := bots[i]
-		bot.activity = "kaempfen" if _fighting.has(bot) else ""
+		if _fighting.has(bot):
+			bot.activity = "kaempfen"
 		if not bot.is_moving():
+			var here := layout.room_index_at(bot.tile)
 			var target := room
 			for enemy in intruders:
 				var r := layout.room_index_at(enemy.current_tile())
 				if r >= 0:
 					target = r
 					break
-			if layout.room_index_at(bot.tile) != target:
-				var tiles := layout.room_tiles(target)
-				var path := layout.find_path(bot.tile, tiles[i % tiles.size()])
+			if intruders.is_empty():
+				if here >= 0 and room_needs_work(here) and claimed.has(here):
+					target = here  # bleibt bei der Arbeit
+				else:
+					var task := _bot_task_room(bot, claimed)
+					if task >= 0:
+						target = task
+						claimed[task] = true
+			if here != target:
+				var tiles := free_tiles_near(target, 1)
+				if tiles.is_empty() or layout.room_index_at(tiles[0]) != target:
+					tiles = layout.room_tiles(target)
+					tiles = [tiles[i % tiles.size()]]
+				var path := layout.find_path(bot.tile, tiles[0])
 				if not path.is_empty():
 					bot.path = path
 		bot.update(delta)
+
+
+## Reparaturbot: nächster Raum mit Arbeit, den noch kein Bot übernommen hat. Räume, in denen Crew
+## steht, kommen zuletzt dran. -1 = nichts zu tun.
+func _bot_task_room(bot: CrewMember, claimed: Dictionary) -> int:
+	var here := layout.room_index_at(bot.tile)
+	var crewed := {}
+	for member in crew:
+		if not member.is_moving():
+			crewed[layout.room_index_at(member.tile)] = true
+	var best := -1
+	var best_score := INF
+	for r in layout.rooms.size():
+		if claimed.has(r) or not room_needs_work(r):
+			continue
+		var dist := 0
+		if r != here:
+			dist = layout.find_path(bot.tile, layout.rooms[r].pos).size()
+			if dist == 0:
+				continue  # unerreichbar
+		var score := dist + (1000.0 if crewed.has(r) else 0.0)
+		if score < best_score:
+			best_score = score
+			best = r
+	return best

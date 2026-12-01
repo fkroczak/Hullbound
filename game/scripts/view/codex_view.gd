@@ -2,7 +2,8 @@ class_name CodexView
 extends Control
 ## Lexikon im Hauptmenü: Reiter SCHIFFE, SPEZIES und GESCHICHTE (Story-Fragmente), links die Liste, rechts der gewählte Eintrag
 ## mit Bild, Werten und Beschreibung. Noch nicht entdeckte Einträge zeigen nur einen Schatten
-## und einen Hinweis, wie man sie findet.
+## und einen Hinweis, wie man sie findet. Passt die Liste nicht auf den Bildschirm (Zeilen nicht
+## niedriger als MIN_ITEM_H), blättern Pfeile unter der Liste (oder das Mausrad) um eine Seite.
 
 signal closed
 
@@ -11,10 +12,15 @@ const COLOR_TITLE := Color("#FDE6BF")
 const COLOR_NAME := Color("#E6EAF0")
 const LIST_W := 104.0
 const ITEM_H := 16.0
+## Niedriger werden Listenzeilen nicht (sonst schwer zu treffen); darunter wird geblättert.
+const MIN_ITEM_H := HudStyle.CODEX_MIN_ITEM_H
+const ARROW_H := HudStyle.CODEX_ARROW_H
 const TAB_W := HudStyle.CODEX_TAB_W
 
 var _tab := Codex.KIND_SHIP
 var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0, Codex.KIND_TECH: 0}
+## Erster sichtbarer Listeneintrag je Reiter (Blättern).
+var _scroll := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0, Codex.KIND_TECH: 0}
 var _hits: Array[Dictionary] = []
 var _textures := {}  # Pfad -> Texture2D
 var _time := 0.0
@@ -93,9 +99,19 @@ func _draw() -> void:
 	var ids := _ids()
 	var sel: int = clampi(_selected[_tab], 0, ids.size() - 1)
 	var y := _top
-	# Viele Story-Fragmente: engere Liste, damit alle auf den Bildschirm passen
-	var item_h := minf(ITEM_H, floorf((size.y - _top - 4.0) / maxf(ids.size(), 1)))
-	for i in ids.size():
+	# Viele Einträge: engere Liste, ab MIN_ITEM_H blättern
+	var room := size.y - _top - 4.0
+	var item_h := minf(ITEM_H, floorf(room / maxf(ids.size(), 1)))
+	var first := 0
+	var last := ids.size()
+	if item_h < MIN_ITEM_H:
+		item_h = MIN_ITEM_H
+		var per_page := page_size(ids.size())
+		first = clampi(int(_scroll[_tab]), 0, maxi(ids.size() - per_page, 0))
+		_scroll[_tab] = first
+		last = mini(first + per_page, ids.size())
+		_draw_arrows(Rect2(8, size.y - 4.0 - ARROW_H, LIST_W, ARROW_H), first > 0, last < ids.size())
+	for i in range(first, last):
 		var id := ids[i]
 		var known := Codex.is_known(_tab, id)
 		var r := Rect2(8, y, LIST_W, item_h - 2)
@@ -130,6 +146,31 @@ func _name(id: String) -> String:
 		Codex.KIND_TECH:
 			return Loc.t(str(Codex.tech(id).get("name", id)))
 	return Species.display_name(id)
+
+
+## Einträge je Seite, wenn geblättert werden muss (Platz unter der Liste für die Pfeile).
+func page_size(count: int) -> int:
+	return HudStyle.codex_page_size(size.y - _top - 4.0, count)
+
+
+## Pfeile zum Blättern unter der Liste (grau, wenn es in die Richtung nicht weitergeht).
+func _draw_arrows(area: Rect2, up: bool, down: bool) -> void:
+	var w := floorf((area.size.x - 2.0) / 2.0)
+	for b: Array in [[Rect2(area.position, Vector2(w, area.size.y)), up, -1],
+			[Rect2(area.position + Vector2(w + 2.0, 0), Vector2(w, area.size.y)), down, 1]]:
+		var color := HudStyle.COLOR_SHIELD if b[1] else HudStyle.COLOR_OFF
+		HudStyle.button(self, b[0], "", color)
+		var c: Vector2 = (b[0] as Rect2).get_center().round()
+		var d := float(b[2]) * 3.0
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -d), c + Vector2(4, -d), c + Vector2(0, d)]), color)
+		if b[1]:
+			_hits.append({"rect": b[0], "scroll": b[2]})
+
+
+## Blättert die Liste um eine Seite (dir −1 / +1).
+func scroll_page(dir: int) -> void:
+	_scroll[_tab] = HudStyle.codex_scroll(int(_scroll[_tab]), dir, size.y - _top - 4.0, _ids().size())
+	queue_redraw()
 
 
 ## Story-Fragment: Kapitel, Titel, Text; unbekannt nur der Hinweis, wie man es findet.
@@ -265,6 +306,10 @@ func _draw_species(panel: Rect2, id: String, known: bool) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		accept_event()
+		scroll_page(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	accept_event()
@@ -277,6 +322,8 @@ func _gui_input(event: InputEvent) -> void:
 			closed.emit()
 		elif hit.has("tab"):
 			_tab = hit.tab
+		elif hit.has("scroll"):
+			scroll_page(int(hit.scroll))
 		elif hit.has("index"):
 			_selected[_tab] = hit.index
 		queue_redraw()

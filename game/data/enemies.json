@@ -279,7 +279,7 @@
     }
   },
   "boss": {
-    "_doc": "Bosse am Ausgang, einer je Sektor (list[sector-1]). Jagd: Sektor 1–4 in dieser Reihenfolge. Nur Jagd; der Endlos-Modus hat keine Bosse (dort Elite-Gegner, siehe elite). hull_per_sector/shield_per_cycle gelten nur, falls ein Boss außerhalb seines Sektors erscheint. Eintrag: id, ship (data/ships), sector, hull_bonus, weapons (zusätzlich), shield_bonus, intro (Funkspruch beim Erscheinen), story (Lexikon-Fragment nach dem Sieg, data/story.json), mechanic (siehe BossMechanic): phasen (phases: at = Hüllenanteil, weapons ersetzen die Bewaffnung, text = Ansage), tarnung (interval, duration in s, evasion = Ausweichen dazu), traeger (room = Hangar-Raum, interval, hangar_hp = Treffer bis zum Ausfall, max_drones, drone: shots, gap, damage), faltkern (at = Hüllenanteil für Phase 2, refold = s zwischen weiteren Faltungen). reward gilt für alle.",
+    "_doc": "Bosse am Ausgang, einer je Sektor (list[sector-1]). Jagd: Sektor 1–4 in dieser Reihenfolge. Nur Jagd; der Endlos-Modus hat keine Bosse (dort Elite-Gegner, siehe elite). hull_per_sector/shield_per_cycle gelten nur, falls ein Boss außerhalb seines Sektors erscheint. Eintrag: id, ship (data/ships), sector, hull_bonus, weapons (zusätzlich), shield_bonus, intro (Funkspruch beim Erscheinen), story (Lexikon-Fragment nach dem Sieg, data/story.json), reward (eigene Beute, ersetzt das gemeinsame reward: scrap/fuel als [von, bis]), bonus (feste Beute dazu, Effekte wie in Ereignissen: weapon, perk, module, hull_full; was schon an Bord ist, wird zu Rohstoffen), mechanic (siehe BossMechanic): phasen (phases: at = Hüllenanteil, weapons ersetzen die Bewaffnung, text = Ansage), tarnung (interval, duration in s, evasion = Ausweichen dazu), traeger (room = Hangar-Raum, interval, hangar_hp = Balken des Hangar-Systems, die Gegner-Crew repariert ihn, max_drones, drone: shots, gap, damage), faltkern (at = Hüllenanteil für Phase 2, refold = s zwischen weiteren Faltungen). reward gilt für Bosse ohne eigenes reward.",
     "hull_per_sector": 4,
     "shield_per_cycle": 2,
     "reward": {
@@ -300,6 +300,8 @@
         "hull_bonus": 0,
         "intro": "Rotzahn funkt: »Ein Kopfgeld auf euren Kahn und ein Kristall an Bord? Heute ist mein Glückstag.«",
         "story": "boss_rotzahn",
+        "reward": {"scrap": [24, 32], "fuel": [3, 4]},
+        "bonus": {"weapon": "brandkanone"},
         "mechanic": {
           "type": "phasen",
           "phases": [
@@ -330,6 +332,8 @@
         "hull_bonus": 2,
         "intro": "Eine Stimme aus dem Nichts: »Den Kristall, und wir waren nie hier.« Dann flimmert der Kreuzer und ist fort.",
         "story": "boss_schleier",
+        "reward": {"scrap": [28, 38], "fuel": [3, 4]},
+        "bonus": {"perk": "ausweichduesen"},
         "mechanic": {
           "type": "tarnung",
           "interval": 25.0,
@@ -345,6 +349,8 @@
         "shield_bonus": 2,
         "intro": "Der Träger funkt nüchtern: »Fracht unbeschädigt bergen. Besatzung entbehrlich.« Sein Hangar öffnet sich.",
         "story": "boss_hornisse",
+        "reward": {"scrap": [26, 34], "fuel": [4, 5]},
+        "bonus": {"module": "droiden"},
         "mechanic": {
           "type": "traeger",
           "room": "hangar",
@@ -368,7 +374,9 @@
           "torpedo"
         ],
         "intro": "Das Flaggschiff spricht mit einer Stimme, die weder Mensch noch Maschine ist: »Ihr tragt, was uns gehört. Gebt den Kern zurück.«",
-        "story": "",
+        "story": "boss_flaggschiff",
+        "reward": {"scrap": [30, 40], "fuel": [2, 3]},
+        "bonus": {"hull_full": true},
         "mechanic": {
           "type": "faltkern",
           "at": 0.5,

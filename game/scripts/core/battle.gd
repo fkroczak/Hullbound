@@ -181,11 +181,12 @@ func _finish_boarding() -> void:
 		_emit({"type": "away_lost", "names": lost})
 
 
-## Eigene Leute hinüberbeamen (Teleporter): alle im Teleporterraum, bis zur Kapazität.
-func beam_over(room_idx: int) -> int:
+## Eigene Leute hinüberbeamen (Teleporter): die gewählten (`picked`, leer = alle) aus dem
+## Teleporterraum, bis zur Kapazität.
+func beam_over(room_idx: int, picked: Array = []) -> int:
 	if outcome != "" or target_cloaked():
 		return 0
-	var n := boarding.beam_over(room_idx)
+	var n := boarding.beam_over(room_idx, picked)
 	_collect_boarding_events()
 	return n
 
@@ -193,6 +194,11 @@ func beam_over(room_idx: int) -> int:
 ## Der Boss ist getarnt: weder Waffen noch Teleporter finden ein Ziel.
 func target_cloaked() -> bool:
 	return boss != null and boss.blocks_player_fire()
+
+
+## Befehl an eine eigene Person auf dem Gegnerschiff: in diesen Raum gehen und dort bleiben.
+func order_away(member: CrewMember, room_idx: int) -> bool:
+	return outcome == "" and boarding.order_away(member, room_idx)
 
 
 func beam_back() -> int:
@@ -283,7 +289,7 @@ func _resolve(p: Dictionary) -> void:
 		event["pierced"] = pierce > 0 and defender.shield_layers > 0
 		event["system_damage"] = defender.take_hit(p.room, p.damage, weapon)
 		if boss and p.player:
-			boss.on_hit(p.room, p.damage)
+			boss.on_hit(p.room, p.damage, int(event["system_damage"]))
 	_emit(event)
 
 

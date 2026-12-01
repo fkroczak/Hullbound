@@ -7,8 +7,11 @@ extends Control
 ##
 ## Besucht = grün, erreichbar = gelb (pulsiert, nur wenn der Antrieb geladen ist), unbekannt = weiß,
 ## von Jägern besetzt = rot, Boss = roter Rhombus, Ausgang = blauer Ring, Händler = oranges und
-## Reparaturstation = blaues Quadrat (immer sichtbar), Notruf = roter Ring (SENSOR_RANGE Sprünge weit),
-## Auftragsziel = violettes Banner mit „!“ und Beschriftung AUFTRAG (immer sichtbar).
+## Reparaturstation = blaues Quadrat (immer sichtbar), Notruf = roter Ring (so weit die Sensoren
+## reichen, Sensors.distress_range), Auftragsziel = violettes Banner mit „!“ und Beschriftung AUFTRAG
+## (immer sichtbar). Mit Sensorstufe 2+ zeigt die Karte in der Nähe auch, was in unbekannten Systemen
+## wartet (Sensors.scan_range): Gegner = rotes Dreieck, Ereignis = gelbes „?“, leer = Ring.
+## Das Infofeld eines Planeten zeigt den Planeten-Scan (RunState.planet_scan).
 
 signal node_tapped(id: int)
 signal background_tapped
@@ -21,8 +24,6 @@ const MAP_BOTTOM := 190.0
 const SIDE := 24.0
 ## Großzügig, damit auch knapp daneben trifft (12 px = 60 px auf einem 1080p-Handy).
 const TAP_RADIUS := 12.0
-## So viele Sprünge weit sind Notrufe zu sehen (später abhängig vom Sensorsystem).
-const SENSOR_RANGE := 2
 const FONT_SIZE := 8
 
 const COLOR_BG := Color("#07080F", 0.97)
@@ -271,6 +272,8 @@ func _draw_node(n: Dictionary) -> void:
 		_draw_quest_marker(p, pulse)
 	elif _beacon_visible(n.id):
 		draw_arc(p, 4.5, 0.0, TAU, 14, COLOR_BOSS, 1.0)
+	else:
+		_draw_scan_marker(p, run.scanned_type(n.id))
 	var color := COLOR_UNKNOWN
 	var radius := 2.0
 	if overrun:
@@ -283,6 +286,20 @@ func _draw_node(n: Dictionary) -> void:
 		radius = 3.0
 	draw_circle(p, radius + 1.0, COLOR_OUTLINE)
 	draw_circle(p, radius, color)
+
+
+## Sensoren: Typ eines unbekannten Systems in der Nähe, als kleines Zeichen über dem Punkt.
+func _draw_scan_marker(p: Vector2, type: String) -> void:
+	var top := p + Vector2(0, -8)
+	match type:
+		"kampf":
+			var pts := PackedVector2Array([top + Vector2(0, -3), top + Vector2(3, 2), top + Vector2(-3, 2)])
+			draw_colored_polygon(PackedVector2Array([top + Vector2(0, -4), top + Vector2(4, 3), top + Vector2(-4, 3)]), COLOR_OUTLINE)
+			draw_colored_polygon(pts, COLOR_BOSS)
+		"ereignis":
+			draw_string(ThemeDB.fallback_font, top + Vector2(-2, 3), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COLOR_WARN)
+		"leer":
+			draw_arc(p, 4.0, 0.0, TAU, 12, Color(COLOR_DIM, 0.8), 1.0)
 
 
 ## Elite-Gegner (Endlos): roter Ring mit drei Zacken, gut von Auftrag und Notruf zu unterscheiden.
@@ -363,10 +380,7 @@ func _draw_labels() -> void:
 
 
 func _beacon_visible(id: int) -> bool:
-	if not run.is_beacon(id) or run.visited.has(id) or run.is_overrun(id):
-		return false
-	var d := run.map.distance(run.current, id)
-	return d >= 0 and d <= SENSOR_RANGE
+	return run.beacon_in_range(id)
 
 
 ## Beschriftung mit Rahmen; `centered` richtet sie mittig über/unter dem Punkt aus.
@@ -408,6 +422,13 @@ func _draw_info_box(id: int) -> void:
 			title = Loc.t("Planet: Landen kostet Zeit (Jäger +1)") if run.is_hunt() else Loc.t("Planet: Außenteam möglich")
 	if n.type == "kampf" and run.is_elite(id) and not run.cleared.has(id):
 		title = Loc.t("Elite-Gegner: stärker, mehr Beute")
+	match run.scanned_type(id):
+		"kampf":
+			title = Loc.t("Sensoren: Schiff geortet")
+		"ereignis":
+			title = Loc.t("Sensoren: Signal unbekannter Herkunft")
+		"leer":
+			title = Loc.t("Sensoren: leeres System")
 	if _beacon_visible(id):
 		title = Loc.t("Notruf empfangen")
 	if run.is_quest_target(id):
@@ -433,18 +454,25 @@ func _draw_info_box(id: int) -> void:
 	elif soon > 0 and soon <= 2:
 		line = (Loc.t("Jäger in 1 Sprung hier · %d Treibstoff") % run.jump_cost()) if soon == 1 else (Loc.t("Jäger in %d Sprüngen hier · %d Treibstoff") % [soon, run.jump_cost()])
 	var font := ThemeDB.fallback_font
+	var scan := run.planet_scan(id) if not run.is_overrun(id) else ([] as Array[String])
 	var w := maxf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x,
 		font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	for s: String in scan:
+		w = maxf(w, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	w = minf(w, size.x - 20.0)
 	var p := node_screen_pos(id)
-	var rect := Rect2(p + Vector2(8, -26), Vector2(w + 8.0, 22.0))
+	var rect := Rect2(p + Vector2(8, -26), Vector2(w + 8.0, 22.0 + 10.0 * scan.size()))
 	if rect.end.x > size.x - 2.0:
 		rect.position.x = p.x - 8.0 - rect.size.x
+	rect.position.x = clampf(rect.position.x, 2.0, maxf(size.x - rect.size.x - 2.0, 2.0))
 	rect.position.y = clampf(rect.position.y, TOP_BAR + 2.0, MAP_BOTTOM - rect.size.y)
 	rect.position = rect.position.round()
 	draw_rect(rect, COLOR_BOX)
 	draw_rect(rect.grow(-0.5), line_color if line_color != COLOR_DIM else COLOR_REACH, false, 1.0)
-	draw_string(font, rect.position + Vector2(4, 9), title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COLOR_SHIP)
-	draw_string(font, rect.position + Vector2(4, 19), line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, line_color)
+	draw_string(font, rect.position + Vector2(4, 9), title, HORIZONTAL_ALIGNMENT_LEFT, w, FONT_SIZE, COLOR_SHIP)
+	for i in scan.size():
+		draw_string(font, rect.position + Vector2(4, 19 + 10 * i), scan[i], HORIZONTAL_ALIGNMENT_LEFT, w, FONT_SIZE, COLOR_PLANET_HI)
+	draw_string(font, rect.position + Vector2(4, 19 + 10 * scan.size()), line, HORIZONTAL_ALIGNMENT_LEFT, w, FONT_SIZE, line_color)
 
 
 func _draw_top_bar() -> void:

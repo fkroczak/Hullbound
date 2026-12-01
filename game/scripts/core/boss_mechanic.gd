@@ -5,15 +5,19 @@ extends RefCounted
 ## Treffer am Boss über `on_hit`. Ereignisse landen in Battle.events:
 ## - boss_phase (text, phase): Rotzahn wechselt die Bewaffnung
 ## - cloak (on): Schleier tarnt sich bzw. taucht wieder auf
-## - drone_launched (count), drone_gone, hangar_down: Hornisse und ihre Jäger-Drohnen
+## - drone_launched (count), drone_gone, hangar_down, hangar_up: Hornisse und ihre Jäger-Drohnen
 ## - fold (first): Das Flaggschiff faltet sich (Schilde voll, Systeme in anderen Räumen)
 ##
 ## Arten:
 ## - phasen: Fällt die Hülle auf `at` (Anteil) oder darunter, ersetzen `weapons` die Bewaffnung.
 ## - tarnung: alle `interval` s für `duration` s getarnt: Spielerwaffen halten das Feuer, Schüsse,
 ##   die in der Zeit einschlagen, weichen mit `evasion` zusätzlich aus.
-## - traeger: alle `interval` s (zuerst nach `first`) startet eine Jäger-Drohne, solange der Raum
-##   `room` (Hangar) weniger als `hangar_hp` Schaden genommen hat; höchstens `max_drones` zugleich.
+## - traeger: alle `interval` s (zuerst nach `first`) startet eine Jäger-Drohne, solange der Hangar
+##   heil ist; höchstens `max_drones` zugleich. Der Hangar ist ein System im Raum `room` mit
+##   `hangar_hp` Balken (HANGAR, passiv wie der Reaktor): Jeder Spielertreffer dort kostet so viele
+##   Balken, wie die Waffe Schaden macht. Sind alle zerstört, starten keine Drohnen mehr
+##   (hangar_down). Die Gegner-Crew repariert ihn wie jedes System; ist wieder ein Balken heil, geht
+##   es weiter (hangar_up). Auch Sabotage durch eigene Enterer trifft ihn.
 ##   Eine Drohne schießt `drone.shots` Mal im Abstand `drone.gap` (Schaden `drone.damage`), dann
 ##   kehrt sie um.
 ## - faltkern: Bei `at` (Anteil der Hülle) faltet sich das Schiff: Schilde sofort voll, Systeme und
@@ -24,6 +28,8 @@ const PHASES := "phasen"
 const CLOAK := "tarnung"
 const CARRIER := "traeger"
 const FOLD := "faltkern"
+## System-ID des Hangars (Hornisse).
+const HANGAR := "hangar"
 
 var kind := ""
 var config: Dictionary = {}
@@ -32,7 +38,7 @@ var phase := 0
 var cloaked := false
 ## Drohnen in der Luft: [{shots, timer}]
 var drones: Array[Dictionary] = []
-var hangar_damage := 0
+## Hangar zerstört (keine neuen Drohnen), bis die Gegner-Crew ihn repariert.
 var hangar_down := false
 
 var _battle: Battle
@@ -53,6 +59,7 @@ func _init(battle: Battle, mechanic: Dictionary, rng_seed := 0) -> void:
 			_timer = float(config.get("interval", 25.0))
 		CARRIER:
 			_timer = float(config.get("first", config.get("interval", 30.0)))
+			_install_hangar()
 		FOLD:
 			_timer = -1.0
 
@@ -79,16 +86,43 @@ func evasion_bonus() -> float:
 	return float(config.get("evasion", 0.6)) if cloaked else 0.0
 
 
-## Ein Spielerschuss hat den Boss in Raum `room` getroffen.
-func on_hit(room: int, damage: int) -> void:
-	if kind != CARRIER or hangar_down or room < 0:
+## Ein Spielerschuss hat den Boss in Raum `room` getroffen; `dealt` ist der Systemschaden, den
+## der Treffer dort schon angerichtet hat (ShipState.take_hit). Im Hangar zählt jeder Treffer voll.
+func on_hit(room: int, damage: int, dealt := 0) -> void:
+	if kind != CARRIER or room < 0 or room != hangar_room():
 		return
-	if room != _battle.enemy.layout.room_index_by_id(str(config.get("room", "hangar"))):
+	var sys := hangar()
+	if sys and damage > dealt:
+		sys.apply_damage(damage - dealt)
+		sys.repair_progress = 0.0
+	_check_hangar()
+
+
+## Hangar als System (nur Hornisse), sonst null.
+func hangar() -> ShipSystem:
+	return _battle.enemy.get_system(HANGAR) if kind == CARRIER else null
+
+
+## Hangar ins Gegnerschiff einbauen: Raum `room` bekommt das System HANGAR mit `hangar_hp` Balken.
+func _install_hangar() -> void:
+	var enemy := _battle.enemy
+	var room := hangar_room()
+	if room < 0 or enemy.systems.has(HANGAR):
 		return
-	hangar_damage += damage
-	if hangar_damage >= int(config.get("hangar_hp", 3)):
-		hangar_down = true
-		_battle._emit({"type": "hangar_down", "room": room})
+	enemy.layout.rooms[room].system = HANGAR
+	enemy.systems[HANGAR] = ShipSystem.new(HANGAR, int(config.get("hangar_hp", 3)))
+
+
+## Meldet, wenn der Hangar ausfällt oder wieder repariert ist.
+func _check_hangar() -> void:
+	var sys := hangar()
+	if sys == null:
+		return
+	var down := sys.usable() <= 0
+	if down == hangar_down:
+		return
+	hangar_down = down
+	_battle._emit({"type": "hangar_down" if down else "hangar_up", "room": hangar_room()})
 
 
 ## Raum des Hangars (Hornisse) oder -1.
@@ -163,6 +197,7 @@ func _update_cloak(delta: float) -> void:
 
 
 func _update_carrier(delta: float) -> void:
+	_check_hangar()
 	var drone_cfg: Dictionary = config.get("drone", {})
 	for d in drones.duplicate():
 		d.timer -= delta
@@ -175,6 +210,7 @@ func _update_carrier(delta: float) -> void:
 			drones.erase(d)
 			_battle._emit({"type": "drone_gone"})
 	if hangar_down:
+		_timer = maxf(_timer, float(config.get("first", 12.0)))  # nach der Reparatur erst wieder anlaufen
 		return
 	_timer -= delta
 	if _timer > 0.0:

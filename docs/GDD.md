@@ -60,7 +60,7 @@ Das Schiff besteht aus Räumen, jeder Raum trägt ein System; der Reaktor liefer
 | Antrieb | Ausweichen, Sprung laden | schneller, höhere Ausweichrate |
 | Cockpit | Voraussetzung für Ausweichen | Bonus durch erfahrene Crew |
 | Medbay | heilt Crew im Raum | schnellere Heilung |
-| Sensoren | zeigen Gegner-Innenleben und Kartendetails | mehr Infos auf der Sprungkarte |
+| Sensoren | zeigen Gegner-Innenleben und Kartendetails | mehr Infos auf der Sprungkarte: Notrufe weiter, ab Stufe 2 Systemtypen in der Nähe, genauerer Planeten-Scan |
 
 ### Energiemanagement
 
@@ -113,11 +113,12 @@ Teleporter und Kaperung gehören zum ausgebauten Schiff, nicht zum Start: Am Anf
 
 - Freischaltung im Run: Händler bieten den Teleporter erst ab Sektor 2 an (Jagd und Endlos), selten auch als Beute aus Aufträgen ab Sektor 2. In der Startauswahl ist er nicht wählbar
 - Voraussetzungen zum Einbau: ein freier Erweiterungsraum und Reaktor mindestens 10 (Start: 8); ohne Ausbau lässt er sich also nicht betreiben
-- Preis beim Händler ca. 50 Rohstoffe; Stufe 2 und 3 als Upgrade in der Werft bzw. beim Schiffsausbau
+- Preis beim Händler ca. 50 Rohstoffe, im Schiffsausbau ab Sektor 2 für 70 (umgesetzt Dez. 2026); Stufe 2 und 3 als Upgrade beim Schiffsausbau
 - Kith’ra-Kaperschiff: startet nicht mit Teleporter, sondern mit vorbereitetem Teleporterraum; dort kostet der Teleporter die Hälfte und braucht nur Reaktor 9, ist aber ebenfalls erst ab Sektor 2 zu haben
-- Modul Stufe 1–3, je Stufe 1 Energie
-- Kapazität 2 / 3 / 4 Personen, Aufladezeit 20 / 15 / 10 Sekunden
-- Bedienung: Knopf TELEPORTER unten rechts, dann Crew im Teleporterraum wählen, dann einen Raum am Gegnerschiff antippen (Auto-Pause wie beim Zielen der Waffen)
+- Modul Stufe 1–3 (ausgebaute Balken), Energie 1–3
+- Kapazität nach Balken 2 / 3 / 4 Personen, Aufladezeit nach Energie 22 / 15 / 9 Sekunden (mehr Energie = kürzere Ladezeit)
+- Bedienung: Knopf TELEPORTER unten rechts, dann Crew im Teleporterraum an- oder abwählen (vorgewählt sind alle dort), dann einen Raum am Gegnerschiff antippen (Auto-Pause wie beim Zielen der Waffen)
+- Befehle drüben (umgesetzt Dez. 2026): eigene Person auf dem Gegnerschiff antippen, dann einen Raum: Sie geht dorthin und bleibt dort; ohne Befehl handelt das Außenteam selbst
 - ZURÜCKBEAMEN holt alle auf einmal zurück, sobald der Teleporter geladen ist, egal wo sie stehen
 - Crew auf dem Gegnerschiff erscheint in der Crew-Liste mit Markierung. Fällt dort die Luft weg, nimmt sie Schaden wie auf dem eigenen Schiff
 - Risiko: Wird das Gegnerschiff zerstört, während eigene Crew drüben ist, stirbt sie. Ab 25 % Gegnerhülle warnt die Infozeile
@@ -151,11 +152,12 @@ Teleporter und Kaperung gehören zum ausgebauten Schiff, nicht zum Start: Am Anf
 
 **Kein Automatismus nach dem Kampf:** Nach einem Sieg läuft die Zeit an Bord weiter, bis der Spieler zur Karte wechselt. Wer sich nicht um das Schiff kümmert, nimmt die Schäden mit: Systeme bleiben beschädigt, Lecks offen, verletzte Crew verletzt, und Brände breiten sich in andere Räume aus. Auch während eines Sprungs vergehen einige Sekunden an Bord. Erst die Reparaturstation setzt alles gegen Rohstoffe instand. Später übernehmen Reparaturbots einen Teil der Arbeit (siehe Droiden-Bay).
 
-**Droiden-Bay (später, nur mit ausgebautem Schiff):** Ein eigener Raum für bis zu 4 Bots, der nicht zur Grundausstattung gehört. Freigeschaltet wird er erst über Upgrades (Erweiterungsraum plus Reaktorleistung), etwa ab der Mitte eines Runs oder auf weiter ausgebauten Schiffen.
+**Droiden-Bay (umgesetzt mit 2 Bots, die beides können):** Ein eigener Raum für bis zu 4 Bots, der nicht zur Grundausstattung gehört. Freigeschaltet wird er erst über Upgrades (Erweiterungsraum plus Reaktorleistung), etwa ab der Mitte eines Runs oder auf weiter ausgebauten Schiffen.
 
 - **Reparaturbots:** fliegen selbstständig in beschädigte Räume, löschen kleine Brände, flicken Lecks und reparieren Systeme, langsamer als Crew
 - **Abwehrbots:** verteidigen das Schiff gegen Enterkommandos, die sich herüberteleportieren, und halten Eindringlinge in Schach, bis die Crew da ist
 - **Belegung frei wählbar:** z. B. 4 Reparaturbots oder 2 Reparatur- und 2 Abwehrbots; jeder Bot braucht Energie aus der Droiden-Bay, zerstörte Bots werden beim Händler ersetzt (Drohnenteile)
+- **Umgesetzt (Dez. 2026):** Statt fester Belegung kann jeder Bot beides: Mit Enterern an Bord kämpft er, sonst repariert er (halb so schnell wie Crew, im Kampf und danach). Höchstens 2 Bots (je Energiebalken einer), das spart eine Auswahl auf dem Handy
 - **Reihenfolge im Spiel:** zuerst müssen Enterkommandos existieren, damit Abwehrbots einen Zweck haben
 
 **Crew:** benannte Figuren aus 6 Spezies mit je einer Stärke (z. B. schneller reparieren, feuerfest, stark im Nahkampf, Bonus an Systemen). Crew sammelt Erfahrung pro System und kann sterben; neue Crew kommt über Ereignisse und Stationen.
@@ -293,8 +295,10 @@ Jeder Sektor der Jagd hat einen eigenen Boss mit eigenem Kniff (`boss.list` in `
 | --- | --- | --- | --- | --- |
 | 1 | Piratenkönigin **Rotzahn** | rotes Kanonenboot, 26 Hülle | Phasen: bei 66 % Hülle Brandkanonen, bei 33 % Torpedo und Salvenlaser (Ansage in der Infozeile) | Waffenraum treffen, Brände schnell löschen, vor Phase 3 Schilde voll haben |
 | 2 | Schmugglerkreuzer **Schleier** | violetter Schwerer Kutter, 26 Hülle, Teleporter | Tarnung alle 25 s für 6 s: halb durchsichtig, eigene Waffen halten das Feuer, +60 % Ausweichen; entert | Salven auf die Zeit zwischen den Tarnphasen legen, Enterer abwehren |
-| 3 | Jäger-Träger **Hornisse** | gelbe Fregatte mit Hangar, 28 Hülle, 2 Schildschichten | alle 30 s (zuerst nach 12 s) eine Jäger-Drohne, die 4 Schüsse abgibt; höchstens 2 zugleich | 3 Treffer in den Hangar: keine neuen Drohnen |
+| 3 | Jäger-Träger **Hornisse** | gelbe Fregatte mit Hangar, 28 Hülle, 2 Schildschichten | alle 30 s (zuerst nach 12 s) eine Jäger-Drohne, die 4 Schüsse abgibt; höchstens 2 zugleich | 3 Treffer in den Hangar: keine neuen Drohnen, bis die Gegner-Crew ihn repariert (Hangar ist ein System); Reparierer ausschalten oder entern |
 | 4 | **Flaggschiff der Jägerflotte** | Fregatte, 32 Hülle, 2 Schildschichten, Torpedo | Faltkern: bei 50 % Hülle Schilde sofort voll, Systeme liegen danach in anderen Räumen (Crew läuft um), alle 20 s erneut; Selbstzerstörung, wenn die Crew fällt | nach jeder Faltung die Ziele neu wählen; die Crew ist auf dem Weg zu den neuen Konsolen verwundbar |
+
+**Beute je Boss:** Rotzahn bringt eine Brandkanone, Schleier die Ausweichdüsen (Perk, aus seiner Tarntechnik), Hornisse eine Droiden-Bay, das Flaggschiff repariert die Hülle vor dem Finale; dazu jeweils eigene Rohstoff- und Treibstoffspannen (`reward`, `bonus` im Bosseintrag). Was schon an Bord ist, wird zu Rohstoffen.
 
 **Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit zwei Enden (Kristall dem Konkordat übergeben oder zerstören), siehe Story-Bogen. Erst die Wahl beendet den Run.
 
@@ -343,7 +347,7 @@ Beide Enden schalten ihr Fragment frei; welches „richtig“ ist, bleibt offen.
 
 Planeten sind kleine Roguelike-Quests in Textform: Ein Außenteam aus 1–3 Crewmitgliedern landet und durchläuft eine Kette von 3–6 Entscheidungen.
 
-1. Planet scannen: Die Sensorstufe bestimmt, wie viel man vorher weiß (Klima, Lebenszeichen, Gefahr)
+1. Planet scannen: Die Sensorstufe bestimmt, wie viel man vorher weiß (umgesetzt Dez. 2026 im Infofeld auf der Karte: Stufe 1 Klima, 2 Lebenszeichen und Gefahr, 3 Fund)
 2. Außenteam wählen: Spezies und Fähigkeiten schalten zusätzliche Antwortoptionen frei
 3. Textszenen mit Entscheidungen: erkunden, verhandeln, kämpfen, fliehen
 4. Ergebnis: Treibstoff, Rohstoffe, neue Crew, Technik, Ansehen bei Fraktionen, oder Verletzte und Verluste

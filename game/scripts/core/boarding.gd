@@ -10,10 +10,13 @@ extends RefCounted
 ## hinüber (boarded). Es kommt erst ein neues Kommando, wenn das vorige an Bord tot ist, und
 ## höchstens `waves` Kommandos je Kampf. Ist der Teleporter beschädigt, bleiben weitere aus.
 ##
-## Eigener Teleporter: lädt je nach Stufe (CHARGE_TIME), solange er Energie hat. beam_over schickt
-## alle, die im Teleporterraum stehen (höchstens CAPACITY je Stufe), in einen Raum des Gegners.
-## Drüben handeln sie selbst (ShipState._intruder_ai: kämpfen, sabotieren, weiterziehen).
-## beam_back holt alle auf einmal zurück, sobald der Teleporter wieder geladen ist. Fällt die
+## Eigener Teleporter: Die Energie bestimmt die Ladezeit (CHARGE_TIME je Energiebalken, mehr Energie =
+## kürzere Ladezeit), die heilen Balken bestimmen, wie viele mitkommen (CAPACITY). Ohne Energie lädt
+## er nicht. beam_over schickt die gewählten Leute aus dem Teleporterraum (ohne Auswahl alle, höchstens
+## die Kapazität) in einen Raum des Gegners. Drüben handeln sie selbst (ShipState._intruder_ai:
+## kämpfen, sabotieren, weiterziehen), außer der Spieler schickt sie in einen Raum (order_away): Dort
+## bleiben sie, kämpfen und sabotieren. beam_back holt alle auf einmal zurück, sobald der Teleporter
+## wieder geladen ist. Fällt die
 ## Gegnerhülle auf LOW_HULL_WARN oder darunter, während Leute drüben sind, kommt eine Warnung
 ## (away_danger). Wird das Schiff zerstört oder flieht man, sind die Leute drüben verloren.
 ##
@@ -28,9 +31,9 @@ const WARNING_TIME := 2.0
 const ENEMY_CHARGE_TIME := 18.0
 const SELF_DESTRUCT_TIME := 10.0
 const LOW_HULL_WARN := 0.25
-## Teleporter je Stufe (Index = Stufe): Personen und Ladezeit in Sekunden.
+## Personen je heilem Balken (Index = Balken) und Ladezeit in Sekunden je Energiebalken.
 const CAPACITY := [0, 2, 3, 4]
-const CHARGE_TIME := [0.0, 20.0, 15.0, 10.0]
+const CHARGE_TIME := [0.0, 22.0, 15.0, 9.0]
 ## Ziele der Enterkommandos, wichtigste zuerst.
 const TARGETS := ["waffen", "schilde", "reaktor"]
 
@@ -60,13 +63,20 @@ func _init(p_player: ShipState, p_enemy: ShipState, rng_seed := 0) -> void:
 	_rng.seed = rng_seed if rng_seed != 0 else randi()
 
 
-## Stufe des eigenen Teleporters (0 = keiner oder ohne Energie).
+## Energie im eigenen Teleporter (0 = keiner oder ohne Energie); bestimmt die Ladezeit.
 func level() -> int:
-	return mini(player.level("teleporter"), CAPACITY.size() - 1)
+	return mini(player.level("teleporter"), CHARGE_TIME.size() - 1)
 
 
+## Wie viele auf einmal hinüberkommen: nach heilen Balken (nicht nach Energie).
 func capacity() -> int:
-	return CAPACITY[level()]
+	var sys := player.get_system("teleporter")
+	return CAPACITY[clampi(sys.usable(), 0, CAPACITY.size() - 1)] if sys else 0
+
+
+## Ladezeit bei der aktuellen Energie (0 ohne Energie).
+func charge_time() -> float:
+	return CHARGE_TIME[level()]
 
 
 func ready() -> bool:
@@ -82,12 +92,23 @@ func can_beam_back() -> bool:
 	return ready() and not player.away.is_empty()
 
 
-## Schickt alle aus dem Teleporterraum (bis zur Kapazität) in den Gegnerraum `room`. Liefert die Zahl.
-func beam_over(room: int) -> int:
+## Wer beim nächsten Hinüberbeamen mitkommt: aus `picked` nur, wer im Teleporterraum steht (leer =
+## alle dort), höchstens die Kapazität.
+func beam_party(picked: Array = []) -> Array[CrewMember]:
+	var out: Array[CrewMember] = []
+	for member in player.crew_in_teleporter():
+		if out.size() < capacity() and (picked.is_empty() or picked.has(member)):
+			out.append(member)
+	return out
+
+
+## Schickt die gewählten Leute (`picked`, leer = alle im Teleporterraum, bis zur Kapazität) in den
+## Gegnerraum `room`. Liefert die Zahl.
+func beam_over(room: int, picked: Array = []) -> int:
 	if not can_beam_over() or room < 0 or room >= enemy.layout.rooms.size():
 		return 0
 	var count := 0
-	for member in player.crew_in_teleporter():
+	for member in beam_party(picked):
 		if count >= capacity():
 			break
 		player.release(member)
@@ -116,9 +137,16 @@ func beam_back() -> int:
 	return count
 
 
+## Befehl an eine eigene Person drüben: in den Gegnerraum `room` gehen und dort bleiben.
+func order_away(member: CrewMember, room: int) -> bool:
+	if not player.away.has(member) or not enemy.intruders.has(member):
+		return false
+	return enemy.hold_intruder(member, room)
+
+
 func update(delta: float) -> void:
 	if level() > 0:
-		charge = minf(charge + delta / CHARGE_TIME[level()], 1.0)
+		charge = minf(charge + delta / charge_time(), 1.0)
 	_away_deaths()
 	_enemy_boarding(delta)
 	_check_capture(delta)
