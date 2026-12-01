@@ -4,6 +4,10 @@ extends Node
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const SHIP_SCENE := "res://scenes/ship.tscn"
+const PLANET_SCENE := "res://scenes/planet.tscn"
+## Einmal-Merker: Wurde der Prolog beim ersten Start schon angeboten (oder gespielt)?
+const PROLOG_FLAG_PATH := "user://prolog.json"
+const PROLOG_MAP := "res://data/planets/keth4.json"
 const HIGHSCORE_PATH := Loadout.HIGHSCORE_PATH
 
 var run: RunState
@@ -11,10 +15,11 @@ var run: RunState
 var mode := RunState.MODE_HUNT
 ## Darf gerade gespeichert werden? Im Kampf und während eines Sprungs nicht (der Stand davor gilt).
 var can_save := true
-## Der laufende Run ist das Tutorial: wird nie gespeichert und zählt nicht für Bestwerte.
+## Der laufende Run ist der Prolog (ersetzt das frühere Tutorial): wird nie gespeichert und zählt
+## nicht für Bestwerte. Der Name bleibt `tutorial`, weil Einstellungen und Schiff ihn so abfragen.
 var tutorial := false
 
-## Feste Karte fürs Tutorial; alle Nachbarn des Startsystems werden zu Kämpfen.
+## Feste Sternenkarte für den Prolog an Bord.
 const TUTORIAL_SEED := 20261124
 
 
@@ -49,18 +54,42 @@ func continue_run(p_mode: String) -> RunState:
 	return ensure_run()
 
 
-## Tutorial: ein Jagd-Run auf fester Karte, der keinen Spielstand berührt. Der erste Sprung
-## führt sicher in einen Kampf gegen einen einfachen Piratenkutter.
-func start_tutorial() -> RunState:
+## Prolog, Teil 1: Außenteam auf Keth-4 (planet_screen.gd). Kein Run, nichts wird gespeichert.
+func start_prolog() -> void:
 	tutorial = true
-	run = RunState.new(TUTORIAL_SEED, RunState.MODE_HUNT)
-	for id: int in run.node().links:
-		run.map.node(id).type = "kampf"
-		run.node_events.erase(id)
+	run = null
+	mark_prolog_offered()
+	get_tree().change_scene_to_file(PLANET_SCENE)
+
+
+## Prolog, Teil 2: an Bord, ein Jagd-Run auf fester Karte, der keinen Spielstand berührt. Am
+## Startknoten stößt ein Jäger-Späher herab (der Kampf beginnt beim Schritt „scout“); die Nachbarn
+## sind ruhig, damit der erste Sprung ohne neuen Kampf endet. `crew_hp`: Lebenspunkte vom Planeten
+## (Name -> LP), damit Verletzungen mit an Bord kommen.
+func start_prolog_ship(crew_hp := {}) -> RunState:
+	tutorial = true
+	run = Prolog.ship_run(TUTORIAL_SEED, crew_hp)
 	return run
 
 
-## Tutorial verlassen: zurück ins Hauptmenü, nichts wird gespeichert.
+## Altes Tutorial: jetzt der Prolog an Bord (für Aufrufe aus Tests und älterem Code).
+func start_tutorial() -> RunState:
+	return start_prolog_ship()
+
+
+func prolog_offered() -> bool:
+	return FileAccess.file_exists(PROLOG_FLAG_PATH)
+
+
+func mark_prolog_offered() -> void:
+	if prolog_offered():
+		return
+	var f := FileAccess.open(PROLOG_FLAG_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"offered": true}))
+
+
+## Prolog verlassen: zurück ins Hauptmenü, nichts wird gespeichert.
 func end_tutorial() -> void:
 	tutorial = false
 	run = null

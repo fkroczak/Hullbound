@@ -1,0 +1,246 @@
+# Entscheidungen Dezember 2026 (Nachtarbeit Entern, Prolog, Bosse)
+
+Jede Entscheidung mit Begründung und wo man sie ändert. Abschnitte mit „(Rückfrage)“ hat der Spielleiter vorab beantwortet, der Rest wurde beim Umsetzen entschieden.
+
+## Vorgaben aus den Rückfragen (1.12.2026)
+
+| Thema | Entscheidung |
+| --- | --- |
+| Prolog-Form (Rückfrage) | Begehbare Planetenkarte in Draufsicht, gleiche 14-px-Kacheln und Crew-Steuerung wie an Bord |
+| Prolog und Tutorial (Rückfrage) | Der Prolog ersetzt das Tutorial: Planet → zurück zum Schiff → Kampf gegen Jäger-Späher → erster Sprung. Menüpunkt PROLOG, beim ersten Start angeboten, überspringbar |
+| Story-Namen (Rückfrage) | Sterbende Veyari-Xenophysikerin **Ssael Varen**; Ziel ist das HQ des **Konkordats der Spezies** auf der Station **Haven Prime**; der Antrieb der Jäger heißt **Faltkern** |
+| Planeten im Run (Rückfrage) | Mischform: Ereigniskette mit Spezies-Optionen, 1–2 Stufen als kurze begehbare Karte aus Bausteinen. Landen kostet in der Jagd einen Frontschritt |
+| Bosse (Rückfrage) | S1 Piratenkönigin „Rotzahn“ (Phasen mit Waffenwechsel), S2 Schmugglerkreuzer „Schleier“ (Tarnung, entert), S3 Jäger-Träger „Hornisse“ (ruft Jäger-Drohnen), S4 Flaggschiff mit Faltkern (Phase 2, Selbstzerstörung, Finale mit zwei Enden) |
+| Spielraum (Rückfrage) | Werte und Kleinigkeiten frei entscheiden, hier dokumentieren; Logikfehler direkt beheben, mit Test |
+| Git (Rückfrage) | Ein Branch, ein Commit je Schritt, ein PR am Ende; nichts gemergt, kein APK-Release ausgelöst |
+
+## Behobene Logikfehler
+
+| Fehler | Ursache | Lösung |
+| --- | --- | --- |
+| Im Kampf kein Fluchtsprung möglich, obwohl der Antrieb geladen und das Cockpit besetzt ist | `RunState.can_jump_to` verlangte `not needs_battle()`, am Kampfknoten ist das während des Kampfs immer wahr; die Karte zeigte darum kein erreichbares Ziel | `can_jump_to(id, flight)`: Die Karte weiß über `MapView.in_flight`, dass sie aus dem Kampf geöffnet wurde. Test `test_flight_target_reachable_during_battle` |
+
+## Umsetzung (Überblick)
+
+| Teil | Abschnitt unten | Stand |
+| --- | --- | --- |
+| Logikfehler im Bestand | Logikfehler-Prüfung | 8 Fehler behoben, 4 Grenzfälle entschieden |
+| Entern Schritte 2–5 | Entern Schritte 2–5 | umgesetzt; Reparaturbots, Einzelauswahl beim Beamen und Kith’ra-Kaperschiff offen |
+| Prolog (ersetzt Tutorial) | Prolog und Planetenkarte | umgesetzt, automatischer Durchlauf `game/tests/drive_prolog.gd` |
+| Run-Protokoll | Run-Protokoll und Kleinentscheidungen | umgesetzt (`user://runlogs/`) |
+| Bosse je Sektor, Finale | Bosse je Sektor | umgesetzt; eigene Sprites und Beute-Balancing offen |
+| Planeten im Run | Planeten im Run | umgesetzt, 6 Ketten; Planeten-Scan und Sprites offen |
+| Zusammenspiel | Integrations-Prüfung | geprüft, Fehler behoben |
+| Faltantrieb / Systemerkundung | `docs/konzept-faltantrieb.md` | nur Konzept |
+
+## Logikfehler-Prüfung
+
+Durchgesehen: `run_state.gd`, `ship_state.gd`, `ship_system.gd`, `battle.gd`, `weapon.gd`, `ship_screen.gd`, `save_game.gd`, `game.gd`, `loadout.gd`, `loadout_view.gd`, `shop_panel.gd`, `ship_panel.gd`, `map_view.gd`, `event_book.gd`, `star_map.gd`, `data/*.json`. Jeder behobene Fehler hat einen Test in `game/tests/run_tests.gd` (Ausnahme: reine Bildschirmabläufe in `ship_screen.gd`, die die Tests ohne Fenster nicht erreichen; dort ist das Verhalten beschrieben und mit einem Start der Schiffsszene ohne Fehler geprüft).
+
+| Fehler | Ursache | Lösung | Test |
+| --- | --- | --- | --- |
+| Jäger hinter der Front an einem Kampfknoten besiegt: danach Stillstand, kein Sprung, kein Notsignal (erst nach Neustart der App kam der alte Gegner) | Der Sieg über die Jäger markierte den Knoten nicht als erledigt; `needs_battle()` blieb wahr, aber der Bildschirm startete keinen Kampf | Sieg über die Jäger erledigt den Knoten (außer am Boss): Die Jäger haben das System besetzt, der alte Gegner ist weg | `test_hunter_win_on_battle_node_does_not_block` |
+| Jäger am Boss-Ausgang besiegt: der Boss wartete, aber kein Kampf begann (gleicher Stillstand) | `_battle_over` ging immer in Ruhe | Wartet danach noch ein Gegner, beginnt der Kampf sofort; das Siegesbanner sagt dann nicht mehr „dann SPRUNG“ | Bildschirmablauf (`ship_screen.gd`, `_battle_over`) |
+| Sprung oder Karte während der Zerstörungs- bzw. Wegsprung-Animation des Gegners: Der Sieg wurde als Flucht verbucht (keine Beute), danach lief `finish_battle` ein zweites Mal am neuen Knoten (Beute oder sogar „Sektor geschafft“ am falschen Ort) | Mit der neuen Flucht-Regel war die Karte im Kampf erreichbar, auch wenn `battle.outcome` schon feststand | `_battle_decided()`: SPRUNG wird abgelehnt und die Karte ist nur zum Ansehen, bis der Kampf aufgelöst ist | Bildschirmablauf (`_on_jump_requested`, `_open_map`) |
+| Kampf am geschafften Ausgang (Piraten nach dem Notsignal): keine Flucht möglich | Fluchtziele gibt es nach dem Boss nicht mehr (`not sector_cleared`), der Sektorsprung verlangte „kein Kampf“ | `can_leave_sector(flight)`: Mit geladenem Antrieb führt die Flucht in den nächsten Sektor | `test_flight_from_battle_at_cleared_exit_leaves_sector` |
+| Fluchtzustand (`fleeing`) blieb nach einem Sektorwechsel stehen | `_setup_sector` setzte ihn nicht zurück | Zurücksetzen im neuen Sektor | im selben Test |
+| Notsignal am geschafften Boss-Ausgang, „Piraten antworten“: es kam noch einmal das Boss-Flaggschiff | `enemy_spec` richtete sich nur nach dem Knotentyp „boss“ | Ein Ereigniskampf (`pending_battle`) am Boss-Knoten nimmt die normalen Gegnerstufen | `test_distress_battle_at_boss_exit_is_no_boss` |
+| Hinweis „Kein Treibstoff für den Sprung: Notsignal senden“ mitten im Kampf, obwohl das Notsignal im Kampf gesperrt ist | Hinweistext kannte den Kampf nicht | Im Kampf: „Kein Treibstoff: Flucht unmöglich“ (Karte und Kartenhinweis) | Bildschirmtext |
+| Cockpit besetzt, aber zerstört: Knopf und Hinweis sagten „Jemand muss ins Cockpit“, die Infozeile „Antrieb lädt“ | Beide Fälle liefen über denselben Grund „Pilot?“; die Infozeile prüfte nur, ob jemand sitzt | Eigene Texte „Cockpit zerstört · erst reparieren“ (Knopf, Karte, Infozeile), englische Übersetzungen ergänzt | Bildschirmtext, `tools/i18n_check.py` |
+
+### Geprüft, kein Fehler
+
+- Flucht vor dem Boss: Boss bleibt am Ausgang (nicht `cleared`), nach Rücksprung wartet er wieder; Jäger und Boss fliehen nie
+- Sprungkosten: Treibstoff wird genau einmal je Sprung abgebucht (`_pay_jump`), Treibstoffrecycler spart ihn; Ereignis- und Händlerkosten werden vor dem Kauf geprüft (`_can_pay`), Ressourcen gehen nie unter 0 (`_apply` klemmt)
+- Händler: angezeigte Preise und Kaufprüfung nutzen dieselbe Funktion (`_price`, `shop_can_*`); Verkauf (50 %) liegt unter dem Kauf mit Gildenrabatt (75 %), also kein Endlosgewinn; die letzte Waffe lässt sich nicht verkaufen
+- Energie bei beschädigtem Reaktor: Verteilung nach `POWER_PRIORITY`, gewünschte Energie kehrt nach der Reparatur zurück; Waffen nur, wenn die ganze Waffe Strom hat
+- Crew-Tod beim Laufen, Reparieren, Kämpfen: `_hurt` entfernt aus Crew und Nahkampf, Konsolen werden neu besetzt; ganze Crew tot beendet den Run auch während eines Sprungs (`_pass_ship_time`)
+- Feuer, Lecks, Luft: Feuer erlischt unter 12 % Luft, Schleusen und Lecks ziehen Luft, offene Türen gleichen aus; Medbay heilt nur eigene Crew und nicht die Petrani
+- Speichern: nie im Kampf oder Sprung (`Game.can_save`), Dialoge werden samt Kontext gespeichert; ein Dialog ohne Kontext (oder umgekehrt) wird beim Laden verworfen
+- Jägerfront: rückt nur bei Sprüngen vor (nicht beim Notsignal), erreicht den Boss frühestens nach 11 Sprüngen; Aufträge hinter der Front verfallen
+- Ereignisse: jedes Ereignis hat mindestens eine Option ohne Kosten und Bedingung (kein Dialog, aus dem man nicht herauskommt)
+- Startauswahl: Punkte, Grenzen und Freischaltungen werden beim START noch einmal vollständig geprüft (`Loadout.problems`)
+- Überlagerungen: Ereignisdialog und Karte liegen über allen Knöpfen, ein offener Dialog sperrt Sprung und Ausbau
+
+### Unklar, Entscheidung nötig
+
+- **Entschieden (siehe „Run-Protokoll und Kleinentscheidungen“):** ~~Notsignal ohne Zeitkosten~~ – Ein Notsignal kostet nichts und rückt die Front nicht vor; wer bei „Um Treibstoff bitten“ (+1) landet, kann beliebig oft funken. Vorschlag: In der Jagd kostet ein Notsignal einen Frontschritt (passt zu „Zeit als Preis“ im GDD).
+- **Entschieden:** ~~Alle Waffen ins Lager~~ – Im Schiffsausbau lassen sich alle Waffen einlagern; der nächste Kampf ist dann nur durch Flucht zu überstehen. Vorschlag: mindestens eine Waffe muss eingebaut bleiben.
+- **Entschieden:** ~~Treibstoff gegen Hülle beim letzten Treibstoff~~ – Händler und Reparaturstation tauschen auch den letzten Treibstoff gegen Hülle. Das ist erlaubt (Notsignal bleibt), könnte aber eine Warnung vertragen.
+- **Crew anheuern ohne freie Kachel:** Händler zieht die Rohstoffe vor dem Einsteigen ab; scheitert das Einsteigen, wären sie weg. Mit höchstens 8 Personen und mehr freien Kacheln derzeit nicht erreichbar, nur zur Kenntnis.
+- **Für Entern Schritt 2:** Enterer (`ShipState.intruders`) werden nicht gespeichert und bleiben nach Kampfende an Bord; beim Kampfende bzw. Sprung sollte festgelegt werden, was mit ihnen passiert.
+
+## Entern Schritte 2–5
+
+Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`, `run_state.gd`, `ship_screen.gd` und den Ansichten; Tests am Ende von `game/tests/run_tests.gd` (Abschnitt „Entern Schritte 2–5“), Rauchtest `game/tests/smoke_boarding.gd`.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Teleporterraum der Gegner | Plünderer: Reaktorraum (1×3) geteilt in Teleporter oben (1×1) und Reaktor (1×2). Schwerer Kutter: Reaktorraum (2×2) geteilt in Reaktor oben und Teleporter unten (je 2×1). Die neue Wand zeichnet `ShipView` (`wall` im Raum), die Sprites bleiben | Schiffs-Sprites neu zu erzeugen braucht shapely und rsvg, die hier fehlten; die Räume werden ohnehin je Gegner neu verteilt | `data/ships/pluenderer.json`, `piraten_kutter_schwer.json`; für neue Sprites `tools/artgen/ship_enemies.py` anpassen |
+| Teleporterraum ohne Entern | Heißt „Lager“ und hat kein System | Gleicher Grundriss für alle Plünderer, nur wer entert, bekommt den Teleporter | `RunState.equip_boarding` |
+| Wer entert | Plünderer ab Stufe 6, Schwerer Kutter ab 10 (Stufe = Fortschritt wie `from_jump`), Bosse ab Sektor 2; Jäger nie | Wie im GDD; „Stufe“ als Gegnerfortschritt gelesen | `boarding` in `data/enemies.json` |
+| Größe der Kommandos | 2 Leute, ab Stufe 14 drei; Bosse 2 Kommandos, ab Sektor 3 je 3 Leute | GDD „2, später 3“; Bosse sollen länger Druck machen | `party`, `party_large`, `large_from_depth`, `boss_waves`, `boss_large_from_sector` |
+| Takt | Gegner-Teleporter lädt 18 s; neues Kommando erst, wenn das vorige tot ist; Enterer warten zusätzlich zur Crew im Teleporterraum | Nie zwei Kommandos gleichzeitig, auf dem Handy beherrschbar | `Boarding.ENEMY_CHARGE_TIME` |
+| Vorwarnung | Zielraum (zufällig Waffen, Schilde oder Reaktor, heil bevorzugt) blinkt 2 s rot; Auto-Pause greift (wenn an) | GDD | `Boarding.WARNING_TIME`, `TARGETS` |
+| Teleporter getroffen | Einmal beschädigt, bleibt er für den ganzen Kampf aus, auch nach Reparatur | GDD „wird er getroffen, bleiben weitere aus“; ein gezielter Treffer soll sich lohnen | `Boarding.enemy_teleporter_ok` |
+| Sabotage | 1 Stufe je 4 s, danach zum nächsten heilen System (kürzester Weg, bei Gleichstand Waffen, Schilde, Reaktor, Teleporter, Antrieb …) | GDD; Nähe zuerst, damit Enterer nicht quer durchs Schiff rennen | `ShipState.SABOTAGE_TIME`, `SABOTAGE_PRIORITY` |
+| Lebenserhaltung der Gegner | Kein eigener Raum: Die vorhandene Luftnachfüllung (`oxygen_regen`) fällt aus, wenn der Reaktor ganz zerstört ist | Kein Platz für einen weiteren Raum ohne neue Sprites; Luft und Ersticken wirken trotzdem in beide Richtungen | `ShipState._update_oxygen` |
+| Gegner-Crew | Namen aus den Namenslisten der Spezies (keine Dopplung mit der eigenen Crew); Piraten 4:2:1:1 Mensch/Kith’ra/Ormok/Androide, Jäger 3:2:1 Androide/Mensch/Veyari | GDD „benannte Crew mit Spezies“; Jäger technischer | `crew` in `data/enemies.json` |
+| Abwehr durch Gegner | Bei Enterern an Bord laufen alle außer dem Piloten zum ersten Enterer, danach zurück an ihren Platz | Gegner sollen sich wehren, aber nicht steuerlos werden | `Battle._enemy_defend` |
+| Enterer beim Kampfende | Sie ergeben sich und verschwinden, egal wie der Kampf endet (auch bei Flucht). Nie Enterer nach dem Kampf, beim Sprung oder im Spielstand | Hinweis des Logikfehler-Agenten; einfachste Lösung ohne Speicherformat für Enterer | `Boarding.on_battle_end`, `ShipState.end_combat` |
+| Eigener Teleporter: Bedienung | Knopf TELEPORTER über der Türleiste (unten rechts), schickt alle, die im Teleporterraum stehen (bis zur Kapazität), keine Einzelauswahl; TELEPORTER erneut = abbrechen | Weniger Tippen auf dem Handy; Auswahl geschieht, indem man Leute in den Raum schickt | `ship_screen.gd` (`_on_teleporter_pressed`) |
+| Außenteam drüben | Handelt selbst wie Gegner-Enterer (kämpfen, sabotieren, weiterziehen), keine Befehle drüben | Eine zweite Schiffssteuerung wäre auf dem Handy zu fummelig | `ShipState._intruder_ai` |
+| Während Leute drüben sind | Knopf heißt ZURÜCKBEAMEN, kein zweites Hinüberbeamen, bis alle zurück sind | Einfacher Zustand, klare Anzeige | `ship_screen._update_teleporter_button` |
+| Leute drüben bei Kampfende | Kaperung: kommen zurück. Zerstörung, Selbstzerstörung, Flucht, Gegner springt weg: verloren (Infozeile nennt Namen) | GDD (Zerstörung); Flucht wie in FTL | `Boarding.on_battle_end` |
+| Crew tot? | Die eigene Crew gilt erst als tot, wenn auch niemand mehr drüben ist | Wer drüben ist, kann zurückbeamen | `ShipState.is_crew_dead` |
+| Teleporter-Preis und Stufen | 50 Rohstoffe, Stufe 2 für 30, Stufe 3 für 60 im Schiffsausbau; 50 % der Händler ab Sektor 2 | GDD „ca. 50“ | `modules`, `systems.teleporter` in `data/upgrades.json` |
+| Teleporter als Beute | 15 % nach gewonnenen Ereignis- und Auftragskämpfen ab Sektor 2, nur wenn er eingebaut werden kann | GDD „selten aus Aufträgen“; Auftragskämpfe laufen als Ereigniskämpfe | `quest_chance`, `RunState._quest_module_bonus` |
+| Kith’ra-Kaperschiff | Nicht umgesetzt (das Schiff gibt es noch nicht) | – | später in `data/loadout.json` |
+| Kaperung | Ganze Crew an Bord tot = gekapert (vorher „Sieg – Besatzung ausgeschaltet“). Beute: Rohstoffe ×1,5, +2 Treibstoff, 50 % eine Gegnerwaffe | GDD | `capture` in `data/run.json` |
+| Selbstzerstörung | Jäger und Bosse 10 s nach Crew-Tod; danach normaler Sieg mit Boss- bzw. Jägerbeute | GDD | `Boarding.SELF_DESTRUCT_TIME` |
+| Tutorial-Hinweis | Kein Tutorial-Schritt (der Prolog ersetzt das Tutorial), sondern eine längere Infozeile beim ersten Enterkommando, das zugleich den Lexikoneintrag freischaltet | Vorgabe | `ship_screen._on_boarding_event` |
+| Lexikon | Neuer Reiter TECHNIK mit Enterkommandos, Teleporter, Kaperung, Droiden-Bay | Mechaniken nachlesbar | `data/codex_tech.json` |
+| Droiden-Bay | Modul ab Sektor 2 (40 % der Händler, 45 Rohstoffe), je Energiebalken ein Abwehrbot (höchstens 2, Stufe 2 für 25); Bot 60 LP, Kampfwert 3, nur im Kampf unterwegs; zerstörte Bots kosten beim Händler 15 | GDD: zuerst Abwehrbots, Reparaturbots folgen später | `modules.droiden`, `ShipState.BOT_*` |
+| Spielstand | Version 7 (`module_rooms`, `bot_stock`, Händlermodule) | Neue Daten | `save_game.gd` |
+
+**Offen:** Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben; Gegner-Teleporter als eigener Raum im Sprite (artgen).
+
+## Run-Protokoll und Kleinentscheidungen
+
+### Run-Protokoll (`game/scripts/core/run_log.gd`)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Einheit | Ein Eintrag je Station: Start, jeder Sprung (`sprung`), jeder Sektorsprung (`sektor`). Er enthält Ziel-Knoten und Typ, Ereignis-IDs, Auftrag, Notsignal, Kämpfe (Gegnername, Art jaeger/boss/ereignis/kampf, Ausgang) und die Änderungen an Hülle, Treibstoff, Rohstoffen sowie verlorene/gewonnene Crew (Namen) | Zeigt direkt, an welcher Station was verloren ging; Kampf und Reparatur danach landen in derselben Station | `RunLog.begin/note/close`, Aufrufe in `RunState.jump_to`, `leave_sector`, `_open_event`, `finish_battle`, `send_distress` |
+| Sprungkosten | Gehören zur neuen Station (Eintrag beginnt vor dem Bezahlen) | Treibstoff je Station = Sprung + was dort passiert | `RunState.jump_to` |
+| Ende | Ergebnis, Ursache („Hülle zerstört (Gegner)“, „Crew tot“, „alle Sektoren geschafft“), Start-/Endzeit, gespielte Sekunden (nur laufendes Spiel, ohne Pausen, Dialoge, Karte) | GDD: „woran der Run endete“ | `RunState.finish_log` |
+| Speicherort | `user://runlogs/run-<Zeit>.json`, lesbares JSON mit Einrückung; nur die letzten 20 bleiben | Kein Netzwerk; auf Android über `adb pull` bzw. den App-Datenordner erreichbar | `RunLog.DIR`, `RunLog.KEEP` |
+| Spielstand | Das Protokoll läuft im Spielstand mit (Version 8). Ältere Stände beginnen ein neues Protokoll ab dem geladenen Stand, markiert mit `partial: true` | Unterbrochene Runs sollen vollständig protokolliert werden | `SaveGame.VERSION`, `from_dict` |
+| Prolog/Tutorial | Wird abgeschlossen, aber nicht geschrieben | Kein Balancing-Wert, keine Fremddateien | `_run_log_summary` in `ship_screen.gd` (`Game.tutorial`) |
+| Anzeige | Run-Ende-Banner: „Größte Verluste:“ mit bis zu 3 Zeilen (zuerst gestorbene Crew, dann die Stationen mit dem meisten Hüllenverlust) und „Protokoll: <Datei>“ | Kurz genug fürs Banner; Details stehen in der Datei | `RunLog.biggest_losses`, `ship_screen.gd` |
+| Abgebrochene Runs | Wer einen gespeicherten Run durch einen neuen ersetzt, bekommt kein Protokoll für den alten | Seltener Fall, hielte den Code einfach | offen |
+
+### Kleinentscheidungen aus der Logikfehler-Prüfung
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Notsignal | Kostet in der Jagd einen Frontschritt (wie ein Sprung). Steht das Schiff danach hinter der Front, antworten die Jäger: Kampf statt Ereignis, Hinweis „Die Jäger haben das Notsignal gehört!“. Im Endlos-Modus unverändert; Kartenhinweis nennt „(Front +1)“ | Kein endloses Funken ohne Preis; passt zu „Zeit als Preis“ | `RunState.send_distress`, `_on_distress` in `ship_screen.gd` |
+| Letzte Waffe | Im Schiffsausbau bleibt mindestens eine Waffe eingebaut (LAGER-Knopf ausgegraut, Hinweis „Eine Waffe muss eingebaut bleiben“) | Ohne Waffe bliebe im nächsten Kampf nur die Flucht | `ShipState.store_weapon`, `ship_panel.gd` |
+| Letzter Treibstoff gegen Hülle | Bleibt erlaubt, das Angebot bekommt den Zusatz „· letzter Treibstoff!“ (beim Händler in Warnfarbe), sobald danach kein Sprung mehr bezahlbar ist; gilt für Händler und Reparaturstation | Spieler soll sich bewusst stranden können (Notsignal), aber nicht aus Versehen | `RunState._warn_last_fuel` |
+| Auto-Pause nach der Enterkommando-Warnung | Geprüft: Sie verhält sich wie jede Auto-Pause. Antippen einer freien Stelle, Pause-Knopf/Leertaste oder ein Befehl an gewählte Crew läuft weiter; Crew oder Waffe wählen hält an; Türen und Schleusen umschalten lässt die Pause stehen (so lassen sich in Ruhe mehrere Türen schließen). Neu ist nur der Hinweis „AUTO-PAUSE · Tippen: weiter“, solange nichts gewählt ist | Der Fehlerbericht stammte aus dem Rauchtest, der nicht tippt; im Spiel fehlte nur der Hinweis | `_apply_pause` in `ship_screen.gd`; Rauchtest `game/tests/smoke_autopause.gd` |
+
+## Prolog und Planetenkarte
+
+| Entscheidung | Warum | Ändern in |
+| --- | --- | --- |
+| Prolog in zwei Teilen: begehbare Planetenkarte Keth-4, danach an Bord (Energie, Türen, Kampf, Sprung, Karte) | Vorgabe „begehbare Karte“ und „Prolog ersetzt Tutorial“; die Schiffsschritte des alten Tutorials bleiben erhalten | `scripts/planet_screen.gd` (`STEPS`), `TutorialCoach.SHIP_STEPS` |
+| An der Rettungskapsel werden die Bordtätigkeiten geübt: Brand vor der Luke löschen, verklemmte Luke aufbrechen, Leck in der Kapsel flicken (danach strömt Luft nach), Heilen an einer Medkit-Station am Landeplatz | Nutzerwunsch; dieselben Befehle wie an Bord | `data/planets/keth4.json` (`*`, `+`, `X`, `H`, `air_rect`) |
+| Reihenfolge erzwungen durch die Karte: Der Brand liegt auf der einzigen Kachel vor der Luke, Ssael liegt hinter Luke und Leck | Erst wenn Brand gelöscht und Luke offen ist, erreicht man sie (Wunsch); kein Sonderskript nötig | `keth4.json` |
+| Regeln wie im Schiff: Feuerschaden, Löschtempo, Flickzeit, Ersticken, Medbay-Heilung (Stufe 2) und Aufbrechzeit kommen aus den Konstanten von `ShipState` | Lernen auf dem Planeten gilt an Bord; ShipState selbst ist an Räume, Systeme und Energie gebunden, darum eigene schlanke Logik mit denselben Zahlen | `PlanetState` (Konstantenblock) |
+| Vereinfachungen gegenüber dem Schiff: Feuer breitet sich nicht aus und hängt nicht von der Luft ab; Luft gibt es nur im Innenraum der Kapsel (draußen atembar); Giftgas 8 LP/s für Atmende | Prolog soll lesbar bleiben; Planeten-Ereignisse im Run können das später verschärfen | `PlanetState` |
+| Im Prolog stirbt niemand (mindestens 1 LP); der Countdown (75 s) endet nur mit Warnung | Ein Einstieg, der scheitern kann, frustriert | `PlanetState.protected`, `planet_screen.gd` (`ALARM_TIME`) |
+| Verletzungen vom Planeten kommen mit an Bord, aber mindestens 60 % LP | Beim Test kam eine Figur mit 1 LP in den Kampf und starb; Folgen ja, Tod im Prolog nein | `Prolog.MIN_HP_SHARE` |
+| Erster Gegner: neuer **Jäger-Späher** (Hülle 10, ein Pulslaser, ein Schildbalken), Kampf beginnt erst mit dem Hinweis „Feindkontakt“; die Nachbarknoten sind ruhig | Passt zur Story (Jäger-Alarm), schwach genug für den Einstieg; kein zufälliger zweiter Kampf | `data/ships/jaeger_spaeher.json`, `scripts/core/prolog.gd`, `RunState.scripted_enemy` |
+| Menüpunkt PROLOG statt TUTORIAL; beim allerersten Start ohne Spielstand ein Kasten „Prolog spielen / Überspringen“ (Merker `user://prolog.json`) | Vorgabe | `title_screen.gd`, `Game.prolog_offered` |
+| Planetenkarten aus Zeichenraster; Zufallskarten aus Bausteinen (Start, je 2 Mittelstücke aus Gas/Höhle/Wrack/Kristalle, Ziel) mit garantiertem Durchgang (Test über 30 Seeds) | Vorbereitung für Planeten-Ereignisse im Run (Mischform); noch nicht im Run eingebaut | `data/planets/blocks.json`, `PlanetState.generate` |
+| Grafik prozedural im View mit Farben der festen Palette, Crew und Ssael aus den vorhandenen Sprites (Veyari liegend), Schiff als verkleinerte Schiffsgrafik | Schneller als neue Sprites über `tools/artgen`, sieht im Stil passend aus; bei Bedarf später durch Sprites ersetzen | `scripts/view/planet_view.gd` |
+| Story: Lexikon-Reiter GESCHICHTE mit 16 Fragmenten (Prolog, drei Logbücher von Ssael Varen als Fundstücke, abgefangener Jäger-Funk, je Sektor 2–4, drei Bosse, zwei Enden). Sektor-Fragmente schalten sich beim Erreichen des Sektors frei; Boss- und End-Fragmente sind angelegt, ihre Freischaltung gehört zu den Bossen und zum Finale | Nutzerwunsch „Story erweitern“; Fragmente bleiben über Runs hinweg | `data/story.json`, `ship_screen._discover`, GDD „Prolog und Story-Bogen“ |
+| Verschwörung: Auf dem Kristall stehen auch Namen aus dem Konkordat (Direktor Hal-Imre, eine Werft des Konkordats beliefert die Jäger) | Gibt den Bossen und dem Finale eine Entscheidung mit Gewicht (übergeben oder zerstören) | `data/story.json` |
+| Lexikon mit vier Reitern: Reiter schmaler (56 px), „Entdeckt x/y“ nur, wenn daneben Platz ist | GESCHICHTE und TECHNIK (Entern) beide behalten | `codex_view.gd` |
+
+Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten- und Prolog-Tests am Ende) und `xvfb-run godot --path game --script res://tests/drive_prolog.gd -- <ordner>` spielt den ganzen Prolog automatisch durch und speichert Bildschirmfotos (Beispiele in `docs/bilder/prolog/`).
+
+**Offen:** Planeten-Ereignisse im Run mit begehbaren Stufen; Freischaltung der Boss- und End-Fragmente; eigene Sprites für Kapsel, Gas und Medkit; Musik eigens für den Prolog (jetzt „Signal im Nebel“, ab dem Alarm „Schatten der Jäger“).
+
+## Bosse je Sektor
+
+Umgesetzt nach der Vorgabe aus den Rückfragen. Werte stehen in `game/data/enemies.json` (`boss.list`) und `game/data/ships/boss_*.json`, die Logik in `game/scripts/core/boss_mechanic.gd`.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Bossschiffe | Vier eigene Schiffsdateien als eingefärbte Varianten vorhandener Grundrisse (Rotzahn = Kanonenboot, Schleier = Schwerer Kutter, Hornisse und Flaggschiff = Jäger-Fregatte) | Jeder Boss hat damit einen eigenen Lexikon-Eintrag, aber keine neuen Sprites | `data/ships/boss_*.json` (`tint`, `sprite`); eigene Sprites später über `tools/artgen` |
+| Rotzahn | 26 Hülle. Phase 2 bei 66 %: 2 Brandkanonen + Bordkanone; Phase 3 bei 33 %: Torpedo + Salvenlaser. Neue Waffen starten halb geladen | Der Wechsel soll sofort spürbar sein; Torpedos erst ganz am Ende, weil Sektor 1 sonst zu hart ist | `boss.list[0].mechanic.phases` |
+| Schleier | 24 + 2 Hülle, Waffen Pulslaser, Schwerlaser, Bordkanone; Tarnung 6 s alle 25 s. „Nicht anvisierbar“ heißt: Ziele bleiben gesetzt, die Waffen halten aber das Feuer (bleiben geladen); Schüsse, die während der Tarnung einschlagen, weichen mit +60 % zusätzlich aus | Ziele zu löschen wäre auf dem Handy lästig; geladene Waffen feuern direkt nach der Tarnung, das belohnt Timing | `boss.list[1].mechanic` |
+| Schleier entert | Über das vorhandene Entern-System (Teleporterraum des Schweren Kutters, Bosse entern ab Sektor 2) | Kein Sonderfall nötig | `boarding` in `enemies.json` |
+| Hornisse | 28 Hülle, 2 Schildschichten. Hangar als eigener Raum (Reaktorraum der Fregatte geteilt, mit gezeichneter Wand). Erste Drohne nach 12 s, dann alle 30 s, höchstens 2 zugleich; eine Drohne schießt 4-mal im Abstand von 4,5 s (1 Schaden) und kehrt dann um. 3 Schaden im Hangar: keine neuen Drohnen (nicht reparierbar) | Drohnen als zusätzliche Schüsse statt eigener Schiffe: wenig Code, klar lesbar. Der Hangar ist die Strategie, die der Spieler finden soll | `boss.list[2].mechanic` |
+| Drohnengrafik | Keine eigene Drohnenfigur; ihre Schüsse kommen von oberhalb bzw. unterhalb des Trägers, beim Start blinkt „JÄGER-DROHNE“ am Hangar | Zeitrahmen; eigenes Sprite wäre ein guter nächster Schritt | `_on_fire` und `_on_boss_event` in `ship_screen.gd` |
+| Flaggschiff Faltkern | Echter Raumtausch statt umgeleiteter Ziele: `ShipLayout.shuffle_systems` mitten im Kampf, die Crew bekommt die neuen Konsolen als Heimatplatz und läuft hin. Erste Faltung bei 50 % füllt die Schilde, danach alle 20 s erneut ohne Schildbonus. 32 Hülle, 2 Schildschichten, Waffen Durchschlaglaser, Schwerlaser, Pulslaser + Torpedo | Funktionierte ohne Umbau, weil alle Systemabfragen den Raum jedes Mal neu suchen; die Ziele des Spielers zeigen danach auf andere Systeme, das ist der gewünschte Effekt | `boss.list[3].mechanic` (`at`, `refold`) |
+| Bossfunk | Funkspruch beim Erscheinen 6 s in der Infozeile, mit Alarmton | Kurze Texte passen in die Infozeile, kein neuer Dialog nötig | `intro` in `boss.list` |
+| Story-Fragmente | Sieg über Rotzahn, Schleier und Hornisse schaltet `boss_*` frei; das Ende schaltet `ende_konkordat` bzw. `ende_zerstoert` frei. Das Flaggschiff hat kein eigenes Fragment (das Finale erzählt es) | Texte aus `data/story.json` des Prolog-Agenten übernommen, nichts doppelt angelegt | `story` in `boss.list`, `_ending_text` in `ship_screen.gd` |
+| Finale | Ereignis `finale` (Pool `finale`) mit zwei Optionen; neuer Effekt `ending` setzt `RunState.ending` und beendet den Run als „geschafft“. Endbanner je Ende | Nutzt das Ereignissystem, dadurch speichert es auch mitten im Dialog | `data/events.json#finale` |
+| Endlos-Modus (*überholt, siehe „Endlos-Modus ohne Bosse“*) | Ausgang ist jetzt auch im Endlos-Modus ein Boss (reihum, Sektor 5 = Rotzahn), +4 Hülle je Sektor über dem eigenen, +2 Schildbalken (1 Schicht) je vollem Durchlauf; kein Finale. Alte Spielstände behalten ihren Ausgang bis zum nächsten Sektor | Vorgabe; gibt dem Endlos-Modus den fehlenden Druck | `hull_per_sector`, `shield_per_cycle` in `boss` |
+| Beute | Wie bisher für alle Bosse 20–30 Rohstoffe, 3–4 Treibstoff | Unverändert, Balancing nach Testspielen | `boss.reward` |
+| Spielstand | Kein neues Format: Bosszustand lebt nur im Kampf (dort wird nie gespeichert), `ending` nur am Run-Ende | Version bleibt | – |
+
+Prüfen: Tests am Ende von `game/tests/run_tests.gd` (Phasen, Tarnung, Drohnen, Faltkern, Finale, Endlos-Zyklus) und `godot --headless --path game --script res://tests/smoke_bosses.gd` (alle vier Bosse und das Finale im Schiffsbildschirm).
+
+**Offen:** eigene Sprites für die Bosse und die Drohnen; Balancing erst nach echten Testspielen; Bossbeute je Boss verschieden; der Hangar könnte als reparierbares System angelegt werden.
+
+## Planeten im Run
+
+Planeten-Ereignisketten mit begehbaren Stufen (Mischform aus den Rückfragen). Ketten stehen in `game/data/planet_events.json`, die Logik in `RunState` (Abschnitt „Planeten“), die begehbare Stufe in `scripts/view/away_mission.gd` auf der vorhandenen Planetenkarte (`PlanetState`, `PlanetView`).
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Planeten auf der Karte | Neuer Knotentyp `planet`, 2 je Sektor (einer links, einer rechts der Mitte), umgewandelt aus Ereignis- oder Leer-Knoten; auf der Karte sichtbar (Kugel mit Ring, Schild „PLANET“) | Planeten sollen planbar sein wie Händler; eigener Zufall, damit Karte und übrige Ereignisse gleich bleiben | `RunState.PLANETS_PER_SECTOR`, `_place_planets` |
+| Landen kostet Zeit | Effekt `land`: in der Jagd rückt die Front einen Sprung vor (Text „Die Jäger rücken einen Sprung vor“), im Endlos-Modus nichts. Ist der Planet danach von der Front überrollt, greifen am Ende der Kette die Jäger an | Vorgabe GDD („Landen kostet einen Frontschritt“); die alte Regel „jede zweite Landung“ gab es im Code nicht | Effekt `land` in `RunState._apply` |
+| Ketten | 6 Ketten mit je 4–5 Stufen: Singende Kristallwelt (Petrani, Veyari), Die doppelte Welt (Veyari, Androide; Faltkern), Depot der Jäger (Androide, Kith’ra; Konkordats-Werft), Absturz im Nebelwald (Ormok; Bote des Konkordats, Crew), Ruinen im Dschungel (Kith’ra, Ormok; Waffe), Giftmond (Petrani, Androide; Treibstoff) | Jede Spezies hat mindestens eine eigene Option; 3 Ketten tragen die Story weiter | `game/data/planet_events.json` |
+| Story-Fragmente | 3 neue Fragmente im Kapitel „Planeten“: `planet_echo`, `planet_depot`, `planet_bote` über den neuen Effekt `story` | Planeten erzählen die Verschwörung (Werft des Konkordats beliefert die Jäger) zwischen den Sektor-Fragmenten | `game/data/story.json` |
+| Begehbare Stufe | Outcome-Feld `walk {middle, goal, next, fail}`: Karte aus Bausteinen per Seed (Seed, Sektor, Knoten, Sprung). Erst Team wählen (1–3 Leute, Vorauswahl: die ersten drei), dann Ziel (Fundstelle oder Person) erreichen und zurück zum Landeplatz | Gleiche Steuerung wie im Prolog, kein neues System | `AwayMission`, `RunState._start_away` |
+| Ende eines Außeneinsatzes | Erfolg, wenn das Ziel erreicht ist und alle Lebenden am Landeplatz stehen. ZURÜCK beendet sofort (das Shuttle holt alle ab): mit Fund als Erfolg, ohne als Abbruch (`fail`). Alle tot = Abbruch | Abbruch jederzeit möglich (Vorgabe); ZURÜCK nach dem Fund spart den Rückweg, weil der Rückweg selbst wenig Entscheidungen hat | `AwayMission._back`, `_step` |
+| Tod und Verletzung | Anders als im Prolog: Gas, Feuer und Luftmangel töten. LP des Teams kommen an Bord, Tote sterben an Bord (`ship.hurt`), Nachricht über dem nächsten Ereignistext. Petrani und Androiden atmen nicht und gehen durchs Gas | Vorgabe; macht Spezies-Wahl fürs Team wichtig | `RunState.finish_away` |
+| Fundstücke | Kisten (`L`) auf der Karte: je 3 Rohstoffe (mit Rohstoff-Faktor) | Kleiner Anreiz, Umwege zu gehen | `RunState.PLANET_FIND_SCRAP` |
+| Neue Bausteine | Mittelstücke `glutfeld` (Brände, Kisten), `truemmer` (Kisten), `gasspalte`; Zielstücke `ueberlebende` (Person hinter Luke), `ruine` (Fund hinter Luke, Brand) | Mehr Abwechslung; jede Kombination ist durchgängig (Test) | `game/data/planets/blocks.json` |
+| Luke als Zwischenziel | Tippt man ein Ziel hinter einer verriegelten Luke an, läuft die Figur vor die Luke und bricht sie auf (vorher: Figur blieb stehen oder lief außen an die Wand) | Ohne das wirkte die Planetenkarte kaputt; gilt auch im Prolog | `PlanetState.order_move`, `_door_approach` |
+| Kartenbreite | Breitere Karten als der Bildschirm (2–3 Mittelstücke auf 384 px Breite) scrollen: Die Karte folgt der gewählten bzw. zuletzt befohlenen Figur, Ziehen verschiebt sie | Querformat-Handys sind breiter, schmale Fenster brauchen es trotzdem | `AwayMission._follow`, `_gui_input` |
+| Run während des Einsatzes | `RunState.away` sperrt wie ein offener Dialog Sprung, Kampf, Notsignal und Ausbau; das Schiff steht. Gespeichert wird der Zustand vor dem Betreten der Karte (`away` im Spielstand); nach dem Laden beginnt die Stufe neu (gleiche Karte) | Kein Speichern mitten auf der Karte nötig, kein Ausnutzen | `SaveGame` (Feld `away`, ohne neue Version: fehlt es, ist es leer) |
+| Run-Protokoll | Landung als `landed`, Außeneinsatz als `away {success, found, team, dead}` an der Station | Balancing nach Testspielen (Vorgabe) | `RunState._apply`, `finish_away` |
+| Prolog: „Pilot?“ beim Start an Bord | Nicht geändert. Mara steht beim Start im Cockpitraum und setzt sich nach dem ersten Infokasten von selbst an die Konsole. Ein Versuch, sie direkt an die Konsole zu setzen, ließ den automatischen Prolog-Durchlauf beim Aufladen des Sprungantriebs hängen | Der kurze „Pilot?“-Moment stört kaum; der Prolog erklärt das Cockpit im Schritt „Weg hier“ | `Prolog.ship_run` |
+
+Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten-Tests nach den Prolog-Tests) und der Rauchtest `godot --headless --path game --script res://tests/smoke_planet.gd` (mit `xvfb-run` und Ordner nach `--` speichert er Bildschirmfotos, siehe `docs/bilder/planeten/`).
+
+**Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; die Sensorstufe zeigt noch nichts über den Planeten vorab (GDD „Planet scannen“); weitere Ketten und Bausteine nach Testspielen; der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht.
+
+## Integrations-Prüfung
+
+Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Protokoll, Bosse, Planeten im Run) gezielt die Stellen geprüft, an denen sich die getrennt gebauten Systeme berühren. Szenarien als Logik-Probe im Kopf der Tests durchgespielt (Kaperung von Bossen, Tarnung und Teleporter, Module in Erweiterungsräumen, Tod auf dem Planeten, Speichern/Laden im Finale), dazu alle vier Rauchtests.
+
+| Fehler | Ursache | Lösung | Test |
+| --- | --- | --- | --- |
+| Lexikon auf schmalen Bildschirmen (Tablet 4:3, Breite ~292): die vier Reiter lagen über dem Titel bzw. links außerhalb des Bilds, SCHIFFE war nicht mehr antippbar | Mit dem dritten und vierten Reiter (GESCHICHTE, TECHNIK) reicht die Titelzeile erst ab ~370 Pixel Breite; die Reiter waren fest rechtsbündig gesetzt | Passen sie nicht neben „LEXIKON“, bekommen sie eine eigene Zeile darunter (Breite angepasst), Liste und Eintrag rücken nach unten (`HudStyle.codex_tabs_need_own_row`) | `test_codex_tabs_fit_on_narrow_screen` |
+| Rauchtest Entern brach mit SCRIPT ERROR ab, wenn der Kampf vor dem letzten Schritt schon vorbei war (zufällig: Außenteam fällt drüben gegen die wartenden Ormok-Enterer, danach die Crew an Bord) | Test ging davon aus, dass der Gegner noch da ist | Schritt wird übersprungen, wenn kein Gegner mehr da ist (nur der Test, kein Spielfehler) | `smoke_boarding.gd` dreimal ohne Fehler |
+| Englisch: „Fold Core“ mal groß als Name, mal klein („fold core“) | Texte aus Prolog und Bossen von verschiedenen Agenten | Überall „Fold Core“ (Eigenname wie im Deutschen „Faltkern“) | `tools/i18n_check.py` |
+
+### Geprüft, kein Fehler
+
+- Kaperung eines Bosses: Alle Bosse (auch Rotzahn ohne Enterkommando) haben `self_destruct`; tote Crew führt zur Selbstzerstörung und danach zu „sieg“ samt Boss-Beute, Sektorende bzw. Finale. Außenteam drüben stirbt dabei, wenn es nicht vorher zurückbeamt (gewollt, Warnung bei 25 % Hülle)
+- Hornisse nach der Kaperung: Während der 10 s Selbstzerstörung startet keine neue Drohne vor Ablauf von `first` (12 s); bereits fliegende Drohnen schießen weiter (siehe Unklar)
+- Faltkern: Systemtausch nimmt Raum-IDs mit (`shuffle_systems`), Teleporter- und Hangar-Abfragen gehen über die ID bzw. das System und bleiben richtig; eigenes Außenteam drüben sabotiert danach die neuen Systemräume
+- Finale: Dialog „Haven Prime“ übersteht Speichern/Laden (2 Optionen, kein Kampf wartet), die Wahl setzt `result = geschafft` und `ending`; danach wird der Spielstand gelöscht
+- *(überholt)* Endlos: Ausgang ist ein Boss reihum, ohne Finale; alte Endlos-Spielstände behalten ihren Ausgang „ausgang“ (Migration in `save_game.gd`)
+- Planeten: Landen, Notsignal und Sprung sind während eines Außeneinsatzes gesperrt (`away` in `can_jump_to`, `can_send_distress`, `can_leave_sector`); Außeneinsatz wird gespeichert und beginnt nach dem Laden neu; stirbt das ganze Team und damit die ganze Crew, endet der Run; stirbt nur die Captain, geht der Run weiter (es gibt keine Sonderregel für die Captain)
+- Planeten und Jägerfront: Landen kostet in der Jagd einen Frontschritt, überholte Aufträge verfallen; ist das System danach überrannt, greifen die Jäger nach dem Ende der Kette an
+- Module: Batterie, Teleporter und Droiden-Bay passen zusammen genau in die drei Erweiterungsräume des Frachters; ist keiner frei, bietet der Händler kein Modul an (`module_problem`); Startschiffe belegen keine Erweiterungsräume
+- Prolog: `Game.tutorial` verhindert Speichern, Bestwert und Run-Protokoll; Sektor-Story-Fragmente werden im Prolog nicht freigeschaltet (nur die Fundstücke auf Keth-4, gewollt)
+- Run-Protokoll: Bosskämpfe als Art „boss“, Kaperung mit Ausgang „gekapert“, Landungen (`landed`) und Außeneinsätze (`away`) werden erfasst
+
+### Unklar, Entscheidung nötig
+
+- **Teleporter auf getarnten Schleier:** *Entschieden (Koordinator):* „Nicht anvisierbar“ gilt auch fürs Beamen. `Battle.target_cloaked()`, Hinweis „Teleporter: Ziel getarnt“. Test `test_no_beaming_onto_cloaked_boss`.
+- **Gegner schießt während der Selbstzerstörung weiter:** *Entschieden (Koordinator):* Ohne lebende Crew feuert der Gegner nicht mehr und der Boss-Kniff (Drohnen, Phasen, Falten) ruht; schon fliegende Schüsse schlagen noch ein. Test `test_crewless_enemy_holds_fire_during_self_destruct`.
+- **Flucht während der Selbstzerstörung:** Wer in den 10 s wegspringt, verliert die Boss-Beute; der Boss wartet beim Rücksprung wieder mit voller Crew. *Belassen:* Flucht ist eine bewusste Entscheidung, ein Sonderfall lohnt nicht.
+- **Story-Liste im Lexikon:** Mit 19 Fragmenten wird die Liste eng (9 Pixel je Eintrag auf 16:9, auf 4:3 mit eigener Reiterzeile noch enger). Bei weiteren Fragmenten wäre Blättern oder Gruppieren nach Kapiteln nötig.
+- **Lexikon auf 4:3 nicht angesehen:** Die neue Reiterzeile ist per Test abgesichert, ein Bildschirmfoto unter xvfb ließ sich in dieser Umgebung nicht erzeugen.
+
+## Endlos-Modus ohne Bosse, mit Elite-Gegnern (Wunsch Spielleiter, 1.12.2026 morgens)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Bosse im Endlos-Modus | entfernt; Ausgang wieder „ausgang“ (Sektor geschafft beim Ankommen) | Vorgabe | `RunState._setup_sector` (Kartenaufbau) |
+| Elite-Gegner | nur Endlos, je Sektor 2 Kampfknoten ab Spalte 2, alle 3 Sektoren +1, höchstens 4; fest aus Seed, nicht gespeichert | „zwischendurch stärkere Gegner“: spürbar, aber nicht jeder Kampf | `data/enemies.json` → `elite` (`modes` um `"jagd"` erweitern, um sie auch in der Jagd zu haben) |
+| Stärke | Gegnerstufe +4 (bessere Schiffe/Waffen aus den Stufen), Hülle +6 und +1 je Sektor, +1 Schildschicht | etwa wie zwei Sektoren weiter, ohne eigenen Kniff | `elite.depth_bonus`, `hull_bonus`, `hull_per_sector`, `shield_bonus` |
+| Beute | Rohstoffe ×1,6 (Stufe +4 mitgerechnet), +1 Treibstoff | Risiko soll sich lohnen; Treibstoff hält den Endlos-Modus am Laufen | `elite.loot_factor`, `fuel_bonus` |
+| Anzeige | Karte: roter Ring mit drei Zacken; Infofeld „Elite-Gegner: stärker, mehr Beute“; Kampfbeginn mit Alarm und Hinweis | Spieler soll ausweichen oder gezielt angreifen können | `map_view.gd` (`_draw_elite_marker`), `ship_screen.gd` (`_start_battle`) |
+| Nebenbei | Infofeld am Jagd-Ausgang zeigt jetzt den Bossnamen statt „Flaggschiff der Piraten“ | Text war seit den eigenen Bossen falsch | `map_view.gd` |
+
+Test: `test_endless_has_elite_enemies_instead_of_bosses`; `test_endless_mode_has_exit_and_no_front` wieder wie vor den Bossen.

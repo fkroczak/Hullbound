@@ -8,7 +8,14 @@
     "sensoren": {"max": 3, "base": 15, "step": 10},
     "medbay": {"max": 3, "base": 15, "step": 10},
     "lebenserhaltung": {"max": 3, "base": 15, "step": 10},
-    "batterie": {"max": 4, "base": 0, "step": 15}
+    "batterie": {"max": 4, "base": 0, "step": 15},
+    "teleporter": {"max": 3, "base": 0, "step": 30},
+    "droiden": {"max": 2, "base": 0, "step": 25}
+  },
+  "modules": {
+    "_doc": "Module für Erweiterungsräume beim Händler: price, bars (Stufe beim Einbau), from_sector (vorher nicht im Angebot), min_reactor (Reaktorstufe nötig zum Einbau), chance (je Händler im Angebot). Teleporter: zusätzlich quest_chance = Chance, dass ein gewonnener Ereignis- oder Auftragskampf ab from_sector ihn als Beute bringt. Droiden-Bay: bot_price = Ersatz für einen zerstörten Abwehrbot.",
+    "teleporter": {"name": "Teleporter", "text": "Beamt 2 Leute (Stufe 2: 3, Stufe 3: 4) aufs Gegnerschiff und zurück. Braucht Reaktor 10.", "price": 50, "bars": 1, "from_sector": 2, "min_reactor": 10, "chance": 0.5, "quest_chance": 0.15},
+    "droiden": {"name": "Droiden-Bay", "text": "Je Energiebalken ein Abwehrbot gegen Enterkommandos (höchstens 2).", "price": 45, "bars": 1, "from_sector": 2, "min_reactor": 0, "chance": 0.4, "bot_price": 15}
   },
   "perks": {
     "panzerung": {"name": "Verstärkte Panzerung", "text": "Hülle +6, als Maximum und sofort", "price": 30, "hull": 6},

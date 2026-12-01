@@ -9,9 +9,10 @@ const ICONS := {
 	"heilen": {"color": Color("#97C459"), "rows": ["..X..", "..X..", "XXXXX", "..X..", "..X.."]},
 	"kaempfen": {"color": Color("#E24B4A"), "rows": ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"]},
 	"aufbrechen": {"color": Color("#E24B4A"), "rows": ["XX...", "XXX..", ".XXX.", "..X.X", "...XX"]},
+	"sabotieren": {"color": Color("#EF9F27"), "rows": ["X.X.X", ".XXX.", "XX.XX", ".XXX.", "X.X.X"]},
 }
 const NAMES := {
-	"reparieren": "repariert", "flicken": "flickt Leck", "loeschen": "löscht", "heilen": "wird geheilt", "kaempfen": "kämpft", "aufbrechen": "bricht Tür auf",  # i18n
+	"reparieren": "repariert", "flicken": "flickt Leck", "loeschen": "löscht", "heilen": "wird geheilt", "kaempfen": "kämpft", "aufbrechen": "bricht Tür auf", "sabotieren": "sabotiert",  # i18n
 }
 
 

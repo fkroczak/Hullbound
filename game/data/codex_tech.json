@@ -1,0 +1,27 @@
+{
+  "_doc": "Lexikon, Reiter TECHNIK: Einträge zu Spielmechaniken. icon = Raumsymbol (SystemIcons) oder leer, hint = wie man den Eintrag freischaltet, text = Erklärung. Freigeschaltet über Codex.discover(Codex.KIND_TECH, id) im Spiel.",
+  "entern": {
+    "name": "Enterkommandos",
+    "icon": "waffen",
+    "hint": "Wird freigeschaltet, sobald zum ersten Mal ein Enterkommando an Bord beamt.",
+    "text": "Plünderer, schwere Kutter und spätere Bosse haben einen Teleporter. Vor einem Enterkommando blinkt der Zielraum zwei Sekunden lang rot. Enterer beschädigen das System im Raum Stufe um Stufe und ziehen dann weiter; geschlossene Türen brechen sie auf. Schick Crew in ihren Raum, öffne eine Luftschleuse oder triff den Teleporter des Gegners: Einmal getroffen, kommt in diesem Kampf kein weiteres Kommando."
+  },
+  "teleporter": {
+    "name": "Teleporter",
+    "icon": "teleporter",
+    "hint": "Händler ab Sektor 2 bieten ihn an.",
+    "text": "Modul für einen freien Erweiterungsraum, braucht Reaktor 10. Wer im Teleporterraum steht, beamt mit TELEPORTER und einem Tipp auf einen Gegnerraum hinüber (Stufe 1: 2 Personen, Stufe 2: 3, Stufe 3: 4). Drüben kämpft und sabotiert das Außenteam selbstständig. ZURÜCKBEAMEN holt alle auf einmal, sobald der Teleporter wieder geladen ist. Wird das Gegnerschiff zerstört oder fliegt ihr weg, sind die Leute drüben verloren."
+  },
+  "kaperung": {
+    "name": "Kaperung",
+    "icon": "cockpit",
+    "hint": "Wird freigeschaltet, sobald ihr zum ersten Mal ein Schiff kapert.",
+    "text": "Fällt die ganze Besatzung eines Gegners, gehört sein Schiff euch: 50 % mehr Rohstoffe, Treibstoff aus den Tanks und oft eine seiner Waffen. Jäger und Bosse sprengen sich zehn Sekunden nach dem Tod ihrer Crew selbst in die Luft – rechtzeitig zurückbeamen!"
+  },
+  "droiden": {
+    "name": "Droiden-Bay",
+    "icon": "droiden",
+    "hint": "Händler ab Sektor 2 bieten sie an.",
+    "text": "Modul für einen freien Erweiterungsraum. Je Energiebalken (höchstens 2) läuft im Kampf ein Abwehrbot zu Enterern und hält sie auf, bis die Crew da ist. Bots atmen nicht und brennen nicht. Zerstörte Bots ersetzt der Händler gegen Rohstoffe."
+  }
+}

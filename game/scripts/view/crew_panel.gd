@@ -31,6 +31,15 @@ var expanded: CrewMember
 var max_height := 1000.0
 
 
+## Eigene Leute auf dem Gegnerschiff stehen unten in der Liste, markiert und nicht anwählbar.
+const COLOR_AWAY := Color("#C7B5F0")
+const AWAY_MARK := ">>"
+
+
+func _count() -> int:
+	return state.crew.size() + state.away.size()
+
+
 func setup(p_state: ShipState) -> void:
 	state = p_state
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -39,7 +48,7 @@ func setup(p_state: ShipState) -> void:
 
 func slot() -> Vector2:
 	var s := NARROW if compact else WIDE
-	if state and state.crew.size() > 6:
+	if state and _count() > 6:
 		s.y = 16.0 if not compact else 17.0  # volle Crew (8) passt noch neben das Schiff
 	return s
 
@@ -54,7 +63,7 @@ func _expanded_index() -> int:
 
 ## Schiebt der Infokasten die folgenden Einträge nach unten? (Sonst liegt er darüber.)
 func _pushes() -> bool:
-	return maxi(state.crew.size(), 1) * (slot().y + GAP) + info_height() + GAP <= max_height
+	return maxi(_count(), 1) * (slot().y + GAP) + info_height() + GAP <= max_height
 
 
 func entry_y(i: int) -> float:
@@ -76,7 +85,7 @@ func info_rect() -> Rect2:
 
 
 func _wanted_size() -> Vector2:
-	var h := maxi(state.crew.size(), 1) * (slot().y + GAP)
+	var h := maxi(_count(), 1) * (slot().y + GAP)
 	if _expanded_index() >= 0:
 		h = maxf(h if not _pushes() else h + info_height() + GAP, info_rect().end.y)
 	return Vector2(slot().x, h)
@@ -97,8 +106,8 @@ func _draw() -> void:
 	if not state:
 		return
 	var s := slot()
-	for i in state.crew.size():
-		var member := state.crew[i]
+	for i in _count():
+		var member: CrewMember = state.crew[i] if i < state.crew.size() else state.away[i - state.crew.size()]
 		var rect := Rect2(Vector2(0, entry_y(i)), s)
 		HudStyle.box(self, rect, COLOR_SELECTED if member == selected else HudStyle.COLOR_EDGE)
 		var portrait := CrewArt.portrait_of(member.species, member.gender, member.look)
@@ -120,6 +129,11 @@ func _draw() -> void:
 		if member.is_captain():
 			HudStyle.star(self, rect.position + Vector2(1, s.y - 7) if not compact else rect.position + Vector2(s.x - 7, s.y - 10))
 		ActivityIcons.draw(self, rect.position + Vector2(s.x - 8, 1), member.activity)
+		if i >= state.crew.size():
+			# Auf dem Gegnerschiff (Teleporter): abgedunkelt, mit Markierung
+			draw_rect(rect.grow(-1), Color(HudStyle.COLOR_BG, 0.45))
+			draw_rect(rect, COLOR_AWAY, false, 1.0)
+			HudStyle.text(self, rect.position + Vector2(s.x - HudStyle.text_width(AWAY_MARK) - 2, s.y - 2), AWAY_MARK, COLOR_AWAY)
 	if _expanded_index() >= 0:
 		_draw_info(info_rect())
 
