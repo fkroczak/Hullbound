@@ -351,9 +351,8 @@ func _enter_node() -> void:
 		if _cleared_announced:
 			return
 		_cleared_announced = true
-		var text := Loc.t("Flaggschiff vernichtet – Sektor %d geschafft") % run.sector if run.is_hunt() \
-			else Loc.t("Ausgang erreicht – Sektor %d geschafft") % run.sector
-		if run.last_reward != "" and run.is_hunt():
+		var text := _sector_cleared_text()
+		if run.last_reward != "":
 			text += "\n" + Loc.t("Beute: ") + run.last_reward
 		_show_banner_text(text + "\n" + Loc.t("SPRUNG führt in den nächsten Sektor"), VICTORY_BANNER)
 		Sfx.play("sector_clear")
@@ -369,6 +368,7 @@ func _start_battle() -> void:
 	enemy = run.create_enemy()
 	battle = Battle.new(state, enemy)
 	battle.enemy_may_flee = not run.hunter_battle and not run.is_boss_battle()
+	var boss_intro := _setup_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
 	enemy_view.aim_weapons = state.weapons
@@ -384,6 +384,9 @@ func _start_battle() -> void:
 	if run.hunter_battle:
 		Sfx.play("alarm")
 		_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s!") % who, 3.0)
+	elif boss_intro != "":
+		Sfx.play("alarm")
+		_show_hint(boss_intro, 6.0)
 	else:
 		_show_hint(Loc.t("Feindkontakt: %s") % who, 3.0)
 	# Gegner springt herein: Blase fällt zusammen, Schiff gleitet von rechts an seinen Platz
@@ -810,6 +813,7 @@ func _process(delta: float) -> void:
 	_update_info()
 	_place_crew_card()
 	enemy_view.show_jump = battle != null and battle.enemy_fleeing
+	_update_boss_view()
 	_update_teleporter_button()
 	enemy_view.sensor_level = state.level("sensoren")
 	_update_sound_loops()
@@ -947,7 +951,8 @@ func _on_battle_event(e: Dictionary) -> void:
 		"enemy_jumped":
 			_on_enemy_jumped()
 		_:
-			_on_boarding_event(e)
+			if not _on_boss_event(e):
+				_on_boarding_event(e)
 
 
 # --- Entern: Enterkommandos, Teleporter, Kaperung ---
@@ -1204,17 +1209,19 @@ func _on_fire(e: Dictionary) -> void:
 	var attacker := ship_view if e.from_player else enemy_view
 	var defender := enemy_view if e.from_player else ship_view
 	var ship := state if e.from_player else enemy
-	var weapon := ship.weapons[e.weapon]
+	var weapon: Weapon = ship.weapons[e.weapon] if e.weapon >= 0 and e.weapon < ship.weapons.size() else null
 	var from := attacker.position + attacker.mount_point()
+	if weapon == null:  # Jäger-Drohne der Hornisse oder Waffe nach einem Phasenwechsel weg
+		from = attacker.position + attacker.mount_point() + Vector2(-18, -26 + 52 * (e.projectile % 2))
 	var jitter := Vector2(randf_range(-5, 5), randf_range(-5, 5))
 	var to := defender.position + defender.room_center(e.room) + jitter
 	var ellipse := defender.shield_ellipse()
 	var edge := _ellipse_entry(from, to, defender.position + ellipse[0], ellipse[1])
 	var color := COLOR_PLAYER_BOLT if e.from_player else COLOR_ENEMY_BOLT
-	var width := 1.0 + float(weapon.damage - 1)
+	var width := 1.0 + float((weapon.damage if weapon else 1) - 1)
 	effects.add_bolt(e.projectile, from, edge, to, color, width)
 	effects.muzzle(from, (edge - from).normalized(), color)
-	var sound: String = WEAPON_SOUNDS.get(weapon.id, "laser_pulse")
+	var sound: String = WEAPON_SOUNDS.get(weapon.id if weapon else "", "laser_pulse")
 	if e.from_player:
 		Sfx.play(sound)
 	else:
@@ -1311,8 +1318,15 @@ func _battle_over(outcome: String, reason: String) -> void:
 		text = Loc.t("Gekapert – %s gehört euch") % name
 		if Codex.discover(Codex.KIND_TECH, "kaperung"):
 			text += "\n" + Loc.t("Neu im Lexikon: ") + Loc.t("Kaperung")
+	if was_boss and outcome in ["sieg", "gekapert"]:
+		_boss_defeated()
 	if run.result == "geschafft":
 		_show_run_over()
+		return
+	if not run.dialog.is_empty():  # Finale an Haven Prime
+		_phase = "ruhe"
+		_show_run_dialog()
+		Sfx.play("dialog_open")
 		return
 	if run.last_reward != "":
 		text += "\n" + Loc.t("Beute: ") + run.last_reward
@@ -1355,7 +1369,7 @@ func _show_run_over() -> void:
 	Sfx.loop("fire_loop", 0.0)
 	Sfx.play("run_complete" if run.result == "geschafft" else "defeat", 0.0, 1.0, 0.0)
 	if run.result == "geschafft":
-		text = Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
+		text = _ending_text()
 	else:
 		text = Loc.t("Schiff verloren") if state.is_destroyed() else Loc.t("Die ganze Crew ist tot")
 		text += "\n" + Loc.t("Sektor %d, %d Sprünge insgesamt") % [run.sector, run.total_jumps]
@@ -1483,3 +1497,92 @@ func _traits_text(member: CrewMember) -> String:
 	if pages.is_empty():
 		return member.display_name
 	return Species.display_name(member.species) + ": " + pages[int(_time / 3.0) % pages.size()]
+
+
+# --- Bosse: eigener Kniff je Sektor (BossMechanic), Finale ---
+
+
+## Bosskampf: Kniff einrichten. Liefert den Funkspruch des Bosses ("" bei anderen Kämpfen).
+func _setup_boss_battle() -> String:
+	enemy_view.modulate = Color.WHITE  # falls der letzte Kampf getarnt endete
+	if not run.is_boss_battle():
+		return ""
+	var b := run.boss_def()
+	battle.setup_boss(b.get("mechanic", {}))
+	var intro := str(b.get("intro", ""))
+	return Loc.t(intro) if intro != "" else ""
+
+
+## Banner nach dem Boss: Name des Bosses statt eines festen Texts.
+func _sector_cleared_text() -> String:
+	var name := Loc.t(str(Codex.ship(str(run.boss_def().get("ship", ""))).get("name", "")))
+	if name == "":
+		return Loc.t("Ausgang erreicht – Sektor %d geschafft") % run.sector
+	return Loc.t("%s besiegt – Sektor %d geschafft") % [name, run.sector]
+
+
+## Boss besiegt: Story-Fragment fürs Lexikon (data/story.json).
+func _boss_defeated() -> void:
+	var story := str(run.boss_def().get("story", ""))
+	if story != "" and Codex.discover(Codex.KIND_STORY, story):
+		_show_hint(Loc.t("Neu im Lexikon: ") + Loc.t(str(Codex.story(story).get("title", ""))), 4.0)
+
+
+## Text am Run-Ende nach dem Finale (je Ende) bzw. ohne Finale.
+func _ending_text() -> String:
+	match run.ending:
+		"konkordat":
+			Codex.discover(Codex.KIND_STORY, "ende_konkordat")
+			return Loc.t("Ende: Alle Stimmen\nDer Kristall gehört jetzt allen. Ssael Varen hätte es so gewollt.")
+		"zerstoert":
+			Codex.discover(Codex.KIND_STORY, "ende_zerstoert")
+			return Loc.t("Ende: Niemandes Kern\nDer Kristall ist zerstört. Kein Faltkern wird nachgebaut.")
+	return Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
+
+
+## Tarnung: Schleier flimmert halb durchsichtig.
+func _update_boss_view() -> void:
+	if battle == null or battle.boss == null or _phase != "kampf":
+		return
+	if battle.boss.cloaked:
+		enemy_view.modulate = Color(0.75, 0.8, 1.0, 0.25 + 0.12 * sin(_time * 23.0))
+	elif enemy_view.modulate.a < 1.0:
+		enemy_view.modulate = Color.WHITE
+
+
+## Ereignisse der Boss-Kniffe; falsch, wenn es keins ist.
+func _on_boss_event(e: Dictionary) -> bool:
+	match e.type:
+		"boss_phase":
+			Sfx.play("alarm")
+			enemy_view.flash_shield()
+			if str(e.text) != "":
+				_show_hint(Loc.t(str(e.text)), 4.0)
+		"cloak":
+			Sfx.play("warp_out" if e.on else "warp_in", -6.0, 1.5)
+			if e.on:
+				_show_hint(Loc.t("Schleier tarnt sich: Waffen halten das Feuer"), 3.0)
+		"drone_launched":
+			Sfx.play("alarm", -4.0)
+			var pos := enemy_view.position + (enemy_view.room_center(e.room) if e.room >= 0 else enemy_view.mount_point())
+			effects.sparkle(pos, Color("#FAC775"))
+			effects.float_text(pos + Vector2(0, -10), Loc.t("JÄGER-DROHNE"), Color("#FAC775"))
+			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar treffen, dann kommen keine mehr"), 3.0)
+		"drone_gone":
+			pass
+		"hangar_down":
+			var pos := enemy_view.position + enemy_view.room_center(e.room)
+			effects.explosion(pos, 2)
+			effects.float_text(pos + Vector2(0, -10), Loc.t("HANGAR ZERSTÖRT"), Color("#C0DD97"))
+			_show_hint(Loc.t("Hangar zerstört: keine neuen Drohnen"), 3.0)
+		"fold":
+			Sfx.play("warp_in", -2.0, 0.6)
+			enemy_view.flash_shield()
+			effects.warp_bubble(enemy_view, enemy_view.shield_ellipse()[0], enemy_view.shield_ellipse()[1], 0.6, false)
+			if e.first:
+				_show_hint(Loc.t("Der Faltkern zündet: Schilde voll, die Systeme liegen jetzt in anderen Räumen!"), 5.0)
+			else:
+				_show_hint(Loc.t("Das Flaggschiff faltet sich erneut: Ziele prüfen"), 3.0)
+		_:
+			return false
+	return true

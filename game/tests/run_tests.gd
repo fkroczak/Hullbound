@@ -792,13 +792,14 @@ func test_enemy_stages_follow_progress() -> void:
 			var spec := run.enemy_spec(n.id)
 			check((spec.ship.ends_with("piraten_kutter.json") or spec.ship.ends_with("pluenderer.json")) and spec.hull_bonus == 0, "Vorne auf der Karte nur Kutter und Plünderer")
 	var boss := run.create_enemy(run.map.boss_id())
-	check(boss.layout.display_name == "Piraten-Flaggschiff", "Boss heißt nicht Piraten-Flaggschiff")
-	check(boss.max_hull == 24 and boss.hull == 24, "Boss hat nicht 18 + 6 Hülle: %d" % boss.max_hull)
+	check(boss.layout.display_name == "Rotzahn", "Boss in Sektor 1 ist nicht Rotzahn")
+	check(boss.max_hull == 26 and boss.hull == 26, "Rotzahn hat nicht 26 Hülle: %d" % boss.max_hull)
 	check(boss.crew.size() == 3, "Boss ohne Besatzung")
 	var some: int = run.map.nodes[run.map.nodes.size() / 2].id
 	check(run.enemy_spec(some) == run.enemy_spec(some), "Gegner am Knoten ist nicht fest")
 	run.sector = 2
-	check(run.create_enemy(run.map.boss_id()).max_hull == 28, "Boss wird im zweiten Sektor nicht stärker")
+	var second := run.create_enemy(run.map.boss_id())
+	check(second.layout.display_name == "Schleier" and second.max_hull == 26, "Boss im zweiten Sektor ist nicht der Schleier mit 24 + 2 Hülle")
 
 
 func test_defeat_ends_run_and_boss_leads_to_next_sector() -> void:
@@ -825,7 +826,9 @@ func test_defeat_ends_run_and_boss_leads_to_next_sector() -> void:
 	run.sector = RunState.HUNT_SECTORS
 	run.current = run.map.boss_id()
 	run.finish_battle("sieg")
-	check(run.result == "geschafft", "Sieg über den letzten Boss beendet den Run nicht")
+	check(run.result == "" and not run.dialog.is_empty() and run.dialog.title == "Haven Prime", "Nach dem letzten Boss kommt kein Finale")
+	check(run.choose(0) and run.result == "geschafft" and run.ending == "konkordat", "Finale: Übergabe ans Konkordat beendet den Run nicht")
+	check(run.choose(0) and run.dialog.is_empty(), "Finale-Ergebnis lässt sich nicht schließen")
 
 
 func test_hunter_front_advances_and_attacks() -> void:
@@ -864,19 +867,19 @@ func test_hunter_front_advances_and_attacks() -> void:
 	check(fresh.is_overrun(fresh.map.boss_id(), RunState.FRONT_START + (RunState.HUNT_JUMPS + 1) * RunState.FRONT_STEP), "Front erreicht den Boss nach 11 Sprüngen nicht")
 
 
-func test_endless_mode_has_exit_and_no_front() -> void:
+func test_endless_mode_has_boss_exit_and_no_front() -> void:
 	var run := RunState.new(31, RunState.MODE_ENDLESS)
-	check(run.map.count_type("boss") == 0 and run.map.node(run.map.exit_id()).type == "ausgang", "Endlos-Karte ohne Ausgang oder mit Boss")
+	check(run.map.count_type("boss") == 1 and run.map.node(run.map.exit_id()).type == "boss", "Endlos-Karte ohne Boss am Ausgang")
 	run.front = 5.0
 	check(not run.is_overrun(run.map.exit_id()), "Front im Endlos-Modus")
-	# Direkt neben den Ausgang stellen und hineinspringen
 	var exit_id := run.map.exit_id()
 	run.current = run.map.node(exit_id).links[0]
 	run.map.node(run.current).type = "leer"
 	run.fuel = 5
 	check(run.jump_to(exit_id), "Sprung zum Ausgang nicht möglich")
-	# Erst ankommen, dann mit eigenem Sprung in den nächsten Sektor
-	check(run.sector == 1 and run.current == exit_id and run.sector_cleared, "Am Ausgang nicht angekommen oder Sektor nicht geschafft")
+	check(run.sector == 1 and run.current == exit_id and run.is_boss_battle(), "Am Ausgang wartet kein Boss")
+	run.finish_battle("sieg")
+	check(run.sector_cleared and run.result == "" and run.dialog.is_empty(), "Boss-Sieg im Endlos-Modus schafft den Sektor nicht (oder öffnet das Finale)")
 	check(not run.can_jump_to(run.node().links[0]), "Am geschafften Ausgang noch Sprünge auf der alten Karte möglich")
 	# Auch dieser Sprung kostet Treibstoff; ohne Treibstoff hilft das Notsignal
 	run.fuel = 0
@@ -1791,7 +1794,8 @@ func test_enemies_get_stronger_deep_in_the_universe() -> void:
 	var hunt := RunState.new(12)
 	hunt.sector = 4
 	var boss := hunt.enemy_spec(hunt.map.exit_id())
-	check(boss.weapons.has("torpedo") and boss.weapons.has("durchschlaglaser") and boss.shield_bonus == 2, "Boss in Sektor 4 nicht aufgerüstet")
+	check(boss.ship.ends_with("boss_flaggschiff.json") and boss.weapons.has("torpedo"), "Boss in Sektor 4 ist nicht das Flaggschiff mit Torpedo")
+	check(hunt.create_enemy(hunt.map.exit_id()).max_shield_layers() == 2, "Flaggschiff ohne zwei Schildschichten")
 
 
 func test_sensors_reveal_enemy_step_by_step() -> void:
@@ -2550,3 +2554,150 @@ func test_prolog_ship_run() -> void:
 	run.pending_battle[run.current] = {}
 	var enemy := run.create_enemy()
 	check(enemy.layout.id == "jaeger_spaeher" and enemy.weapons.size() == 1, "Späher falsch gebaut")
+
+
+# --- Bosse je Sektor (BossMechanic) ---
+
+
+## Bosskampf in Sektor `sector` der Jagd: Run, Gegner aus dem Spiel und Battle mit Kniff.
+func _boss_battle(sector: int, seed_value := 77) -> Battle:
+	var run := RunState.new(seed_value)
+	run.sector = sector
+	run.current = run.map.boss_id()
+	var enemy := run.create_enemy()
+	var battle := Battle.new(run.ship, enemy, seed_value)
+	battle.setup_boss(run.boss_def().get("mechanic", {}))
+	return battle
+
+
+func test_each_hunt_sector_has_its_own_boss() -> void:
+	var run := RunState.new(5)
+	var ships := []
+	for s in range(1, RunState.HUNT_SECTORS + 1):
+		var b := run.boss_def(s)
+		check(not b.is_empty() and int(b.sector) == s, "Sektor %d ohne eigenen Boss" % s)
+		check(Codex.ship(str(b.ship)).size() > 0, "Bossschiff %s fehlt in data/ships" % b.ship)
+		check(str(b.get("intro", "")) != "", "Boss %s ohne Funkspruch" % b.id)
+		ships.append(b.ship)
+	check(ships.size() == 4 and ships[0] != ships[1] and ships[2] != ships[3], "Bosse wiederholen sich in der Jagd")
+	var endless := RunState.new(5, RunState.MODE_ENDLESS)
+	endless.sector = 5
+	check(endless.boss_def().id == "rotzahn", "Endlos Sektor 5 beginnt nicht wieder bei Rotzahn")
+	endless.current = endless.map.boss_id()
+	var spec := endless.enemy_spec()
+	check(spec.hull_bonus == 16 and spec.shield_bonus == 2, "Endlos: Rotzahn in Sektor 5 nicht stärker: %s" % spec)
+	for id in ["boss_rotzahn", "boss_schleier", "boss_hornisse"]:
+		check(Codex.story(id).size() > 0, "Story-Fragment %s fehlt" % id)
+
+
+func test_rotzahn_switches_weapons_in_phases() -> void:
+	var battle := _boss_battle(1)
+	var e := battle.enemy
+	check(battle.boss.kind == BossMechanic.PHASES, "Rotzahn hat keine Phasen")
+	check(e.weapons[0].id == "schwerer_laser", "Rotzahn beginnt nicht mit dem Schwerlaser")
+	e.hull = int(e.max_hull * 0.6)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 1 and e.weapons.all(func(w: Weapon) -> bool: return w.id in ["brandkanone", "bordkanone"]), "Phase 2 ohne Brandkanonen")
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "boss_phase" and ev.text != ""), "Phasenwechsel ohne Ansage")
+	e.hull = int(e.max_hull * 0.3)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 2 and e.weapons.any(func(w: Weapon) -> bool: return w.id == "torpedo"), "Phase 3 ohne Torpedo")
+	e._rebalance()
+	for w in e.weapons:
+		check(w.powered, "%s hat nach dem Phasenwechsel keine Energie" % w.id)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 2, "Mehr Phasen als vorgesehen")
+
+
+func test_schleier_cloaks_and_holds_player_fire() -> void:
+	var battle := _boss_battle(2)
+	var boss := battle.boss
+	check(boss.kind == BossMechanic.CLOAK, "Schleier ohne Tarnung")
+	check(int(battle.enemy.boarding.get("waves", 0)) > 0 and battle.enemy.layout.room_index_by_id("teleporter") >= 0, "Schleier entert nicht")
+	boss.update(24.9)
+	check(not boss.cloaked and not boss.blocks_player_fire(), "Getarnt vor 25 s")
+	boss.update(0.2)
+	check(boss.cloaked and boss.blocks_player_fire() and is_equal_approx(boss.evasion_bonus(), 0.6), "Nach 25 s nicht getarnt")
+	# Spielerwaffe geladen und mit Ziel: Sie hält das Feuer, solange er getarnt ist
+	var w := battle.player.weapons[0]
+	w.charge = w.charge_time
+	battle.set_weapon_target(0, 0)
+	battle.projectiles.clear()
+	battle.update(0.01)
+	check(not battle.projectiles.any(func(p: Dictionary) -> bool: return p.player), "Getarnt trotzdem beschossen")
+	boss.update(6.1)
+	check(not boss.cloaked, "Tarnung endet nicht nach 6 s")
+
+
+func test_hornisse_launches_drones_until_hangar_is_hit() -> void:
+	var battle := _boss_battle(3)
+	var boss := battle.boss
+	check(boss.kind == BossMechanic.CARRIER and boss.hangar_room() >= 0, "Hornisse ohne Hangar")
+	boss.update(12.1)
+	check(boss.drones.size() == 1, "Keine Drohne nach 12 s")
+	var shots := battle.projectiles.size()
+	boss.update(1.6)
+	check(battle.projectiles.size() == shots + 1 and battle.projectiles.back().weapon == -1, "Drohne schießt nicht")
+	# Drohnenschuss einschlagen lassen: kein Absturz ohne Waffe
+	battle.projectiles.back().time = 99.0
+	battle._move_projectiles(0.01)
+	for i in 3:
+		boss.on_hit(boss.hangar_room(), 1)
+	check(boss.hangar_down, "Hangar fällt nach 3 Treffern nicht aus")
+	var before := boss.drones.size()
+	boss.update(60.0)
+	check(boss.drones.size() <= before, "Ohne Hangar starten neue Drohnen")
+	for i in 10:
+		boss.update(5.0)
+	check(boss.drones.is_empty(), "Drohnen kehren nach ihren Schüssen nicht um")
+
+
+func test_flagship_folds_at_half_hull() -> void:
+	var battle := _boss_battle(4)
+	var boss := battle.boss
+	var e := battle.enemy
+	check(boss.kind == BossMechanic.FOLD, "Flaggschiff ohne Faltkern")
+	check(e.boarding.get("self_destruct", false), "Flaggschiff ohne Selbstzerstörung")
+	var before := []
+	for r: Dictionary in e.layout.rooms:
+		before.append(r.system)
+	e.shield_layers = 0
+	e.hull = int(e.max_hull * 0.5)
+	boss.update(0.1)
+	check(boss.phase == 1 and e.shield_layers == e.max_shield_layers(), "Phase 2 ohne volle Schilde")
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and ev.first), "Faltung ohne Ereignis")
+	# Systeme bleiben vollständig, jede Konsole hat wieder ihre Person
+	var after := []
+	for r: Dictionary in e.layout.rooms:
+		after.append(r.system)
+	var a := before.duplicate()
+	var b := after.duplicate()
+	a.sort()
+	b.sort()
+	check(a == b, "Faltung verliert oder verdoppelt Systeme")
+	for m in e.crew:
+		if m.home_tile != Vector2i(-1, -1):
+			var room := e.layout.room_index_at(m.home_tile)
+			check(room >= 0 and e.layout.console_of(room) == m.home_tile, "%s hat nach der Faltung keine Konsole" % m.display_name)
+	for i in 400:
+		e.update(0.1)
+	check(e.operator_of_system("cockpit") != null, "Nach der Faltung sitzt niemand im Cockpit")
+	boss.update(20.1)
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and not ev.first), "Keine weitere Faltung nach 20 s")
+
+
+func test_finale_has_two_endings() -> void:
+	for pick in 2:
+		var run := RunState.new(8)
+		run.sector = RunState.HUNT_SECTORS
+		run.current = run.map.boss_id()
+		run.finish_battle("sieg")
+		check(run.dialog.choices.size() == 2, "Finale ohne zwei Enden")
+		run.choose(pick)
+		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert"][pick], "Ende %d nicht gesetzt" % pick)
+		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
+	var endless := RunState.new(8, RunState.MODE_ENDLESS)
+	endless.sector = 4
+	endless.current = endless.map.boss_id()
+	endless.finish_battle("sieg")
+	check(endless.dialog.is_empty() and endless.sector_cleared and endless.result == "", "Endlos: Finale statt nächstem Sektor")

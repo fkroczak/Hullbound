@@ -96,6 +96,10 @@ def keys_from_data() -> dict:
     enemies = json.loads((data / "enemies.json").read_text(encoding="utf-8"))
     for key in ("hunter", "boss"):
         add(enemies.get(key, {}).get("name"), "data/enemies.json")
+    for b in enemies.get("boss", {}).get("list", []):
+        add(b.get("intro"), "data/enemies.json#" + b.get("id", ""))
+        for ph in b.get("mechanic", {}).get("phases", []):
+            add(ph.get("text"), "data/enemies.json#" + b.get("id", ""))
     for e in json.loads((data / "events.json").read_text(encoding="utf-8"))["events"]:
         where = f"data/events.json#{e['id']}"
         add(e.get("title"), where)
