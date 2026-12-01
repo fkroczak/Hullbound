@@ -1755,6 +1755,34 @@ func test_difficulty_changes_enemies_and_loot() -> void:
 	check(is_equal_approx(normal.create_enemy().repair_speed, 0.9 * 0.8), "Normal: Gegner reparieren nicht langsamer")
 
 
+func test_easy_and_normal_soften_hunters() -> void:
+	var easy := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "leicht"))
+	var normal := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "normal"))
+	var hard := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
+	check(is_equal_approx(easy.front_step(), 0.08) and easy.hunt_jumps() == 13, "Leicht: Front nicht langsamer (%d Sprünge)" % easy.hunt_jumps())
+	check(is_equal_approx(normal.front_step(), RunState.FRONT_STEP) and normal.hunt_jumps() == RunState.HUNT_JUMPS, "Normal: Front verändert")
+	for r: RunState in [easy, normal, hard]:
+		check(is_equal_approx(r.hull_damage_factor(), 1.0), "Außerhalb der Jäger-Kämpfe kein Schadensfaktor")
+		r.hunter_battle = true
+	check(is_equal_approx(easy.hull_damage_factor(), 0.5), "Leicht: Jäger-Schaden nicht halbiert")
+	check(is_equal_approx(normal.hull_damage_factor(), 0.75), "Normal: Jäger-Schaden nicht ×0,75")
+	check(is_equal_approx(hard.hull_damage_factor(), 1.0), "Schwer: Jäger-Schaden verändert")
+
+
+func test_landing_choice_warns_about_front() -> void:
+	var run := RunState.new(5)
+	run._open_event("p_spaeherwrack")
+	var land: String = run.dialog.choices[0].text
+	check(land.contains("Jäger rücken 1 Sprung vor"), "Landen ohne Hinweis auf die Front: " + land)
+	check(not str(run.dialog.choices[1].text).contains("Jäger"), "Weiterfliegen mit Front-Hinweis")
+	run.front = run.map.nodes[run.current].pos.x - run.front_step() * 0.5  # nächster Schritt überrennt das System
+	run._open_event("p_spaeherwrack")
+	check(str(run.dialog.choices[0].text).contains("Jäger holen dich hier ein!"), "Landen ohne Warnung vor dem Einholen: " + str(run.dialog.choices[0].text))
+	var endless := RunState.new(5, RunState.MODE_ENDLESS)
+	endless._open_event("p_spaeherwrack")
+	check(not str(endless.dialog.choices[0].text).contains("Jäger"), "Endlos: Front-Hinweis ohne Front")
+
+
 func test_insane_difficulty() -> void:
 	var base := RunState.new(31, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
 	var mad := RunState.new(31, RunState.MODE_HUNT, Loadout.default_config("frachter", "wahnsinn"))

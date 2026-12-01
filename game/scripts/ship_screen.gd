@@ -457,7 +457,7 @@ func _start_battle() -> void:
 	Sfx.play("warp_in", -3.0, 0.85)
 	if run.hunter_battle:
 		Sfx.play("alarm")
-		if state.hull_damage_factor > 1.0:
+		if not is_equal_approx(state.hull_damage_factor, 1.0):
 			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s! Hüllenschaden ×%s") % [who, HudStyle.factor(state.hull_damage_factor)], 4.0)
 		else:
 			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s!") % who, 3.0)
