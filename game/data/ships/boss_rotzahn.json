@@ -3,9 +3,9 @@
   "name": "Rotzahn",
   "role": "Boss Sektor 1",
   "description": "Das Kanonenboot der Piratenkönigin Rotzahn, rot lackiert und mit Kopfgeldern behängt. Sie wechselt im Kampf zweimal die Bewaffnung: erst Laser, dann Brandkanonen, zum Schluss Torpedos. Wer früh ihre Waffen trifft, verkürzt jede Phase.",
-  "sprite": "res://assets/ships/gegner_kanonenboot.png",
+  "sprite": "res://assets/ships/boss_rotzahn.png",
   "tile_size": 14,
-  "grid_origin": [24, 18],
+  "grid_origin": [30, 24],
   "grid_size": [5, 4],
   "hull": 26,
   "reactor": 8,
@@ -14,10 +14,10 @@
   "power": {"schilde": 2, "antrieb": 1, "medbay": 1},
   "weapons": ["schwerer_laser", "bordkanone", "bordkanone"],
   "weapons_powered": 3,
-  "weapon_mount": [40, 10],
-  "engines": [[106, 32], [106, 53], [106, 67]],
+  "weapon_mount": [26, 14],
+  "engines": [[113, 38], [113, 55], [113, 72]],
   "engine_dir": 1,
-  "shield_ellipse": [56, 46, 56, 45],
+  "shield_ellipse": [58, 49, 60, 48],
   "rooms": [
     {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [1, 0], "size": [3, 1], "console": [2, 0]},
     {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [0, 1], "size": [1, 2], "console": [0, 1]},
@@ -38,6 +38,5 @@
     [[1, 2], [1, 3]],
     [[2, 3], [3, 3]],
     [[3, 2], [4, 2]]
-  ],
-  "tint": "#ff9c8c"
+  ]
 }

@@ -50,7 +50,7 @@ Erzeugt mit `python3 tools/artgen/build.py` (Pipeline in `tools/artgen/`, Detail
 
 | Pfad | Inhalt |
 | --- | --- |
-| `export/1x/`, `export/4x/` | Spielfertige PNGs (transparent): Crew aller sechs Spezies groß 40×44 und klein 16×16 je 4 Richtungen (Mensch: `crew_human.py`, übrige: `crew_species.py`), Mensch-Frachter 280×140, Gegnerschiffe Plünderer, Kanonenboot und Jäger-Fregatte (`ship_enemies.py`, neu bauen mit `python3 tools/artgen/build.py gegner`, gibt die Grafikpunkte fürs Schiffs-JSON aus) |
+| `export/1x/`, `export/4x/` | Spielfertige PNGs (transparent): Crew aller sechs Spezies groß 40×44 und klein 16×16 je 4 Richtungen (Mensch: `crew_human.py`, übrige: `crew_species.py`), Mensch-Frachter 280×140, Gegnerschiffe Plünderer, Kanonenboot und Jäger-Fregatte (`ship_enemies.py`, neu bauen mit `python3 tools/artgen/build.py gegner`, gibt die Grafikpunkte fürs Schiffs-JSON aus), Bossschiffe Rotzahn, Schleier, Hornisse, Flaggschiff und Schwerer Kutter (`ship_bosses.py`), Jäger-Drohne und Planetenkacheln unter `objects/` (`objects.py`); beides neu bauen mit `python3 tools/artgen/build.py bosse` (kopiert direkt nach `game/assets` und trägt die Grafikpunkte ins Schiffs-JSON ein) |
 | `preview/` | Vorschauen auf #07080F, u. a. Frachter mit Crew an Bord, `spezies_crew.png` (alle Spezies groß und klein) |
 | `palette/` | Palette als `.gpl`, `.hex`, `.png` |
 | `source/crew/`, `source/ships/` | SVG-Quellen dieser Sprites (werden vom Build überschrieben) |

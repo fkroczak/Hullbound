@@ -3,9 +3,9 @@
   "name": "Hornisse",
   "role": "Boss Sektor 3",
   "description": "Ein Träger der Jägerflotte. Aus seinem Hangar startet alle 30 Sekunden eine Jäger-Drohne, die eine Weile mitschießt. Ein paar Treffer in den Hangar, und es kommen keine mehr.",
-  "sprite": "res://assets/ships/gegner_fregatte.png",
+  "sprite": "res://assets/ships/boss_hornisse.png",
   "tile_size": 14,
-  "grid_origin": [22, 20],
+  "grid_origin": [24, 24],
   "grid_size": [6, 4],
   "hull": 28,
   "reactor": 10,
@@ -14,16 +14,16 @@
   "power": {"schilde": 2, "antrieb": 2},
   "weapons": ["pulslaser", "schwerer_laser", "bordkanone"],
   "weapons_powered": 3,
-  "weapon_mount": [4, 58],
-  "engines": [[118, 27], [118, 41], [118, 55], [118, 69]],
+  "weapon_mount": [5, 59],
+  "engines": [[121, 31], [121, 45], [121, 59], [121, 73]],
   "engine_dir": 1,
-  "shield_ellipse": [60, 48, 64, 52],
+  "shield_ellipse": [62, 54, 64, 58],
   "rooms": [
     {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [0, 1], "console": [0, 1]},
     {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [2, 0], "console": [2, 0]},
     {"id": "schilde", "name": "Schilde", "system": "schilde", "pos": [2, 2], "console": [2, 3]},
     {"id": "reaktor", "name": "Reaktor", "system": "reaktor", "pos": [4, 1], "size": [1, 1]},
-    {"id": "hangar", "name": "Hangar", "system": "", "pos": [4, 2], "size": [1, 1], "wall": true},
+    {"id": "hangar", "name": "Hangar", "system": "", "pos": [4, 2], "size": [1, 1]},
     {"id": "antrieb", "name": "Antrieb", "system": "antrieb", "pos": [5, 0], "size": [1, 4], "console": [5, 1]}
   ],
   "airlocks": [
@@ -38,6 +38,5 @@
     [[4, 1], [5, 1]],
     [[4, 2], [5, 2]],
     [[4, 1], [4, 2]]
-  ],
-  "tint": "#f4d27c"
+  ]
 }

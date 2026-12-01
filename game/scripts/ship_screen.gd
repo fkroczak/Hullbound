@@ -66,6 +66,8 @@ const HULL_ALARM := 0.3
 @onready var ship_view: ShipView = $World/ShipView
 @onready var enemy_view: ShipView = $World/EnemyView
 @onready var effects: Effects = $World/Effects
+## Jäger-Drohnen der Hornisse als eigene Figuren (Kind der gegnerischen Schiffsansicht)
+var _drones := DroneSwarm.new()
 @onready var crew_panel: CrewPanel = $HUD/CrewPanel
 @onready var crew_card: CrewCard = $HUD/CrewCard
 ## Person, deren Karte gezeigt wird (nur bei Auswahl über die Crew-Liste).
@@ -111,6 +113,7 @@ var _tut_won := false
 
 
 func _ready() -> void:
+	enemy_view.add_child(_drones)
 	run = Game.ensure_run()
 	state = run.ship
 	var texture: Texture2D = load(state.layout.sprite_path)
@@ -418,6 +421,7 @@ func _start_battle() -> void:
 ## Sieg, Niederlage oder Flucht: Kampf auflösen, Gegner weg.
 func _end_battle() -> void:
 	battle = null
+	_drones.setup(null, enemy_view)
 	effects.battle = null
 	enemy = null
 	enemy_view.visible = false
@@ -830,7 +834,11 @@ func _layout() -> void:
 	var free := view_size.x - player_right
 	var enemy_x := player_right + (free - enemy_w) / 2.0 - ENEMY_HULL_X.x
 	enemy_x = minf(enemy_x, view_size.x - hull_right - 2.0)
-	_enemy_base = Vector2(enemy_x, _ship_base.y + (ship_size.y - enemy_size.y) / 2.0).floor()
+	# Mittig zum eigenen Schiff, aber Name und Hüllenbalken über dem Sprite (26 px) bleiben unter der
+	# Kopfzeile, und große Schiffe (Bosse) ragen nicht in die Infozeile.
+	var enemy_y := _ship_base.y + (ship_size.y - enemy_size.y) / 2.0
+	enemy_y = minf(maxf(enemy_y, TOP + 26.0), INFO_Y - enemy_size.y)
+	_enemy_base = Vector2(enemy_x, enemy_y).floor()
 	enemy_view.position = _enemy_base
 	power_panel.position = Vector2(2, BOTTOM_PANEL_Y)
 	door_panel.position = Vector2(view_size.x - door_panel.size.x - 2, BOTTOM_PANEL_Y)
@@ -889,6 +897,7 @@ func _process(delta: float) -> void:
 		battle.update(delta)
 		for e in battle.take_events():
 			_on_battle_event(e)
+		_drones.advance(delta)
 	elif _phase != "warp":
 		_update_peace(delta)
 	_update_explosions(delta)
@@ -1344,7 +1353,12 @@ func _on_fire(e: Dictionary) -> void:
 	var weapon: Weapon = ship.weapons[e.weapon] if e.weapon >= 0 and e.weapon < ship.weapons.size() else null
 	var from := attacker.position + attacker.mount_point()
 	if weapon == null:  # Jäger-Drohne der Hornisse oder Waffe nach einem Phasenwechsel weg
-		from = attacker.position + attacker.mount_point() + Vector2(-18, -26 + 52 * (e.projectile % 2))
+		_drones.advance(0.0)  # Schuss erkennen, bevor er gezeichnet wird
+		var drone := _drones.last_shot_point()
+		if drone != Vector2.INF and not e.from_player:
+			from = attacker.position + drone
+		else:
+			from = attacker.position + attacker.mount_point() + Vector2(-18, -26 + 52 * (e.projectile % 2))
 	var jitter := Vector2(randf_range(-5, 5), randf_range(-5, 5))
 	var to := defender.position + defender.room_center(e.room) + jitter
 	var ellipse := defender.shield_ellipse()
@@ -1653,10 +1667,13 @@ func _traits_text(member: CrewMember) -> String:
 ## Bosskampf: Kniff einrichten. Liefert den Funkspruch des Bosses ("" bei anderen Kämpfen).
 func _setup_boss_battle() -> String:
 	enemy_view.modulate = Color.WHITE  # falls der letzte Kampf getarnt endete
+	_drones.setup(null, enemy_view)
 	if not run.is_boss_battle():
 		return ""
 	var b := run.boss_def()
 	battle.setup_boss(b.get("mechanic", {}))
+	if battle.boss and battle.boss.kind == BossMechanic.CARRIER:
+		_drones.setup(battle.boss, enemy_view)
 	var intro := str(b.get("intro", ""))
 	return Loc.t(intro) if intro != "" else ""
 

@@ -9,6 +9,8 @@ import crew_variants as CV
 import ship_human_freighter as FR
 import ship_pirate_cutter as PC
 import ship_enemies as SE
+import ship_bosses as SB
+import objects as OB
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ART = os.path.join(ROOT, "art")
@@ -163,6 +165,53 @@ def build_enemies():
     return out
 
 
+def build_bosses():
+    """Bossschiffe (ship_bosses.py): Sprite ins Spiel, Vorschau, Grafikpunkte direkt ins Schiffs-JSON.
+    Die Einfärbung (tint) und die nachgezeichneten Wände (wall) entfallen, das Sprite zeigt alles."""
+    import re
+    game_ships = os.path.join(ROOT, "game", "assets", "ships")
+    for name, spec in SB.BOSSES.items():
+        svg = SB.build_svg(name)
+        with open(path("source", "ships", f"{name}.svg"), "w") as f:
+            f.write(svg)
+        w, h = spec["size"]
+        img = P.process(svg, w, h, 3)
+        save_sprite(img, f"ships/{name}.png")
+        img.save(os.path.join(game_ships, f"{name}.png"))
+        P.on_space(P.upscale(img), 40).save(path("preview", f"{name}.png"))
+        m = SB.meta(name)
+        for ship_id in spec["json"]:
+            fn = os.path.join(SB.SHIP_DATA, ship_id + ".json")
+            with open(fn) as f:
+                text = f.read()
+            for key, val in m.items():
+                text = re.sub(rf'("{key}": )(\[[^\n]*\]|"[^"]*"|\d+)', lambda mm: mm.group(1) + json_inline(val), text, count=1)
+            text = re.sub(r'\n\s*"tint": "[^"]*",', "", text)
+            text = re.sub(r',\n\s*"tint": "[^"]*"', "", text)
+            text = text.replace(', "wall": true', "")
+            with open(fn, "w") as f:
+                f.write(text)
+        print(name, m)
+
+
+def json_inline(v):
+    import json
+    return json.dumps(v, ensure_ascii=False).replace("],[", "], [")
+
+
+def build_objects():
+    """Jäger-Drohne und Planetenkacheln (objects.py) direkt ins Spiel."""
+    w, h = OB.DRONE_SIZE
+    drone = P.process(OB.drone_svg(), w, h, 1)
+    save_sprite(drone, "objects/jaeger_drohne.png")
+    drone.save(os.path.join(ROOT, "game", "assets", "ships", "jaeger_drohne.png"))
+    atlas = OB.planet_atlas()
+    save_sprite(atlas, "objects/planet_tiles.png")
+    atlas.save(os.path.join(ROOT, "game", "assets", "ui", "planet_tiles.png"))
+    P.on_space(P.upscale(atlas, 4), 16).save(path("preview", "planet_tiles.png"))
+    P.on_space(P.upscale(drone, 6), 16).save(path("preview", "jaeger_drohne.png"))
+
+
 def species_preview(all_crew):
     """Alle Spezies nebeneinander: oben groß (x4), darunter klein (x8), je 4 Richtungen."""
     rows = []
@@ -206,6 +255,11 @@ if __name__ == "__main__":
         build_cutter()
         icons.atlas_image().save(os.path.join(ROOT, "game", "assets", "ui", "system_icons.png"))
         print(json.dumps(build_enemies(), indent=1))
+        sys.exit(0)
+    if sys.argv[1:] == ["bosse"]:
+        build_bosses()
+        build_objects()
+        print("fertig: Bosse, Drohne, Planetenkacheln")
         sys.exit(0)
     if sys.argv[1:] == ["crew"]:
         crew_variants_preview(list(build_crew_variants()))
