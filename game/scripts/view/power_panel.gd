@@ -8,7 +8,7 @@ extends Control
 ## Schilde: je zwei Balken nebeneinander (Backbord, Steuerbord) ergeben eine Schicht.
 ## Ein versorgter Balken ohne versorgten Partner ist gelb: Er bewirkt nichts.
 
-const SYSTEMS := ["schilde", "waffen", "antrieb", "sensoren", "medbay", "lebenserhaltung"]
+const SYSTEMS := ["schilde", "waffen", "antrieb", "sensoren", "medbay", "lebenserhaltung", "teleporter", "droiden"]
 const REACTOR_W := 12
 const COL_W := 20
 const HEIGHT := 34
@@ -39,12 +39,15 @@ var _press_col := -1
 
 func setup(p_state: ShipState, ship_texture: Texture2D) -> void:
 	state = p_state
+	_texture = ship_texture
 	_columns.clear()
 	for id in SYSTEMS:
 		if state.systems.has(id):
 			_columns.append(id)
 			var room := state.layout.room_of_system(id)
-			if room >= 0:
+			if ShipState.MODULES.has(id):
+				_icons[id] = SystemIcons.texture(id)  # Module: Symbol statt Ausschnitt des Erweiterungsraums
+			elif room >= 0:
 				var icon := AtlasTexture.new()
 				icon.atlas = ship_texture
 				icon.region = Rect2(state.layout.room_rect(room).position + Vector2(8, 8), Vector2(12, 12))
@@ -54,7 +57,12 @@ func setup(p_state: ShipState, ship_texture: Texture2D) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
+var _texture: Texture2D
+
+
 func _process(delta: float) -> void:
+	if state and _columns.size() != SYSTEMS.filter(func(id: String) -> bool: return state.systems.has(id)).size():
+		setup(state, _texture)  # Modul eingebaut: neue Spalte
 	for d: Dictionary in [_pop, _deny]:
 		for k in d.keys():
 			d[k] -= delta

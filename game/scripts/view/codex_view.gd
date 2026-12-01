@@ -13,7 +13,7 @@ const LIST_W := 104.0
 const ITEM_H := 16.0
 
 var _tab := Codex.KIND_SHIP
-var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0}
+var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0, Codex.KIND_TECH: 0}
 var _hits: Array[Dictionary] = []
 var _textures := {}  # Pfad -> Texture2D
 var _time := 0.0
@@ -41,6 +41,8 @@ func _ids() -> Array[String]:
 			return Codex.ship_ids()
 		Codex.KIND_STORY:
 			return Codex.story_ids()
+		Codex.KIND_TECH:
+			return Codex.tech_ids()
 	return Codex.species_ids()
 
 
@@ -50,16 +52,18 @@ func _draw() -> void:
 	HudStyle.text(self, Vector2(8, 15), Loc.t("LEXIKON"), COLOR_TITLE, -1, 11)
 	var count := Codex.count_known()
 	var found := Loc.t("Entdeckt: %d / %d") % [count.x, count.y]
-	HudStyle.text(self, Vector2(70, 14), found, HudStyle.COLOR_DIM)
-	# Reiter
-	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"], [Codex.KIND_STORY, "GESCHICHTE"]]  # i18n
-	var tx := size.x - 8 - tabs.size() * 62 - 4 - 56
+	# Reiter (vier: schmaler; die Zählung nur, wenn daneben Platz ist)
+	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"], [Codex.KIND_STORY, "GESCHICHTE"], [Codex.KIND_TECH, "TECHNIK"]]  # i18n
+	var tw := 56.0
+	var tx := size.x - 8 - tabs.size() * (tw + 2) - 4 - 56
+	if tx - 70 >= HudStyle.text_width(found) + 4:
+		HudStyle.text(self, Vector2(70, 14), found, HudStyle.COLOR_DIM)
 	for t: Array in tabs:
-		var r := Rect2(tx, 4, 60, 16)
+		var r := Rect2(tx, 4, tw, 16)
 		var active: bool = _tab == t[0]
 		HudStyle.button(self, r, Loc.t(t[1]), HudStyle.COLOR_SHIELD if active else HudStyle.COLOR_DIM, active)
 		_hits.append({"rect": r, "tab": t[0]})
-		tx += 62
+		tx += tw + 2
 	var back := Rect2(size.x - 8 - 54, 4, 54, 16)
 	HudStyle.button(self, back, Loc.t("ZURÜCK"), HudStyle.COLOR_TEXT)
 	_hits.append({"rect": back, "back": true})
@@ -89,6 +93,8 @@ func _draw() -> void:
 		_draw_ship(panel, id, Codex.is_known(_tab, id))
 	elif _tab == Codex.KIND_STORY:
 		_draw_story(panel, id, Codex.is_known(_tab, id))
+	elif _tab == Codex.KIND_TECH:
+		_draw_tech(panel, id, Codex.is_known(_tab, id))
 	else:
 		_draw_species(panel, id, Codex.is_known(_tab, id))
 
@@ -99,6 +105,8 @@ func _name(id: String) -> String:
 			return Loc.t(str(Codex.ship(id).get("name", id)))
 		Codex.KIND_STORY:
 			return Loc.t(str(Codex.story(id).get("title", id)))
+		Codex.KIND_TECH:
+			return Loc.t(str(Codex.tech(id).get("name", id)))
 	return Species.display_name(id)
 
 
@@ -117,6 +125,24 @@ func _draw_story(panel: Rect2, id: String, known: bool) -> void:
 	HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("title", id))), COLOR_TITLE, -1, 11)
 	y += 14
 	HudStyle.paragraph(self, Vector2(x, y), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
+
+
+## Spielmechanik: Symbol, Name und Erklärung (unbekannt: nur der Hinweis, wie man sie freischaltet).
+func _draw_tech(panel: Rect2, id: String, known: bool) -> void:
+	var d := Codex.tech(id)
+	var x := panel.position.x + 8
+	var w := panel.size.x - 16
+	var y := panel.position.y + 14
+	var icon := str(d.get("icon", ""))
+	if icon != "" and known:
+		SystemIcons.draw(self, Vector2(x + 6, y - 4), icon)
+	var tx := x + (16 if icon != "" and known else 0)
+	if not known:
+		HudStyle.text(self, Vector2(x, y), Loc.t("Noch nicht entdeckt"), HudStyle.COLOR_DIM)
+		HudStyle.paragraph(self, Vector2(x, y + 12), Loc.t(str(d.get("hint", ""))), w, HudStyle.COLOR_DIM)
+		return
+	HudStyle.text(self, Vector2(tx, y), Loc.t(str(d.get("name", id))), COLOR_TITLE, -1, 11)
+	HudStyle.paragraph(self, Vector2(x, y + 16), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
 
 
 func _texture(path: String) -> Texture2D:

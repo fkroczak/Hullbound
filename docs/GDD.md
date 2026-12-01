@@ -131,10 +131,10 @@ Teleporter und Kaperung gehören zum ausgebauten Schiff, nicht zum Start: Am Anf
 **Umsetzung in Schritten**
 
 1. `melee` je Spezies, Raumkampf und Tür-Aufbrechen auf dem eigenen Schiff (umgesetzt; Charakterzüge folgen, sobald es individuelle Züge im Spiel gibt)
-2. Gegner-Enterkommandos mit Vorwarnung, Lebenserhaltung und Crew für Gegnerschiffe
-3. Eigener Teleporter als Modul (Händler ab Sektor 2, Reaktor ≥ 10), Zurückbeamen, Warnung bei niedriger Gegnerhülle
-4. Kaperung mit Beute, Selbstzerstörung bei Jägern und Bossen
-5. Tutorial-Hinweis und Lexikon-Eintrag; danach Abwehrbots (Droiden-Bay)
+2. Gegner-Enterkommandos mit Vorwarnung, Lebenserhaltung und Crew für Gegnerschiffe (umgesetzt; Lebenserhaltung der Gegner hängt am Reaktor, siehe `docs/entscheidungen-2026-12.md`)
+3. Eigener Teleporter als Modul (Händler ab Sektor 2, Reaktor ≥ 10), Zurückbeamen, Warnung bei niedriger Gegnerhülle (umgesetzt; das Kith’ra-Kaperschiff gibt es im Spiel noch nicht, sein Rabatt fehlt darum)
+4. Kaperung mit Beute, Selbstzerstörung bei Jägern und Bossen (umgesetzt)
+5. Tutorial-Hinweis und Lexikon-Eintrag; danach Abwehrbots (Droiden-Bay) (umgesetzt: Infozeile beim ersten Enterkommando statt Tutorial-Schritt, Lexikon-Reiter TECHNIK, Droiden-Bay mit bis zu 2 Abwehrbots)
 
 **Munition (Vorschlag):** Raketen und Drohnenteile als zusätzliche Verbrauchsgüter für starke Waffen und Drohnen; sie werden wie Treibstoff bei Händlern und aus Wracks erworben.
 

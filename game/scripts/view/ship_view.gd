@@ -88,6 +88,11 @@ var _shield_flash := 0.0
 var _ghost_hull := 0.0
 var _order_room := -1
 var _order_time := 0.0
+## Vorwarnung vor einem Enterkommando: Raum blinkt rot.
+var _warn_room := -1
+var _warn_time := 0.0
+const COLOR_BOT := Color(0.72, 0.86, 1.0)
+const COLOR_WALL := Color("#0A0B16")
 
 
 ## Kann mehrfach aufgerufen werden (neuer Gegner im selben Bildschirm).
@@ -102,6 +107,8 @@ func setup(p_state: ShipState) -> void:
 	_order_time = 0.0
 	_target_anim.clear()
 	_room_flash.clear()
+	_warn_room = -1
+	_warn_time = 0.0
 	modulate = Color.WHITE
 	state = p_state
 	_ship_texture = load(state.layout.sprite_path)
@@ -113,7 +120,9 @@ func _add_sprite(member: CrewMember) -> void:
 	var sprite := Sprite2D.new()
 	sprite.texture = CrewArt.sheet_of(member.species, member.gender, member.look)
 	sprite.hframes = 4
-	if hostile != state.intruders.has(member):  # Gegner-Crew und Enterer rötlich
+	if state.bots.has(member):
+		sprite.modulate = COLOR_BOT
+	elif hostile != state.intruders.has(member):  # Gegner-Crew und Enterer rötlich
 		sprite.modulate = Color(1.0, 0.82, 0.78)
 	add_child(sprite)
 	_crew_sprites[member] = sprite
@@ -133,6 +142,12 @@ func on_target_changed(weapon_idx: int) -> void:
 
 func flash_room(room: int) -> void:
 	_room_flash[room] = 0.35
+
+
+## Vorwarnung: Raum blinkt `seconds` lang rot (Enterkommando im Anflug).
+func warn_room(room: int, seconds: float) -> void:
+	_warn_room = room
+	_warn_time = seconds
 
 
 func flash_shield() -> void:
@@ -162,6 +177,7 @@ func _process(delta: float) -> void:
 		_target_anim[k] = maxf(_target_anim[k] - delta * 4.0, 0.0)
 	_shield_flash = maxf(_shield_flash - delta * 3.0, 0.0)
 	_order_time = maxf(_order_time - delta, 0.0)
+	_warn_time = maxf(_warn_time - delta, 0.0)
 	_ghost_hull = move_toward(_ghost_hull, state.hull, delta * 4.0) if _ghost_hull > state.hull else float(state.hull)
 	for room in _room_flash.keys():
 		_room_flash[room] -= delta
@@ -172,24 +188,25 @@ func _process(delta: float) -> void:
 
 
 func _sync_crew() -> void:
-	for member in state.crew + state.intruders:
+	for member in state.crew + state.intruders + state.bots:
 		if not _crew_sprites.has(member):
 			_add_sprite(member)
 	for member: CrewMember in _crew_sprites.keys():
 		var sprite: Sprite2D = _crew_sprites[member]
-		if not state.crew.has(member) and not state.intruders.has(member):
-			# Gestorben: kurz rot aufleuchten, dann ausblenden
+		if not state.crew.has(member) and not state.intruders.has(member) and not state.bots.has(member):
+			# Gestorben: kurz rot aufleuchten, dann ausblenden; weggebeamt: blau
 			_crew_sprites.erase(member)
+			var c := Color(1, 0.3, 0.3) if member.hp <= 0.0 or state.bots.has(member) else Color(0.6, 0.85, 1.0)
 			var tween := create_tween()
-			tween.tween_property(sprite, "modulate", Color(1, 0.3, 0.3, 1), 0.1)
-			tween.tween_property(sprite, "modulate", Color(1, 0.3, 0.3, 0), 0.6)
+			tween.tween_property(sprite, "modulate", Color(c, 1), 0.1)
+			tween.tween_property(sprite, "modulate", Color(c, 0), 0.6)
 			tween.tween_callback(sprite.queue_free)
 			if member == selected:
 				_set_selection(null, -1)
 			if member == last_order:
 				last_order = null
 			continue
-		sprite.visible = can_see_crew() or state.intruders.has(member)
+		sprite.visible = can_see_crew() or state.intruders.has(member) or state.bots.has(member)
 		sprite.position = state.layout.tile_center(member.tile_position()).round()
 		sprite.frame = FRAME_BY_FACING.get(member.facing, 0)
 		# Arbeiten sichtbar machen: Hämmern wippt, Löschen zittert leicht
@@ -199,7 +216,7 @@ func _sync_crew() -> void:
 					sprite.position += Vector2(member.facing)
 			"loeschen":
 				sprite.position.x += -1.0 if fmod(_time * 10.0, 1.0) < 0.5 else 0.0
-			"kaempfen", "aufbrechen":
+			"kaempfen", "aufbrechen", "sabotieren":
 				if fmod(_time * 8.0, 1.0) < 0.4:
 					sprite.position += Vector2(member.facing) * 2.0
 
@@ -210,6 +227,7 @@ func _draw() -> void:
 	var layout := state.layout
 	_draw_engines()
 	draw_texture(_ship_texture, Vector2.ZERO, Color(state.layout.stats.get("tint", "#ffffff")))
+	_draw_extra_walls()
 	if hostile:
 		_draw_room_info()
 	else:
@@ -220,6 +238,10 @@ func _draw() -> void:
 	_draw_damage()
 	_draw_breaches()
 	_draw_fires()
+	if _warn_time > 0.0 and _warn_room >= 0 and fmod(_warn_time * 4.0, 1.0) < 0.6:
+		var wr := layout.room_rect(_warn_room).grow(-1)
+		draw_rect(wr, Color(COLOR_DAMAGE, 0.35), true)
+		draw_rect(wr, COLOR_DAMAGE, false, 1.0)
 	if show_jump:
 		_draw_jump_bar()
 	if focused_room >= 0 and not (focused_room == _order_room and _order_time > 0.0):
@@ -251,11 +273,20 @@ func _draw() -> void:
 		_draw_hull_bar()
 
 
-## Eigenes Schiff: nachträglich eingebaute Systeme (Batterie) überdecken das „+“ des Erweiterungsraums.
+## Wände nachträglich geteilter Räume (`wall` im Schiffs-JSON), die das Sprite nicht zeigt.
+func _draw_extra_walls() -> void:
+	for room in state.layout.rooms.size():
+		if state.layout.rooms[room].get("wall", false):
+			draw_rect(state.layout.room_rect(room), COLOR_WALL, false, 2.0)
+
+
+## Eigenes Schiff: nachträglich eingebaute Module (Batterie, Teleporter, Droiden-Bay) überdecken das
+## „+“ des Erweiterungsraums.
 func _draw_installed_rooms() -> void:
 	var layout := state.layout
 	for room in layout.rooms.size():
-		if layout.rooms[room].system != "batterie":
+		var system: String = layout.rooms[room].system
+		if not ShipState.MODULES.has(system):
 			continue
 		var rect := layout.room_rect(room)
 		var t := layout.tile_size
@@ -263,7 +294,7 @@ func _draw_installed_rooms() -> void:
 			for ty in int(rect.size.y / t):
 				var c := Color("#2B3249") if (tx + ty) % 2 == 0 else Color("#20263A")
 				draw_rect(Rect2(rect.position + Vector2(tx * t, ty * t), Vector2(t, t)), c)
-		SystemIcons.draw(self, rect.get_center(), "batterie")
+		SystemIcons.draw(self, rect.get_center(), system)
 
 
 func can_see_rooms() -> bool:
@@ -424,7 +455,7 @@ func _draw_fires() -> void:
 func _draw_crew_health() -> void:
 	if not can_see_crew():
 		return
-	for member in state.crew + state.intruders:
+	for member in state.crew + state.intruders + state.bots:
 		var head := state.layout.tile_center(member.tile_position()).round()
 		if member.activity != "":
 			ActivityIcons.draw(self, head + Vector2(-3, -18 + (1 if fmod(_time * 2.0, 1.0) < 0.5 else 0)), member.activity)

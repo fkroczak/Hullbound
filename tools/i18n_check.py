@@ -78,9 +78,16 @@ def keys_from_data() -> dict:
         if not wid.startswith("_"):
             add(d.get("name"), "data/weapons.json")
             add(d.get("text"), "data/weapons.json")
-    for pid, d in json.loads((data / "upgrades.json").read_text(encoding="utf-8")).get("perks", {}).items():
-        add(d.get("name"), "data/upgrades.json")
-        add(d.get("text"), "data/upgrades.json")
+    upgrades = json.loads((data / "upgrades.json").read_text(encoding="utf-8"))
+    for section in ("perks", "modules"):
+        for pid, d in upgrades.get(section, {}).items():
+            if not pid.startswith("_"):
+                add(d.get("name"), "data/upgrades.json")
+                add(d.get("text"), "data/upgrades.json")
+    for tid, d in json.loads((data / "codex_tech.json").read_text(encoding="utf-8")).items():
+        if not tid.startswith("_"):
+            for key in ("name", "hint", "text"):
+                add(d.get(key), "data/codex_tech.json")
     loadout = json.loads((data / "loadout.json").read_text(encoding="utf-8"))
     for section in ("ships", "difficulties"):
         for d in loadout.get(section, {}).values():

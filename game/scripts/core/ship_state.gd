@@ -40,6 +40,16 @@ extends RefCounted
 ## sich wieder schließen. Feuer, Luftmangel und Treffer verletzen Enterer wie die eigene Crew,
 ## die Medbay heilt sie nicht.
 ##
+## Enterer ohne Gegner im Raum sabotieren (Entern Schritt 2): Steht ein Enterer in einem Raum mit
+## heilem System, beschädigt er es um eine Stufe je SABOTAGE_TIME Sekunden. Ist das System zerstört
+## (oder hat der Raum keins), zieht er zum nächsten Raum mit heilem System weiter. Das gilt in beide
+## Richtungen: Gegner-Enterkommandos auf dem eigenen Schiff und die eigene Crew auf dem Gegnerschiff.
+## `away` sind eigene Leute, die gerade drüben sind (dort in `intruders`).
+##
+## Module in Erweiterungsräumen (install_module): Batterie, Teleporter, Droiden-Bay. Die Droiden-Bay
+## schickt je Energiebalken einen Abwehrbot (`bots`) gegen Enterer; Bots arbeiten nicht, atmen nicht
+## und brennen nicht. Zerstörte Bots fehlen, bis neue gekauft werden (`bot_stock`).
+##
 ## Konsolenregel (Räume mit Konsole, siehe data/ships/*.json):
 ## 1. Ist die Konsole frei, setzt sich die erfahrenste Person im Raum hin.
 ## 2. Sitzt dort jemand weniger Erfahrenes, tauschen beide den Platz,
@@ -86,6 +96,21 @@ const JUMP_TIME := 40.0
 const PEACE_JUMP_TIME := 15.0
 ## Sekunden, die ein Enterer je Türstufe zum Aufbrechen einer geschlossenen Tür braucht.
 const DOOR_BREAK_TIME := 4.0
+## Sekunden, die ein Enterer für eine Stufe Systemschaden braucht.
+const SABOTAGE_TIME := 4.0
+## Module für Erweiterungsräume: System-ID -> Raumname.
+const MODULES := {
+	"batterie": "Batterie",  # i18n
+	"teleporter": "Teleporter",  # i18n
+	"droiden": "Droiden-Bay",  # i18n
+}
+## Abwehrbots: Lebenspunkte und Kampfwert (wie CrewMember.melee).
+const BOT_HP := 60.0
+const BOT_MELEE := 3.0
+const BOT_NAME := "Abwehrbot"  # i18n
+## Reihenfolge, in der Enterer Systeme angreifen, wenn mehrere gleich weit weg sind.
+const SABOTAGE_PRIORITY := ["waffen", "schilde", "reaktor", "teleporter", "antrieb", "cockpit", "lebenserhaltung",
+	"medbay", "sensoren", "droiden", "batterie"]
 
 var layout: ShipLayout
 var crew: Array[CrewMember] = []
@@ -124,6 +149,17 @@ var intruders: Array[CrewMember] = []
 var _fighting := {}
 ## Türschlüssel -> Sekunden, die Enterer schon an dieser Tür arbeiten.
 var _door_break := {}
+## Eigene Leute, die gerade auf dem anderen Schiff sind (dort als Enterer).
+var away: Array[CrewMember] = []
+## Abwehrbots an Bord (aus der Droiden-Bay) und wie viele das Schiff besitzt.
+var bots: Array[CrewMember] = []
+var bot_stock := 0
+## Nur Gegner: Entern-Einstellungen {party, waves, self_destruct} (leer = entert nicht) und die
+## Leute, die im Teleporterraum auf ihr Enterkommando warten.
+var boarding: Dictionary = {}
+var boarders: Array[CrewMember] = []
+## Enterer -> Sekunden Sabotage im aktuellen Raum.
+var _sabotage := {}
 ## Meldungen für die Darstellung (z. B. Reparatur fertig); wer sie liest, leert die Liste.
 var events: Array[Dictionary] = []
 
@@ -174,27 +210,45 @@ func reactor_output() -> int:
 ## Batterie in den ersten freien Erweiterungsraum einbauen (oder in `room_id`). Falsch, wenn schon
 ## eine an Bord ist oder kein Erweiterungsraum frei ist.
 func install_battery(bars := 2, room_id := "") -> bool:
-	if systems.has("batterie"):
+	return install_module("batterie", bars, room_id)
+
+
+## Modul (Batterie, Teleporter, Droiden-Bay) in den ersten freien Erweiterungsraum einbauen (oder in
+## `room_id`). Falsch, wenn es schon an Bord ist oder kein Erweiterungsraum frei ist.
+func install_module(system: String, bars: int, room_id := "") -> bool:
+	if systems.has(system) or not MODULES.has(system):
 		return false
 	var room := layout.room_index_by_id(room_id) if room_id != "" else -1
 	if room < 0:
-		for i in layout.rooms.size():
-			if layout.rooms[i].system == "" and str(layout.rooms[i].id).begins_with("erweiterung"):
-				room = i
-				break
+		room = free_expansion_room()
 	if room < 0 or layout.rooms[room].system != "":
 		return false
-	layout.rooms[room].system = "batterie"
-	layout.rooms[room].name = "Batterie"  # i18n
-	systems["batterie"] = ShipSystem.new("batterie", bars)
+	layout.rooms[room].system = system
+	layout.rooms[room].name = MODULES[system]
+	systems[system] = ShipSystem.new(system, bars)
+	if system == "droiden":
+		bot_stock = maxi(bot_stock, 2)
 	_rebalance()
 	return true
 
 
+## Erster freier Erweiterungsraum oder -1.
+func free_expansion_room() -> int:
+	for i in layout.rooms.size():
+		if layout.rooms[i].system == "" and str(layout.rooms[i].id).begins_with("erweiterung"):
+			return i
+	return -1
+
+
+## Raum eines Moduls als ID ("" = nicht eingebaut).
+func module_room_id(system: String) -> String:
+	var room := layout.room_of_system(system)
+	return str(layout.rooms[room].id) if room >= 0 else ""
+
+
 ## Raum der Batterie ("" = keine).
 func battery_room_id() -> String:
-	var room := layout.room_of_system("batterie")
-	return str(layout.rooms[room].id) if room >= 0 else ""
+	return module_room_id("batterie")
 
 
 func power_used() -> int:
@@ -299,7 +353,7 @@ func take_hit(room_idx: int, amount: int, weapon: Weapon = null) -> int:
 		var sys_chance := weapon.system_chance if weapon else 1.0
 		if sys and rng.randf() < sys_chance:
 			dealt = sys.apply_damage(amount)
-		for member: CrewMember in crew + intruders:
+		for member: CrewMember in crew + intruders + bots:
 			if layout.room_index_at(member.current_tile()) == room_idx:
 				_hurt(member, HP_PER_HIT * amount)
 		var tiles := layout.room_tiles(room_idx)
@@ -327,7 +381,7 @@ func is_destroyed() -> bool:
 
 ## Die ganze Besatzung ist tot (nur, wenn es überhaupt eine gab).
 func is_crew_dead() -> bool:
-	return had_crew and crew.is_empty()
+	return had_crew and crew.is_empty() and away.is_empty()
 
 
 func start_fire(tile: Vector2i) -> void:
@@ -460,7 +514,9 @@ func _crew_work(delta: float) -> void:
 
 
 func _update_oxygen(delta: float) -> void:
-	var refill := float(layout.stats.get("oxygen_regen", 0.0))
+	# Ohne eigenes System (Gegnerschiffe) hängt die Lebenserhaltung am Reaktor: Ist er ganz zerstört,
+	# kommt keine Luft mehr nach.
+	var refill := float(layout.stats.get("oxygen_regen", 0.0)) if level("reaktor") > 0 or not systems.has("reaktor") else 0.0
 	if systems.has("lebenserhaltung"):
 		refill = level("lebenserhaltung") * O2_REFILL_PER_LEVEL
 	for r in oxygen.size():
@@ -575,7 +631,12 @@ func _hurt(member: CrewMember, amount: float) -> void:
 		events.append({"type": "crew_died", "name": member.display_name, "tile": member.tile_position(), "member": member})
 	elif intruders.has(member):
 		intruders.erase(member)
+		_sabotage.erase(member)
 		events.append({"type": "intruder_died", "name": member.display_name, "tile": member.tile_position(), "member": member})
+	elif bots.has(member):
+		bots.erase(member)
+		bot_stock = maxi(bot_stock - 1, 0)
+		events.append({"type": "bot_destroyed", "name": member.display_name, "tile": member.tile_position(), "member": member})
 
 
 # --- Enterer und Nahkampf ---
@@ -659,7 +720,8 @@ func _fight(delta: float) -> void:
 	if intruders.is_empty():
 		return
 	var hits: Array = []  # [Ziel, Schaden]
-	for sides: Array in [[crew, intruders], [intruders, crew]]:
+	var defenders: Array = crew + bots
+	for sides: Array in [[defenders, intruders], [intruders, defenders]]:
 		for attacker: CrewMember in sides[0]:
 			var room := layout.room_index_at(attacker.current_tile())
 			if room < 0:
@@ -676,7 +738,8 @@ func _fight(delta: float) -> void:
 				continue
 			_fighting[attacker] = true
 			attacker.set_activity("kaempfen", target.current_tile())
-			hits.append([target, attacker.melee_dps() * delta])
+			var dps := CrewMember.MELEE_DPS_PER_POINT * BOT_MELEE if bots.has(attacker) else attacker.melee_dps()
+			hits.append([target, dps * delta])
 	for hit: Array in hits:
 		_hurt(hit[0], hit[1])
 
@@ -840,6 +903,11 @@ func end_combat() -> void:
 			member.path.clear()
 		member.step_progress = 0.0
 		member.activity = ""
+	bots.clear()  # Abwehrbots warten in der Droiden-Bay
+	intruders.clear()
+	_sabotage.clear()
+	_door_break.clear()
+	_fighting.clear()
 	events.clear()
 	_rebalance()
 
@@ -878,6 +946,8 @@ func update(delta: float) -> void:
 	for member in crew:
 		member.update(delta)
 	_move_intruders(delta)
+	_intruder_ai(delta)
+	_update_bots(delta)
 	_staff_consoles()
 	for member in crew:
 		if not member.is_moving() and layout.is_console(member.tile):
@@ -1041,3 +1111,166 @@ func _walk_to(member: CrewMember, target: Vector2i) -> bool:
 		member.step_progress = 0.0
 	member.path = path
 	return true
+
+
+# --- Entern: Sabotage, Teleporter, Abwehrbots ---
+
+
+## Enterer ohne Gegner im Raum: System beschädigen oder zum nächsten heilen System ziehen.
+func _intruder_ai(delta: float) -> void:
+	for member in intruders:
+		if _fighting.has(member) or member.is_moving() or member.activity == "aufbrechen":
+			continue
+		var room := layout.room_index_at(member.tile)
+		var sys: ShipSystem = systems.get(layout.rooms[room].system) if room >= 0 else null
+		if sys and sys.usable() > 0:
+			member.set_activity("sabotieren", layout.rooms[room].pos)
+			_sabotage[member] = float(_sabotage.get(member, 0.0)) + delta
+			if _sabotage[member] >= SABOTAGE_TIME:
+				_sabotage[member] = 0.0
+				sys.apply_damage(1)
+				sys.repair_progress = 0.0
+				events.append({"type": "sabotage", "system": sys.id, "room": room, "tile": member.tile})
+				_rebalance()
+			continue
+		_sabotage.erase(member)
+		var next := next_sabotage_room(member)
+		if next >= 0 and next != room:
+			move_intruder(member, next)
+
+
+## Nächster Raum mit heilem System für einen Enterer (kürzester Weg, bei Gleichstand nach
+## SABOTAGE_PRIORITY); -1, wenn alles zerstört ist.
+func next_sabotage_room(member: CrewMember) -> int:
+	var start := _start_tile(member)
+	var here := layout.room_index_at(start)
+	var best := -1
+	var best_score := INF
+	for r in layout.rooms.size():
+		var sys: ShipSystem = systems.get(layout.rooms[r].system)
+		if sys == null or sys.usable() <= 0:
+			continue
+		var dist := 0
+		if r != here:
+			dist = layout.find_path(start, layout.rooms[r].pos).size()
+			if dist == 0:
+				continue  # unerreichbar
+		var prio := SABOTAGE_PRIORITY.find(sys.id)
+		var score := dist * 100.0 + (prio if prio >= 0 else SABOTAGE_PRIORITY.size())
+		if score < best_score:
+			best_score = score
+			best = r
+	return best
+
+
+## Freie Kacheln bevorzugt im Raum `room_idx`, sonst die nächsten in der Umgebung.
+func free_tiles_near(room_idx: int, count: int) -> Array[Vector2i]:
+	var taken := {}
+	for other: CrewMember in crew + intruders + bots:
+		taken[other.destination()] = true
+		taken[other.tile] = true
+	var out: Array[Vector2i] = []
+	for t in layout.room_tiles(room_idx):
+		if out.size() < count and not taken.has(t) and layout.is_walkable(t):
+			out.append(t)
+			taken[t] = true
+	var start: Vector2i = layout.rooms[room_idx].pos
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty() and out.size() < count:
+		var t: Vector2i = queue.pop_front()
+		if not taken.has(t) and layout.is_walkable(t):
+			out.append(t)
+			taken[t] = true
+		for n in layout.neighbors(t):
+			if not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	return out
+
+
+## Setzt eine Person (eigene Crew oder Gegner) als Enterer auf dieses Schiff in den Raum `room_idx`.
+## Falsch, wenn kein Platz ist.
+func receive_boarder(member: CrewMember, room_idx: int) -> bool:
+	var tiles := free_tiles_near(room_idx, 1)
+	if tiles.is_empty():
+		return false
+	_place(member, tiles[0])
+	intruders.append(member)
+	return true
+
+
+## Holt eine eigene Person zurück an Bord (Zurückbeamen): in den Teleporterraum oder daneben.
+func receive_crew(member: CrewMember) -> bool:
+	var room := layout.room_of_system("teleporter")
+	var tiles := free_tiles_near(room if room >= 0 else 0, 1)
+	if tiles.is_empty():
+		return false
+	_place(member, tiles[0])
+	member.home_tile = tiles[0]
+	away.erase(member)
+	crew.append(member)
+	return true
+
+
+func _place(member: CrewMember, tile: Vector2i) -> void:
+	member.tile = tile
+	member.path.clear()
+	member.step_progress = 0.0
+	member.activity = ""
+	member.pinned = false
+
+
+## Nimmt eine Person von Bord (sie wird weggebeamt). Eigene Crew landet in `away`.
+func release(member: CrewMember) -> void:
+	_fighting.erase(member)
+	_sabotage.erase(member)
+	if crew.has(member):
+		crew.erase(member)
+		away.append(member)
+	intruders.erase(member)
+
+
+## Wer gerade im Teleporterraum steht (nicht unterwegs), in der Reihenfolge der Crew-Liste.
+func crew_in_teleporter() -> Array[CrewMember]:
+	var out: Array[CrewMember] = []
+	var room := layout.room_of_system("teleporter")
+	if room < 0:
+		return out
+	for member in crew:
+		if not member.is_moving() and layout.room_index_at(member.tile) == room:
+			out.append(member)
+	return out
+
+
+## Abwehrbots: so viele wie Energie in der Droiden-Bay (höchstens bot_stock), nur im Kampf. Sie
+## laufen zu Enterern und kämpfen; ohne Enterer kehren sie in die Bay zurück.
+func _update_bots(delta: float) -> void:
+	var room := layout.room_of_system("droiden")
+	var wanted := mini(level("droiden"), bot_stock) if room >= 0 and in_combat else 0
+	while bots.size() > wanted:
+		bots.pop_back()
+	while bots.size() < wanted:
+		var tiles := free_tiles_near(room, 1)
+		if tiles.is_empty():
+			break
+		var bot := CrewMember.new(Loc.t(BOT_NAME), "androide", tiles[0])
+		bot.max_hp = BOT_HP
+		bot.hp = BOT_HP
+		bots.append(bot)
+	for i in bots.size():
+		var bot := bots[i]
+		bot.activity = "kaempfen" if _fighting.has(bot) else ""
+		if not bot.is_moving():
+			var target := room
+			for enemy in intruders:
+				var r := layout.room_index_at(enemy.current_tile())
+				if r >= 0:
+					target = r
+					break
+			if layout.room_index_at(bot.tile) != target:
+				var tiles := layout.room_tiles(target)
+				var path := layout.find_path(bot.tile, tiles[i % tiles.size()])
+				if not path.is_empty():
+					bot.path = path
+		bot.update(delta)

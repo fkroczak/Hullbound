@@ -11,17 +11,21 @@ const KIND_SHIP := "ships"
 const KIND_SPECIES := "species"
 const KIND_STORY := "story"
 const STORY_PATH := "res://data/story.json"
+## Spielmechaniken (Entern, Teleporter …), Texte in data/codex_tech.json.
+const KIND_TECH := "tech"
+const TECH_PATH := "res://data/codex_tech.json"
 const STARTERS := {KIND_SHIP: ["mensch_frachter"], KIND_SPECIES: ["mensch"]}
 
 static var _known: Dictionary = {}
 static var _ships: Dictionary = {}  # id -> JSON-Daten
 static var _story: Array = []  # Fragmente aus data/story.json
+static var _tech: Dictionary = {}  # id -> {name, icon, hint, text}
 
 
 static func _load() -> void:
 	if not _known.is_empty():
 		return
-	_known = {KIND_SHIP: {}, KIND_SPECIES: {}, KIND_STORY: {}}
+	_known = {KIND_SHIP: {}, KIND_SPECIES: {}, KIND_STORY: {}, KIND_TECH: {}}
 	if FileAccess.file_exists(PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if parsed is Dictionary:
@@ -121,9 +125,30 @@ static func reload() -> void:
 	_known = {}
 
 
+static func tech_ids() -> Array[String]:
+	if _tech.is_empty():
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TECH_PATH))
+		if data is Dictionary:
+			for id: String in data:
+				if not id.begins_with("_"):
+					_tech[id] = data[id]
+	var ids: Array[String] = []
+	ids.assign(_tech.keys())
+	return ids
+
+
+static func tech(id: String) -> Dictionary:
+	if _tech.is_empty():
+		tech_ids()
+	return _tech.get(id, {})
+
+
 static func count_known() -> Vector2i:
 	var known := 0
 	var total := 0
+	for id in tech_ids():
+		total += 1
+		known += 1 if is_known(KIND_TECH, id) else 0
 	for id in ship_ids():
 		total += 1
 		known += 1 if is_known(KIND_SHIP, id) else 0
