@@ -1,14 +1,14 @@
 # Dateiname bleibt android-apk.yml: GitHub zählt die Laufnummer je Datei, und die
 # Laufnummer ist der versionCode der APK. Eine neue Datei finge wieder bei 1 an,
 # dann ließe sich die neue APK nicht mehr über die alte installieren.
-# Baut bei jedem Release beide Apps, Android (APK) und iOS (IPA), und veröffentlicht sie
+# Baut bei jedem Release Android (APK), Windows (EXE) und iOS (IPA), und veröffentlicht sie
 # gemeinsam als Vorabversion unter „Releases“. Nur auf ausdrücklichen Wunsch:
-#  - Actions → „Release bauen (Android + iOS)“ → „Run workflow“ (Branch wählbar)
+#  - Actions → „Release bauen (Android + Windows + iOS)“ → „Run workflow“ (Branch wählbar)
 #  - oder ein Tag pushen, z. B. git tag release-0.2 && git push origin release-0.2
 #    (alte „apk-…“-Tags gehen weiter und bauen ebenfalls beide)
 # Das Release entsteht nur, wenn beide Builds geklappt haben. Danach bleiben nur die 10 neuesten
 # Releases erhalten, ältere werden samt Tag gelöscht.
-name: Release bauen (Android + iOS)
+name: Release bauen (Android + Windows + iOS)
 
 on:
   workflow_dispatch:
@@ -122,6 +122,56 @@ jobs:
           path: build/*.apk
           retention-days: 14
 
+  windows:
+    # Windows-Build: eine einzelne EXE (Spieldaten eingebettet), ohne Installation startbar
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Godot-Exportvorlagen aus dem Cache
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-windows-${{ env.GODOT_VERSION }}
+
+      - name: Godot installieren
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          if [ "${{ steps.templates.outputs.cache-hit }}" != "true" ]; then
+            curl -sSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+            unzip -q templates.tpz 'templates/windows_*' 'templates/version.txt' -d "$RUNNER_TEMP/tpl"
+            dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+            mkdir -p "$dest"
+            mv "$RUNNER_TEMP"/tpl/templates/* "$dest/"
+          fi
+
+      - name: Versionsnummer setzen
+        env:
+          VERSION_NAME: ${{ needs.android.outputs.version }}
+        run: |
+          sed -i "s/^config\/version=.*/config\/version=\"${VERSION_NAME}\"/" game/project.godot
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
+      - name: EXE exportieren
+        run: |
+          "$GODOT" --headless --path game --import
+          mkdir -p build/windows
+          "$GODOT" --headless --path game --export-release "Windows" ../build/windows/Hullbound.exe
+          test -s build/windows/Hullbound.exe
+          mv build/windows/Hullbound.exe "build/hullbound-${VERSION_NAME}-windows.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hullbound-windows
+          path: build/*.exe
+          retention-days: 14
+
   ios:
     # Derselbe Ablauf wie „iOS-IPA bauen“ (ios-ipa.yml), nur ohne eigenes Release
     uses: ./.github/workflows/ios-ipa.yml
@@ -129,7 +179,7 @@ jobs:
       called_from_release: true
 
   release:
-    needs: [android, ios]
+    needs: [android, windows, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -147,10 +197,13 @@ jobs:
           files: |
             dist/*.apk
             dist/*.ipa
+            dist/*.exe
           body: |
             Version ${{ needs.android.outputs.version }} (Build ${{ github.run_number }}) vom Branch `${{ github.ref_name }}`, Commit ${{ github.sha }}.
 
             **Android:** APK auf dem Handy herunterladen und öffnen; sie installiert sich als Update über die vorige Version. Beim ersten Mal „Aus dieser Quelle installieren“ erlauben.
+
+            **Windows:** EXE herunterladen und starten, keine Installation nötig. Windows warnt beim ersten Start („Der Computer wurde durch Windows geschützt“), weil die Datei nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
 
             **iOS:** Die IPA ist unsigniert. Mit AltStore oder Sideloadly und der eigenen Apple-ID aufs iPhone bringen (kostenlose Apple-ID: alle 7 Tage neu signieren).
 

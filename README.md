@@ -24,7 +24,7 @@ Raumschiff-Roguelike für Android und iOS in Draufsicht, inspiriert von FTL, mit
 
 ## Eckdaten
 
-- **Engine:** Godot 4, Export als Android-App und iOS-App (Querformat)
+- **Engine:** Godot 4, Export als Android-App, iOS-App (Querformat) und Windows-EXE
 - **Spielmodi:** „Die Jagd“ (4 Sektoren, die Jägerfront holt dich nach 10 Sprüngen ein, Endboss je Sektor) und „Endloses Universum“ (Sektoren ohne Ende, Rekord; Fraktionen folgen)
 - **Ressourcen:** Treibstoff ist Währung und kostet 1 pro Sprung; Rohstoffe für Upgrades und Reparatur
 - **Stil:** realistische HD-Pixel-Art, Palette mit ca. 64 Farben, dunkle Konturen
