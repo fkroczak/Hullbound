@@ -2671,3 +2671,119 @@ func test_prolog_ship_run() -> void:
 	run.pending_battle[run.current] = {}
 	var enemy := run.create_enemy()
 	check(enemy.layout.id == "jaeger_spaeher" and enemy.weapons.size() == 1, "Späher falsch gebaut")
+
+
+
+# --- Planeten im Run ---
+
+
+func _planet_node(run: RunState) -> int:
+	for n in run.map.nodes:
+		if n.type == "planet":
+			return n.id
+	return -1
+
+
+func test_planets_on_every_map() -> void:
+	for s in range(1, 11):
+		var run := RunState.new(s)
+		var planets := run.map.nodes.filter(func(n: Dictionary) -> bool: return n.type == "planet")
+		check(planets.size() == RunState.PLANETS_PER_SECTOR, "Seed %d: %d Planeten statt %d" % [s, planets.size(), RunState.PLANETS_PER_SECTOR])
+		for n: Dictionary in planets:
+			check(run.events.get_event(run.node_events.get(n.id, "")).get("pool", "") == "planet", "Seed %d: Planet ohne Kette" % s)
+	check(RunState.new(5).node_events == RunState.new(5).node_events, "Planeten hängen nicht am Seed")
+
+
+func test_every_planet_chain_reaches_a_walk() -> void:
+	var book := EventBook.load_default()
+	var chains := book.ids_in_pool("planet")
+	check(chains.size() >= 6, "Weniger als 6 Planetenketten: %d" % chains.size())
+	for id in chains:
+		# Breitensuche über next/walk: Jede Kette hat eine begehbare Stufe und 3+ Stufen
+		var seen := {id: true}
+		var queue: Array[String] = [id]
+		var walks := 0
+		while not queue.is_empty():
+			var e := book.get_event(queue.pop_front())
+			for c: Dictionary in e.choices:
+				for o: Dictionary in c.outcomes:
+					var nexts: Array[String] = []
+					if o.has("next"):
+						nexts.append(str(o.next))
+					var walk: Dictionary = o.get("walk", {})
+					if not walk.is_empty():
+						walks += 1
+						nexts.append(str(walk.next))
+						nexts.append(str(walk.get("fail", walk.next)))
+					for n in nexts:
+						if not seen.has(n):
+							seen[n] = true
+							queue.append(n)
+		check(walks >= 1, "%s: keine begehbare Stufe" % id)
+		check(seen.size() >= 3, "%s: nur %d Stufen" % [id, seen.size()])
+
+
+func test_planet_landing_costs_front_in_hunt() -> void:
+	for mode in [RunState.MODE_HUNT, RunState.MODE_ENDLESS]:
+		var run := RunState.new(4, mode)
+		var id := _planet_node(run)
+		run.current = id
+		run.visited[id] = true
+		run.node_events[id] = "p_giftmond"
+		run._open_node_dialog()
+		check(not run.dialog.is_empty(), "Planet öffnet keinen Dialog")
+		var front := run.front
+		run.choose(0)  # Landen
+		if mode == RunState.MODE_HUNT:
+			check(is_equal_approx(run.front, front + RunState.FRONT_STEP), "Landen rückt die Front nicht vor")
+		else:
+			check(run.front == front, "Landen im Endlos-Modus ändert die Front")
+
+
+func _start_walk(run: RunState) -> void:
+	run.node_events[run.current] = "p_giftmond"
+	run._open_node_dialog()
+	run.choose(0)  # Landen -> Ergebnis
+	run.choose(0)  # Weiter -> Stufe „Durch den Nebel“
+	run.choose(0)  # Außenteam -> Ergebnis
+	run.choose(0)  # Außenteam wählen -> begehbare Karte
+
+
+func test_away_mission_blocks_run_and_applies_results() -> void:
+	var run := RunState.new(8)
+	run.current = _planet_node(run)
+	_start_walk(run)
+	check(not run.away.is_empty() and run.dialog.is_empty(), "Außeneinsatz startet nicht")
+	check(not run.can_jump_to(run.node().links[0]) and not run.needs_battle() and not run.can_refit(), "Während des Außeneinsatzes geht Sprung/Ausbau")
+	var p := run.away_planet()
+	check(p != null and p.validate().is_empty(), "Karte des Außeneinsatzes ungültig")
+	var a: CrewMember = run.ship.crew[0]
+	var b: CrewMember = run.ship.crew[1]
+	var scrap := run.scrap
+	var crew_before := run.ship.crew.size()
+	run.finish_away(true, {a.display_name: 40.0, b.display_name: 0.0}, 2)
+	check(run.away.is_empty(), "Außeneinsatz nicht beendet")
+	check(is_equal_approx(a.hp, 40.0), "Verletzung kommt nicht an Bord")
+	check(run.ship.crew.size() == crew_before - 1 and not run.ship.crew.has(b), "Tote Crew bleibt an Bord")
+	check(run.scrap > scrap, "Fundstücke bringen nichts")
+	check(run._ctx.get("id", "") == "p_giftmond_tanks", "Erfolg führt nicht zur nächsten Stufe")
+
+
+func test_away_mission_failure_and_save() -> void:
+	var run := RunState.new(9)
+	run.current = _planet_node(run)
+	_start_walk(run)
+	var loaded := SaveGame.from_dict(SaveGame.to_dict(run))
+	check(loaded != null and loaded.away == run.away, "Außeneinsatz wird nicht gespeichert")
+	run.finish_away(false, {})
+	check(run._ctx.get("id", "") == "p_giftmond_leer", "Abbruch führt nicht zum Fehlschlag")
+
+
+func test_planet_generated_goals_reachable() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PlanetState.BLOCKS_PATH))
+	for g: Dictionary in data.goal:
+		for seed_value in range(1, 16):
+			for middle in [1, 2, 3]:
+				var p := PlanetState.generate(seed_value, middle, PlanetState.BLOCKS_PATH, str(g.id))
+				check(p.validate().is_empty(), "Ziel %s, Seed %d: %s" % [g.id, seed_value, ", ".join(p.validate())])
+

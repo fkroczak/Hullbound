@@ -242,6 +242,11 @@ func order_move(member: CrewMember, tile: Vector2i) -> bool:
 	var goal := tile
 	if not is_walkable(goal) or _reserved(goal, member):
 		goal = _free_near(tile, member)
+	if goal == Vector2i(-1, -1) or Vector2(goal).distance_to(Vector2(tile)) > NEAR:
+		# Liegt das Ziel hinter einer verriegelten Luke, läuft die Figur vor die Luke (und bricht sie auf).
+		var at_door := _door_approach(member.path[0] if member.is_moving() else member.tile, tile, member)
+		if at_door != Vector2i(-1, -1):
+			goal = at_door
 	if goal == Vector2i(-1, -1):
 		return false
 	var start := member.current_tile() if member.is_moving() else member.tile
@@ -262,6 +267,28 @@ func order_move(member: CrewMember, tile: Vector2i) -> bool:
 	member.path = path
 	member.step_progress = 0.0
 	return true
+
+
+## Kachel vor der ersten verriegelten Luke auf dem Weg zu `tile` (Luken als offen gedacht),
+## sonst (-1, -1).
+func _door_approach(from: Vector2i, tile: Vector2i, member: CrewMember) -> Vector2i:
+	if doors.is_empty():
+		return Vector2i(-1, -1)
+	var saved := doors.duplicate()
+	doors.clear()
+	var path: Array[Vector2i] = []
+	for t in [tile] + _adjacent(tile):
+		if is_walkable(t):
+			var p := find_path(from, t)
+			if not p.is_empty() and (path.is_empty() or p.size() < path.size()):
+				path = p
+	doors = saved
+	var prev := from
+	for t in path:
+		if doors.has(t):
+			return prev if prev == from or not _reserved(prev, member) else Vector2i(-1, -1)
+		prev = t
+	return Vector2i(-1, -1)
 
 
 func _reserved(t: Vector2i, except: CrewMember = null) -> bool:
