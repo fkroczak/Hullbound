@@ -100,8 +100,11 @@ var settings_panel: SettingsPanel
 var coach: TutorialCoach
 ## Teleporter (Entern Schritt 3): Knopf über der Türleiste, nur im Kampf mit Teleporter an Bord.
 var tele_button: HudButton
-## TELEPORTER gedrückt: der nächste Tipp aufs Gegnerschiff wählt den Zielraum.
+## TELEPORTER gedrückt: Leute im Teleporterraum an- und abwählen, der nächste Tipp aufs Gegnerschiff
+## wählt den Zielraum.
 var _beam_mode := false
+## Wer beim Hinüberbeamen mitkommt (Auswahl im Teleporterraum).
+var _beam_pick: Array[CrewMember] = []
 ## Laufender Außeneinsatz auf einer Planetenkarte (sonst null).
 var _away: AwayMission
 ## Tutorial: Energie wurde verteilt, Tür oder Schleuse geschaltet, Kampf gewonnen.
@@ -128,6 +131,8 @@ func _ready() -> void:
 	map_view.visible = false
 	ship_view.selection_changed.connect(_on_selection_changed)
 	enemy_view.room_tapped.connect(_on_enemy_room)
+	enemy_view.away_selected.connect(_on_away_selected)
+	ship_view.crew_picked.connect(_on_beam_pick)
 	weapon_panel.selection_changed.connect(func(idx: int) -> void: enemy_view.aim_selected = idx)
 	weapon_panel.selection_changed.connect(_on_order_selection)
 	ship_view.hatch_toggled.connect(_on_hatch_toggled)
@@ -383,9 +388,10 @@ func _start_battle() -> void:
 	enemy_view.setup(enemy)
 	enemy_view.aim_weapons = state.weapons
 	enemy_view.aim_selected = -1
+	enemy_view.own_away = state.away
 	weapon_panel.setup(state, enemy)
 	enemy_view.visible = true
-	_beam_mode = false
+	_end_beam_mode()
 	_layout()
 	_discover()
 	var who := Loc.t(enemy.layout.display_name)
@@ -755,7 +761,7 @@ func _on_order_selection(idx: int) -> void:
 			_auto_paused = false
 			_apply_pause()
 		return
-	var selecting := idx >= 0 or ship_view.selected != null or weapon_panel.selected >= 0
+	var selecting := idx >= 0 or ship_view.selected != null or weapon_panel.selected >= 0 or enemy_view.selected != null
 	if selecting and not _manual_pause and not _auto_paused:
 		_auto_paused = true
 		_apply_pause()
@@ -770,7 +776,8 @@ func _apply_pause() -> void:
 	pause_overlay.visible = paused
 	pause_label.visible = paused
 	pause_label.text = Loc.t("PAUSE") if _manual_pause else Loc.t("AUTO-PAUSE")
-	if paused and not _manual_pause and not _beam_mode and ship_view.selected == null and weapon_panel.selected < 0:
+	if paused and not _manual_pause and not _beam_mode and ship_view.selected == null and weapon_panel.selected < 0 \
+			and enemy_view.selected == null:
 		# Auto-Pause ohne Auswahl (Enterkommando-Warnung): Antippen einer freien Stelle läuft weiter
 		pause_label.text = Loc.t("AUTO-PAUSE · Tippen: weiter")
 	effects.set_process(not paused)
@@ -1029,15 +1036,23 @@ func _update_teleporter_button() -> void:
 	var b := battle.boarding if battle and battle.outcome == "" else null
 	tele_button.visible = b != null and state.systems.has("teleporter")
 	if not tele_button.visible:
-		_beam_mode = false
+		_end_beam_mode()
 		return
+	if _beam_mode:
+		# Wer den Teleporterraum verlassen hat oder gestorben ist, fällt aus der Auswahl
+		var there := state.crew_in_teleporter()
+		for member in _beam_pick.duplicate():
+			if not there.has(member):
+				_beam_pick.erase(member)
 	tele_button.label = "ZURÜCKBEAMEN" if not state.away.is_empty() else "TELEPORTER"  # i18n
 	if b.level() <= 0:
 		tele_button.sub = "ohne Energie"  # i18n
 	elif b.charge < 1.0:
 		tele_button.sub = "%d %%" % floori(b.charge * 100.0)
+	elif _beam_mode:
+		tele_button.sub = "%d/%d · %s" % [_beam_pick.size(), b.capacity(), Loc.t("Ziel?")]
 	else:
-		tele_button.sub = "bereit" if not _beam_mode else "Ziel?"  # i18n
+		tele_button.sub = "bereit"  # i18n
 	tele_button.enabled = b.ready()
 	tele_button.blink = _beam_mode
 	tele_button.accent = HudStyle.COLOR_SHIELD
@@ -1048,7 +1063,7 @@ func _on_teleporter_pressed() -> void:
 		return
 	var b := battle.boarding
 	if _beam_mode:
-		_beam_mode = false
+		_end_beam_mode()
 		_show_hint(Loc.t("Teleporter: abgebrochen"))
 		Sfx.play("ui_click")
 		return
@@ -1068,25 +1083,74 @@ func _on_teleporter_pressed() -> void:
 		_show_hint(Loc.t("Erst Crew in den Teleporterraum schicken (bis zu %d)") % b.capacity(), 3.0)
 		return
 	_beam_mode = true
+	_beam_pick = b.beam_party()
+	ship_view.select(null)
+	ship_view.pick_mode = true
+	ship_view.marked = _beam_pick
 	Sfx.play("ui_click")
-	_show_hint(Loc.t("Zielraum am Gegnerschiff antippen · TELEPORTER bricht ab"), 3.0)
+	_show_hint(Loc.t("Leute im Teleporterraum antippen: mit oder nicht · Zielraum am Gegnerschiff antippen"), 4.0)
 	if pause_button.auto_pause and not _manual_pause:
 		_auto_paused = true
 		_apply_pause()
 
 
-func _beam_to(room: int) -> void:
+## Teleporter-Auswahl beenden (Rahmen weg, Antippen wählt wieder Figuren).
+func _end_beam_mode() -> void:
 	_beam_mode = false
+	_beam_pick.clear()
+	ship_view.pick_mode = false
+	ship_view.marked = []
+
+
+## Teleporter-Auswahl: Person an- oder abwählen (nur wer im Teleporterraum steht).
+func _on_beam_pick(member: CrewMember) -> void:
+	if not _beam_mode or battle == null:
+		return
+	if not state.crew_in_teleporter().has(member):
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("%s steht nicht im Teleporterraum") % member.display_name, 3.0)
+		return
+	if _beam_pick.has(member):
+		_beam_pick.erase(member)
+		Sfx.play("ui_click")
+		_show_hint(Loc.t("%s bleibt an Bord") % member.display_name)
+		return
+	if _beam_pick.size() >= battle.boarding.capacity():
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Der Teleporter beamt höchstens %d Leute") % battle.boarding.capacity(), 3.0)
+		return
+	_beam_pick.append(member)
+	Sfx.play("crew_select")
+	_show_hint(Loc.t("%s beamt mit") % member.display_name)
+
+
+func _beam_to(room: int) -> void:
+	var picked := _beam_pick.duplicate()
+	_end_beam_mode()
 	if _auto_paused:
 		_auto_paused = false
 		_apply_pause()
-	var n := battle.beam_over(room)
+	if picked.is_empty():
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Teleporter: niemand ausgewählt"))
+		return
+	var n := battle.beam_over(room, picked)
 	if n <= 0:
 		Sfx.play("ui_deny")
 		_show_hint(Loc.t("Teleporter: Ziel getarnt") if battle.target_cloaked() else Loc.t("Teleporter: niemand bereit"))
 		return
 	Sfx.play("warp_out", -4.0, 1.4)
-	_show_hint(Loc.t("%d an Bord des Gegners: kämpfen und sabotieren selbstständig") % n, 3.0)
+	_show_hint(Loc.t("%d an Bord des Gegners: kämpfen und sabotieren selbstständig · antippen und Raum wählen gibt Befehle") % n, 4.0)
+
+
+## Eigene Person drüben angetippt: Der nächste Tipp auf einen Gegnerraum schickt sie dorthin.
+func _on_away_selected(member: CrewMember) -> void:
+	if member:
+		Sfx.play("crew_select")
+		ship_view.select(null)
+		weapon_panel.select(-1)
+		_show_hint(Loc.t("%s: Raum am Gegnerschiff antippen, dort bleiben und kämpfen") % member.display_name, 3.0)
+	_on_order_selection(0 if member else -1)
 
 
 func _on_boarding_event(e: Dictionary) -> void:
@@ -1223,6 +1287,18 @@ func _on_enemy_room(room: int) -> void:
 		return
 	if _beam_mode:
 		_beam_to(room)
+		return
+	var away_member := enemy_view.selected
+	if away_member != null:
+		enemy_view.select(null)
+		_on_order_selection(-1)
+		if battle.order_away(away_member, room):
+			Sfx.play("crew_order")
+			enemy_view.flash_room(room)
+			_show_hint(Loc.t("%s geht dorthin und bleibt") % away_member.display_name)
+		else:
+			Sfx.play("ui_deny")
+			_show_hint(Loc.t("Dorthin kommt %s nicht") % away_member.display_name)
 		return
 	if not enemy_view.can_see_rooms():
 		_show_hint(Loc.t("Unbekannter Raum · mit Energie in den Sensoren erkennst du die Systeme"), 3.0)
@@ -1375,7 +1451,7 @@ func _battle_over(outcome: String, reason: String) -> void:
 	var was_boss := run.is_boss_battle()
 	_tut_won = _tut_won or outcome in ["sieg", "gekapert"]
 	run.finish_battle(outcome, enemy.all_weapon_ids() if enemy else [])
-	_beam_mode = false
+	_end_beam_mode()
 	_end_battle()
 	Game.save()
 	if run.result == "verloren":
@@ -1481,6 +1557,9 @@ func _on_banner_input(event: InputEvent) -> void:
 ## Antippen in der Crew-Liste wählt die Person und zeigt ihre Karte. Ist sie schon (übers Schiff)
 ## gewählt, aber ohne Karte, kommt nur die Karte dazu; erneutes Antippen hebt die Auswahl auf.
 func _on_crew_selected(member: CrewMember) -> void:
+	if _beam_mode:
+		_on_beam_pick(member)
+		return
 	if member == ship_view.selected and _card_member != member:
 		_card_member = member
 		_show_card()
@@ -1653,14 +1732,19 @@ func _on_boss_event(e: Dictionary) -> bool:
 			var pos := enemy_view.position + (enemy_view.room_center(e.room) if e.room >= 0 else enemy_view.mount_point())
 			effects.sparkle(pos, Color("#FAC775"))
 			effects.float_text(pos + Vector2(0, -10), Loc.t("JÄGER-DROHNE"), Color("#FAC775"))
-			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar treffen, dann kommen keine mehr"), 3.0)
+			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar zerstören, dann kommen keine mehr"), 3.0)
 		"drone_gone":
 			pass
 		"hangar_down":
 			var pos := enemy_view.position + enemy_view.room_center(e.room)
 			effects.explosion(pos, 2)
 			effects.float_text(pos + Vector2(0, -10), Loc.t("HANGAR ZERSTÖRT"), Color("#C0DD97"))
-			_show_hint(Loc.t("Hangar zerstört: keine neuen Drohnen"), 3.0)
+			_show_hint(Loc.t("Hangar zerstört: keine neuen Drohnen, bis die Crew ihn repariert"), 3.0)
+		"hangar_up":
+			Sfx.play("alarm", -6.0)
+			var pos := enemy_view.position + enemy_view.room_center(e.room)
+			effects.float_text(pos + Vector2(0, -10), Loc.t("HANGAR REPARIERT"), Color("#FAC775"))
+			_show_hint(Loc.t("Der Hangar ist repariert: wieder Drohnen!"), 3.0)
 		"fold":
 			Sfx.play("warp_in", -2.0, 0.6)
 			enemy_view.flash_shield()

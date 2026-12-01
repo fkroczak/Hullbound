@@ -6,8 +6,8 @@ Schlüssel sind die deutschen Texte. Gesammelt werden:
 - `label = "…"` von HudButtons in game/scenes,
 - Texte in Konstanten, deren Zeilen mit `# i18n` markiert sind (ohne IDs: erstes Element
   einer Liste `["id", …]`, Farben und Dictionary-Schlüssel `"key": …`),
-- Texte aus den Spieldaten (Schiffe, Räume, Spezies, Waffen, Gegner, Ereignisse, Startauswahl,
-  Story-Fragmente, Planetennamen).
+- Texte aus den Spieldaten (Schiffe, Räume, Spezies, Waffen, Gegner, Ereignisse samt Planeten-Scan,
+  Startauswahl, Story-Fragmente, Planetennamen).
 
 Aufruf:  python3 tools/i18n_check.py [sprache]          (Standard: en)
          python3 tools/i18n_check.py en --missing-json  (fehlende Schlüssel als JSON-Vorlage)
@@ -107,6 +107,8 @@ def keys_from_data() -> dict:
         add(e.get("title"), where)
         add(e.get("text"), where)
         add(e.get("quest"), where)
+        for text in e.get("scan", {}).values():  # Planeten-Scan (Sensors)
+            add(text, where)
         for c in e.get("choices", []):
             add(c.get("text"), where)
             for o in c.get("outcomes", []):

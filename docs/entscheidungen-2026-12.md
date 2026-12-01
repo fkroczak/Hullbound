@@ -103,7 +103,7 @@ Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`
 | Droiden-Bay | Modul ab Sektor 2 (40 % der Händler, 45 Rohstoffe), je Energiebalken ein Abwehrbot (höchstens 2, Stufe 2 für 25); Bot 60 LP, Kampfwert 3, nur im Kampf unterwegs; zerstörte Bots kosten beim Händler 15 | GDD: zuerst Abwehrbots, Reparaturbots folgen später | `modules.droiden`, `ShipState.BOT_*` |
 | Spielstand | Version 7 (`module_rooms`, `bot_stock`, Händlermodule) | Neue Daten | `save_game.gd` |
 
-**Offen:** Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben; Gegner-Teleporter als eigener Raum im Sprite (artgen).
+**Offen:** ~~Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben~~ (umgesetzt, siehe „Entern, Module, Sensoren, Planeten, Bosse“); Gegner-Teleporter als eigener Raum im Sprite (artgen).
 
 ## Run-Protokoll und Kleinentscheidungen
 
@@ -150,7 +150,7 @@ Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`
 
 Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten- und Prolog-Tests am Ende) und `xvfb-run godot --path game --script res://tests/drive_prolog.gd -- <ordner>` spielt den ganzen Prolog automatisch durch und speichert Bildschirmfotos (Beispiele in `docs/bilder/prolog/`).
 
-**Offen:** Planeten-Ereignisse im Run mit begehbaren Stufen; Freischaltung der Boss- und End-Fragmente; eigene Sprites für Kapsel, Gas und Medkit; Musik eigens für den Prolog (jetzt „Signal im Nebel“, ab dem Alarm „Schatten der Jäger“).
+**Offen:** eigene Sprites für Kapsel, Gas und Medkit; Musik eigens für den Prolog (jetzt „Signal im Nebel“, ab dem Alarm „Schatten der Jäger“).
 
 ## Bosse je Sektor
 
@@ -174,7 +174,7 @@ Umgesetzt nach der Vorgabe aus den Rückfragen. Werte stehen in `game/data/enemi
 
 Prüfen: Tests am Ende von `game/tests/run_tests.gd` (Phasen, Tarnung, Drohnen, Faltkern, Finale, Endlos-Zyklus) und `godot --headless --path game --script res://tests/smoke_bosses.gd` (alle vier Bosse und das Finale im Schiffsbildschirm).
 
-**Offen:** eigene Sprites für die Bosse und die Drohnen; Balancing erst nach echten Testspielen; Bossbeute je Boss verschieden; der Hangar könnte als reparierbares System angelegt werden.
+**Offen:** eigene Sprites für die Bosse und die Drohnen; Balancing erst nach echten Testspielen; ~~Bossbeute je Boss verschieden; der Hangar könnte als reparierbares System angelegt werden~~ (umgesetzt, siehe unten).
 
 ## Planeten im Run
 
@@ -199,7 +199,7 @@ Planeten-Ereignisketten mit begehbaren Stufen (Mischform aus den Rückfragen). K
 
 Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten-Tests nach den Prolog-Tests) und der Rauchtest `godot --headless --path game --script res://tests/smoke_planet.gd` (mit `xvfb-run` und Ordner nach `--` speichert er Bildschirmfotos, siehe `docs/bilder/planeten/`).
 
-**Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; die Sensorstufe zeigt noch nichts über den Planeten vorab (GDD „Planet scannen“); weitere Ketten und Bausteine nach Testspielen; der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht.
+**Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; ~~die Sensorstufe zeigt noch nichts über den Planeten vorab~~ (Planeten-Scan umgesetzt, 3 Ketten und 5 Bausteine dazu, siehe unten); weitere Ketten und Bausteine nach Testspielen; der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht.
 
 ## Integrations-Prüfung
 
@@ -229,7 +229,7 @@ Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Pro
 - **Teleporter auf getarnten Schleier:** *Entschieden (Koordinator):* „Nicht anvisierbar“ gilt auch fürs Beamen. `Battle.target_cloaked()`, Hinweis „Teleporter: Ziel getarnt“. Test `test_no_beaming_onto_cloaked_boss`.
 - **Gegner schießt während der Selbstzerstörung weiter:** *Entschieden (Koordinator):* Ohne lebende Crew feuert der Gegner nicht mehr und der Boss-Kniff (Drohnen, Phasen, Falten) ruht; schon fliegende Schüsse schlagen noch ein. Test `test_crewless_enemy_holds_fire_during_self_destruct`.
 - **Flucht während der Selbstzerstörung:** Wer in den 10 s wegspringt, verliert die Boss-Beute; der Boss wartet beim Rücksprung wieder mit voller Crew. *Belassen:* Flucht ist eine bewusste Entscheidung, ein Sonderfall lohnt nicht.
-- **Story-Liste im Lexikon:** Mit 19 Fragmenten wird die Liste eng (9 Pixel je Eintrag auf 16:9, auf 4:3 mit eigener Reiterzeile noch enger). Bei weiteren Fragmenten wäre Blättern oder Gruppieren nach Kapiteln nötig.
+- **Story-Liste im Lexikon:** Mit 19 Fragmenten wird die Liste eng (9 Pixel je Eintrag auf 16:9, auf 4:3 mit eigener Reiterzeile noch enger). Bei weiteren Fragmenten wäre Blättern oder Gruppieren nach Kapiteln nötig. *Erledigt:* Die Liste blättert jetzt seitenweise (siehe unten).
 - **Lexikon auf 4:3 nicht angesehen:** Die neue Reiterzeile ist per Test abgesichert, ein Bildschirmfoto unter xvfb ließ sich in dieser Umgebung nicht erzeugen.
 
 ## Endlos-Modus ohne Bosse, mit Elite-Gegnern (Wunsch Spielleiter, 1.12.2026 morgens)
@@ -256,3 +256,30 @@ Ersetzt die Platzhalter aus „Bosse je Sektor“ (Zeilen *Bossschiffe* und *Dro
 | Platz im Kampfbild | Gegner bleibt mittig zum eigenen Schiff, wird aber so verschoben, dass Name und Hüllenbalken unter der Kopfzeile und das Sprite über der Infozeile bleiben | Die Bosse sind bis 108 px hoch, der Name rutschte sonst unter die Kopfzeile | `_layout` in `ship_screen.gd` |
 | Jäger-Drohne | Eigene Figur (20 × 14): startet aus dem Hangar, schwebt am Rand der Schildblase vor dem Bug, blitzt bei jedem Schuss (die Schüsse kommen jetzt von ihr) und fliegt ab, wenn sie leer ist; steht in der Pause still | Der Hangar-Kniff ist sichtbar, ohne die Logik anzufassen (nur Darstellung von `BossMechanic.drones`) | `scripts/view/drone_swarm.gd`, Sprite in `objects.py` (`drone_svg`) |
 | Planetenobjekte | Kachelatlas `assets/ui/planet_tiles.png`: Bergungskiste (bleibt nach dem Aufheben offen liegen), drei Kristalladern, Wrackwand und Kapselwand als Autotiles (je 16 Nachbarmasken), Giftgas in vier Frames über 2 × 2 Kacheln. Kapselwand = Wand am Rand von `air_rect` | Boden, Fels, Luke, Leck und Medkit bleiben prozedural, weil sie dort gut funktionieren | `tools/artgen/objects.py`, `planet_view.gd` |
+
+## Entern, Module, Sensoren, Planeten, Bosse (Wunsch Spielleiter, 1.12.2026)
+
+Umgesetzt nach der Liste „nächste Schritte“: Reparaturbots, Einzelauswahl beim Beamen, Befehle an das Außenteam, Teleporter im Schiffsausbau, Sensoren mit mehr Sicht, Planeten-Scan, drei neue Planetenketten und fünf Bausteine, Beute je Boss, Hangar als reparierbares System, Story-Fragment für das Flaggschiff.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Reparaturbots | Kein eigener Bottyp: Jeder Bot der Droiden-Bay kämpft, wenn Enterer an Bord sind, und repariert sonst. Bots sind jetzt auch außerhalb des Kampfs unterwegs | GDD wollte frei wählbare Belegung; eine Auswahl wäre auf dem Handy fummelig, und ohne Enterer hätten Abwehrbots nichts zu tun | `ShipState._update_bots`, `_bot_task_room` |
+| Tempo und Ziel | Bot arbeitet mit 0,5 (Crew ohne Erfahrung 1,0). Je Bot ein Raum; Räume ohne Crew zuerst, dann der kürzeste Weg. Reihenfolge im Raum wie bei der Crew: Feuer, Leck, System | GDD „langsamer als Crew“; zwei Bots im selben Raum wären verschenkt | `ShipState.BOT_REPAIR`, `_crew_work` (`_work_factor`) |
+| Teleporter: Energie und Balken | Balken = Personen (2/3/4), Energie = Ladezeit (22/15/9 s). Vorher bestimmte die Energie beides | Vorgabe „je mehr Energie, desto weniger Cooldown“; Ausbau und Energie haben so getrennte Wirkung | `Boarding.CAPACITY`, `CHARGE_TIME`, `capacity()`, `charge_time()` |
+| Teleporter kaufen | Zusätzlich im Schiffsausbau (Zeile unter den Systemen, KAUF) für 70 statt 50 beim Händler, ebenfalls erst ab Sektor 2 und mit Reaktor 10 | Vorgabe „zum Kauf und Ausbau“; GDD „erst Mitte bis Ende des Runs“ bleibt; Händler bleiben günstiger | `refit_price` in `data/upgrades.json`, `RunState.refit_module*`, `ShipPanel._draw_systems` |
+| Einzelauswahl beim Beamen | TELEPORTER wählt alle im Teleporterraum vor (bis zur Kapazität, blauer Rahmen); Antippen einer Person dort (Schiff oder Crew-Liste) nimmt sie heraus oder wieder dazu; Knopf zeigt „1/2 · Ziel?“ | GDD „dann Crew im Teleporterraum wählen“; Vorauswahl spart Tippen im Normalfall | `ship_screen._on_beam_pick`, `ShipView.pick_mode`, `marked`, `Boarding.beam_party` |
+| Befehle an das Außenteam | Eigene Person drüben antippen (Auto-Pause), dann einen Gegnerraum: Sie geht hin und bleibt, kämpft und sabotiert dort, auch wenn das System schon zerstört ist. Ohne Befehl wie bisher selbstständig | Gezielt den Teleporter, Hangar oder die Reparierer angehen; „bleibt“, damit ein Befehl nicht sofort von der KI überschrieben wird | `ShipState.hold_intruder`, `_intruder_ai`, `Battle.order_away`, `ShipView.own_away` |
+| Sensoren auf der Karte | Notrufe Stufe + 1 Sprünge weit (Startschiff unverändert 2), ab Stufe 2 Systemtypen in Stufe − 1 Sprüngen (Dreieck = Schiff, „?“ = Ereignis, Ring = leer) | Vorgabe „je mehr Energie, desto mehr sieht man“; das Startschiff mit 1 Balken verliert nichts | `Sensors.distress_range`, `scan_range`, `RunState.scanned_type`, `MapView._draw_scan_marker` |
+| Planeten-Scan | Im Infofeld des Planeten: Stufe 1 Klima, 2 Lebenszeichen und Gefahr, 3 Fund. Texte je Kette unter `scan` | GDD „Planet scannen“; Texte von Hand, damit sie zur Kette passen | `scan` in `data/planet_events.json`, `Sensors.planet_lines`, `RunState.planet_scan` |
+| Neue Planetenketten | Die Kuppel im Eis (Veyari, Androide; Sensorphalanx = +1 Sensorbalken oder Story), Verstummter Funkmast (Androide, Petrani; Gildenbrief oder Rohstoffe mit schlechtem Ruf), Absturzstelle in der Schlucht (Kith’ra, Ormok; Flugschreiber von Späher Drei oder Pulslaser) | Eiswelt mit Forschungsstation stand im GDD-Entwurf; jede neue Kette hat eine eigene Belohnungsart | `data/planet_events.json` |
+| Neue Effekte | `upgrade` (ein Balken für ein System, voll = 15 Rohstoffe), `perk` (Perk an Bord, doppelt = halber Preis) | Für Sensorphalanx und Bossbeute; geprüft in `EventBook.validate` | `RunState._apply`, `_upgrade_effect` |
+| Neue Bausteine | Mittelstücke Schlucht, Kuppel (Medkit und Kiste hinter einer Luke), Sumpf (Gas, Kisten); Zielstücke Forschungskuppel (Fund hinter Luke), Funkmast (Fund mitten im Gas). Jede Kombination aus Start, Mittel- und Zielstück ist begehbar (Test) | Mehr Abwechslung; Lecks (`X`) nur, wo es Luft gibt, also nicht in Zufallskarten | `data/planets/blocks.json` |
+| Beute je Boss | Rotzahn Brandkanone, Schleier Ausweichdüsen (Perk), Hornisse Droiden-Bay, Flaggschiff volle Hülle vor dem Finale; dazu eigene Spannen für Rohstoffe und Treibstoff | Jede Beute passt zum Kniff des Bosses; Werte vorläufig, Balancing nach Testspielen | `reward`, `bonus` in `boss.list` (`data/enemies.json`), `RunState.boss_loot` |
+| Hangar | System `hangar` mit 3 Balken im Hangarraum, passiv (keine Energie). Jeder Spielertreffer im Hangar kostet so viele Balken wie Schaden (wie vorher „3 Treffer“), die Gegner-Crew repariert ihn wie jedes System. Nach der Reparatur startet die erste Drohne frühestens nach `first` (12 s) | Vorschlag aus dem Bossteil; macht Reparierer und das Außenteam (Sabotage, Befehl in den Hangar) zur Gegenstrategie | `BossMechanic._install_hangar`, `_check_hangar`, Ereignis `hangar_up` |
+| Story | Boss- und End-Fragmente waren schon freigeschaltet (Notiz im Prolog-Abschnitt war veraltet). Neu: Fragment für das Flaggschiff und zwei Planetenfragmente (geräumte Station, Flugschreiber von Späher Drei) | Das Flaggschiff war der einzige Boss ohne Fragment; die Planeten erzählen die Werftkommission weiter | `data/story.json`, `story` im Bosseintrag |
+| Lexikon blättert | Mit 22 Fragmenten wären die Zeilen nur noch 8 px hoch. Unter 13 px blättert die Liste seitenweise (Pfeile unter der Liste, Mausrad) | Zeilen bleiben auf dem Handy treffbar (siehe „Story-Liste im Lexikon“ unter Integrations-Prüfung) | `HudStyle.codex_page_size`, `CodexView.scroll_page` |
+| Spielstand | Kein neues Format: Bots, Haltebefehle und Hangar leben nur im Kampf bzw. entstehen neu | Formatversion bleibt unverändert | – |
+
+Prüfen: neue Tests in `game/tests/run_tests.gd` (Teleporter-Energie, Einzelauswahl, Befehle, Reparaturbots, Sensoren, Planeten-Scan, Bausteine, `upgrade`, Bossbeute, Hangar-Reparatur, Lexikon-Blättern) und die vier Rauchtests. Bildschirmfotos unter xvfb angesehen: Karte mit Sensoren und Planeten-Scan, Schiffsausbau mit KAUF, Teleporter-Auswahl 1/2, Befehl an das Außenteam, Lexikon Seite 1 und 2.
+
+**Offen:** Bot-Grafik ist weiter die des Androiden; Planeten-Scan zeigt keine Spezies-Optionen vorab; Balancing der Bossbeute und des Teleporterpreises im Schiffsausbau nach Testspielen.

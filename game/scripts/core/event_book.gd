@@ -57,7 +57,7 @@ func pick(pool: String, rng: RandomNumberGenerator, exclude := {}) -> String:
 
 ## Prüft alle Ereignisse auf Tippfehler in Effekten und Bedingungen. Liefert Fehlertexte.
 func validate() -> Array[String]:
-	const EFFECTS := ["scrap", "fuel", "hull", "hull_full", "crew_hp", "crew_lose", "crew_add", "species", "flag", "weapon", "quest", "battery", "module", "land", "story", "ending"]
+	const EFFECTS := ["scrap", "fuel", "hull", "hull_full", "crew_hp", "crew_lose", "crew_add", "species", "flag", "weapon", "quest", "battery", "module", "land", "story", "ending", "upgrade", "perk"]
 	var errors: Array[String] = []
 	for id: String in events:
 		var e: Dictionary = events[id]
@@ -79,6 +79,10 @@ func validate() -> Array[String]:
 						errors.append("%s: Auftrag %s fehlt oder liegt nicht im Pool auftrag" % [id, effects.quest])
 					if effects.has("weapon") and not Weapon.known(str(effects.weapon)):
 						errors.append("%s: unbekannte Waffe %s" % [id, effects.weapon])
+					if effects.has("perk") and Upgrades.perk(str(effects.perk)).is_empty():
+						errors.append("%s: unbekannter Perk %s" % [id, effects.perk])
+					if effects.has("upgrade") and Upgrades.system_rule(str(effects.upgrade)).is_empty():
+						errors.append("%s: unbekanntes System %s in upgrade" % [id, effects.upgrade])
 					if effects.has("species") and not Species.known(str(effects.species)):
 						errors.append("%s: unbekannte Spezies %s" % [id, effects.species])
 				if outcome.has("next") and not events.has(outcome.next):

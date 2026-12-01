@@ -9,8 +9,8 @@
   "teleporter": {
     "name": "Teleporter",
     "icon": "teleporter",
-    "hint": "Händler ab Sektor 2 bieten ihn an.",
-    "text": "Modul für einen freien Erweiterungsraum, braucht Reaktor 10. Wer im Teleporterraum steht, beamt mit TELEPORTER und einem Tipp auf einen Gegnerraum hinüber (Stufe 1: 2 Personen, Stufe 2: 3, Stufe 3: 4). Drüben kämpft und sabotiert das Außenteam selbstständig. ZURÜCKBEAMEN holt alle auf einmal, sobald der Teleporter wieder geladen ist. Wird das Gegnerschiff zerstört oder fliegt ihr weg, sind die Leute drüben verloren."
+    "hint": "Ab Sektor 2 beim Händler oder im Schiffsausbau.",
+    "text": "Modul für einen freien Erweiterungsraum, braucht Reaktor 10. Ab Sektor 2 beim Händler oder teurer im Schiffsausbau (SCHIFF). Die ausgebauten Balken bestimmen, wie viele mitkommen (1 Balken: 2 Personen, 2: 3, 3: 4), die Energie, wie schnell er lädt. TELEPORTER antippen, dann im Teleporterraum an- oder abwählen, wer mitbeamt, dann einen Gegnerraum antippen. Drüben kämpft und sabotiert das Außenteam selbstständig; tippt ihr eine Person drüben an und dann einen Raum, geht sie dorthin und bleibt. ZURÜCKBEAMEN holt alle auf einmal, sobald der Teleporter wieder geladen ist. Wird das Gegnerschiff zerstört oder fliegt ihr weg, sind die Leute drüben verloren."
   },
   "kaperung": {
     "name": "Kaperung",
@@ -22,6 +22,6 @@
     "name": "Droiden-Bay",
     "icon": "droiden",
     "hint": "Händler ab Sektor 2 bieten sie an.",
-    "text": "Modul für einen freien Erweiterungsraum. Je Energiebalken (höchstens 2) läuft im Kampf ein Abwehrbot zu Enterern und hält sie auf, bis die Crew da ist. Bots atmen nicht und brennen nicht. Zerstörte Bots ersetzt der Händler gegen Rohstoffe."
+    "text": "Modul für einen freien Erweiterungsraum. Je Energiebalken (höchstens 2) ist ein Bot unterwegs, im Kampf und danach. Sind Enterer an Bord, laufen die Bots zu ihnen und halten sie auf. Sonst arbeiten sie als Reparaturbots: Sie löschen Feuer, flicken Lecks und reparieren Systeme, halb so schnell wie Crew und am liebsten dort, wo niemand ist. Bots atmen nicht und brennen nicht. Zerstörte Bots ersetzt der Händler gegen Rohstoffe."
   }
 }

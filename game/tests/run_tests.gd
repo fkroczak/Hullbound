@@ -2356,7 +2356,57 @@ func test_teleporter_beams_crew_over_and_back() -> void:
 
 func test_teleporter_level_sets_capacity_and_charge() -> void:
 	check(Boarding.CAPACITY[2] == 3 and Boarding.CAPACITY[3] == 4, "Kapazität 3/4 falsch")
-	check(Boarding.CHARGE_TIME[1] == 20.0 and Boarding.CHARGE_TIME[2] == 15.0 and Boarding.CHARGE_TIME[3] == 10.0, "Ladezeiten falsch")
+	check(Boarding.CHARGE_TIME[1] > Boarding.CHARGE_TIME[2] and Boarding.CHARGE_TIME[2] > Boarding.CHARGE_TIME[3], "Mehr Energie lädt nicht schneller")
+
+
+func test_teleporter_power_shortens_charge_bars_set_capacity() -> void:
+	var player := _player_with_teleporter(3)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	var b := battle.boarding
+	check(b.level() == 1 and b.capacity() == 4, "3 Balken mit 1 Energie: Kapazität nach Balken erwartet (%d/%d)" % [b.level(), b.capacity()])
+	var slow := b.charge_time()
+	player.add_power("teleporter")
+	player.add_power("teleporter")
+	check(b.level() == 3 and b.charge_time() < slow, "Mehr Energie verkürzt die Ladezeit nicht")
+	b.charge = 0.0
+	battle.update(Boarding.CHARGE_TIME[3] + 0.1)
+	check(b.ready(), "Mit voller Energie nach %.0f s nicht geladen" % Boarding.CHARGE_TIME[3])
+	player.get_system("teleporter").damage = 2
+	player._rebalance()
+	check(b.capacity() == 2, "Beschädigte Balken senken die Kapazität nicht")
+
+
+func test_teleporter_beams_only_picked_crew() -> void:
+	var player := _player_with_teleporter(2)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	var there := player.crew_in_teleporter()
+	check(there.size() == 3, "3 Leute im Teleporterraum erwartet")
+	check(battle.boarding.beam_party().size() == 3, "Ohne Auswahl kommen nicht alle mit")
+	var pick: Array = [there[1]]
+	check(battle.beam_over(enemy.layout.room_index_by_id("antrieb"), pick) == 1, "Nicht genau die gewählte Person gebeamt")
+	check(player.away.size() == 1 and player.away[0] == there[1], "Falsche Person drüben")
+	check(player.crew.has(there[0]) and player.crew.has(there[2]), "Nicht gewählte Leute sind mitgebeamt")
+
+
+func test_away_team_follows_orders_and_stays() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	var member: CrewMember = player.away[0]
+	var target := enemy.layout.room_index_by_id("teleporter")
+	check(battle.order_away(member, target), "Befehl an das Außenteam abgelehnt")
+	check(enemy.held_room(member) == target, "Zielraum nicht gemerkt")
+	for i in 400:
+		battle.update(0.1)
+		if battle.outcome != "" or not player.away.has(member):
+			break
+	if player.away.has(member):
+		check(enemy.layout.room_index_at(member.tile) == target, "Außenteam ist nicht im befohlenen Raum geblieben")
+		check(enemy.get_system("teleporter").usable() == 0, "Außenteam sabotiert den befohlenen Raum nicht")
+	check(not battle.order_away(player.crew[0], target), "Befehl an jemanden an Bord angenommen")
 
 
 func test_away_team_dies_with_destroyed_enemy() -> void:
@@ -2475,6 +2525,46 @@ func test_droid_bay_bots_fight_intruders() -> void:
 	check(state.bots.size() == 2, "Nicht 2 Abwehrbots unterwegs (%d)" % state.bots.size())
 	_settle(state, 30.0)
 	check(not state.intruders.has(enemy), "Abwehrbots besiegen den Enterer nicht")
+
+
+func _droid_ship(power := 2) -> ShipState:
+	var state := _quiet_state()
+	check(state.install_module("droiden", 2), "Droiden-Bay lässt sich nicht einbauen")
+	state.get_system("reaktor").capacity = 12
+	for i in power:
+		state.add_power("droiden")
+	return state
+
+
+func test_repair_bots_fix_damage_without_crew() -> void:
+	var state := _droid_ship(2)
+	state.in_combat = false
+	state.get_system("schilde").damage = 2
+	var waffen := state.layout.room_index_by_id("waffen")
+	var fire_tile: Vector2i = state.layout.room_tiles(waffen)[0]
+	state.start_fire(fire_tile)
+	_settle(state, 1.0)
+	check(state.bots.size() == 2, "Außerhalb des Kampfs keine Reparaturbots (%d)" % state.bots.size())
+	_settle(state, 60.0)
+	check(state.get_system("schilde").damage == 0, "Reparaturbots reparieren die Schilde nicht")
+	check(not state.fires.has(fire_tile) and state.fires_in_room(waffen).is_empty(), "Reparaturbots löschen das Feuer nicht")
+	_settle(state, 10.0)
+	var bay := state.layout.room_of_system("droiden")
+	for bot in state.bots:
+		check(state.layout.room_index_at(bot.destination()) == bay, "Bot kehrt ohne Arbeit nicht in die Bay zurück")
+
+
+func test_repair_bots_are_slower_than_crew_and_fight_first() -> void:
+	check(ShipState.BOT_REPAIR < 1.0, "Bots sollen langsamer arbeiten als Crew")
+	var state := _droid_ship(1)
+	state.get_system("schilde").damage = 2
+	var waffen := state.layout.room_index_by_id("waffen")
+	var enemy := state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, 3.0)
+	check(state.bots.size() == 1, "Kein Bot unterwegs")
+	check(state.layout.room_index_at(state.bots[0].destination()) == waffen, "Bot läuft bei Enterern nicht zum Kampf")
+	_settle(state, 40.0)
+	check(not state.intruders.has(enemy), "Bot besiegt den Enterer nicht")
 
 
 func test_modules_survive_save_and_load() -> void:
@@ -2711,6 +2801,41 @@ func test_planet_generated_maps_are_valid() -> void:
 	check(a.terrain == b.terrain, "Gleicher Seed, andere Karte")
 
 
+func test_every_block_combination_is_walkable() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PlanetState.BLOCKS_PATH))
+	var start: Array = (data.start as Array)[0].rows
+	check((data.middle as Array).size() >= 10 and (data.goal as Array).size() >= 6, "Zu wenige Bausteine")
+	var goal_ids := {}
+	for goal: Dictionary in data.goal:
+		goal_ids[goal.id] = true
+		for middle: Dictionary in data.middle:
+			var rows: Array[String] = []
+			for y in start.size():
+				rows.append(str(start[y]) + str(middle.rows[y]) + str(middle.rows[y]) + str(goal.rows[y]))
+			var p := PlanetState.new()
+			p.set_rows(rows)
+			check(p.validate().is_empty(), "%s + %s: %s" % [middle.id, goal.id, ", ".join(p.validate())])
+	# Jede Kette nennt nur Zielstücke, die es gibt
+	var book := EventBook.load_default()
+	for id: String in book.events:
+		for c: Dictionary in book.get_event(id).get("choices", []):
+			for o: Dictionary in c.outcomes:
+				var goal := str((o.get("walk", {}) as Dictionary).get("goal", ""))
+				check(goal == "" or goal_ids.has(goal), "%s: Zielstück %s fehlt" % [id, goal])
+
+
+func test_upgrade_effect_adds_a_bar_or_scrap() -> void:
+	var run := RunState.new(9)
+	var sys := run.ship.get_system("sensoren")
+	var before := sys.capacity
+	run._apply({"upgrade": "sensoren"})
+	check(sys.capacity == before + 1, "Effekt upgrade baut die Sensoren nicht aus")
+	sys.capacity = int(Upgrades.system_rule("sensoren").max)
+	var scrap := run.scrap
+	run._apply({"upgrade": "sensoren"})
+	check(run.scrap == scrap + RunState.UPGRADE_REFUND, "Volles System gibt keine Rohstoffe")
+
+
 func test_story_fragments() -> void:
 	var ids := Codex.story_ids()
 	check(ids.size() >= 10, "Zu wenige Story-Fragmente")
@@ -2758,10 +2883,62 @@ func test_planets_on_every_map() -> void:
 	check(RunState.new(5).node_events == RunState.new(5).node_events, "Planeten hängen nicht am Seed")
 
 
+func _set_sensors(run: RunState, power: int) -> void:
+	var sys := run.ship.get_system("sensoren")
+	sys.capacity = maxi(sys.capacity, power)
+	run.ship.get_system("reaktor").capacity = 20
+	while run.ship.remove_power("sensoren"):
+		pass
+	for i in power:
+		run.ship.add_power("sensoren")
+
+
+func test_sensor_power_reveals_more_of_the_map() -> void:
+	check(Sensors.distress_range(1) == 2 and Sensors.distress_range(3) > Sensors.distress_range(1), "Notruf-Reichweite wächst nicht mit den Sensoren")
+	check(Sensors.scan_range(1) == 0 and Sensors.scan_range(2) == 1 and Sensors.scan_range(3) == 2, "Scan-Reichweite falsch")
+	var run := RunState.new(77)
+	_set_sensors(run, 1)
+	var neighbor := -1
+	for id: int in run.node().links:
+		if run.map.node(id).type in ["kampf", "ereignis", "leer"]:
+			neighbor = id
+	if neighbor < 0:
+		return
+	check(run.scanned_type(neighbor) == "", "Sensorstufe 1 zeigt schon Systemtypen")
+	_set_sensors(run, 2)
+	check(run.sensor_level() == 2 and run.scanned_type(neighbor) == run.map.node(neighbor).type, "Sensorstufe 2 zeigt den Nachbarn nicht")
+	run.visited[neighbor] = true
+	check(run.scanned_type(neighbor) == "", "Besuchtes System gilt noch als Scan")
+
+
+func test_planet_scan_depends_on_sensor_level() -> void:
+	var book := EventBook.load_default()
+	for id in book.ids_in_pool("planet"):
+		var scan: Dictionary = book.get_event(id).get("scan", {})
+		for key in ["klima", "leben", "gefahr", "fund"]:
+			check(str(scan.get(key, "")) != "", "Planetenkette %s: scan.%s fehlt" % [id, key])
+	var run := RunState.new(5)
+	var planet := _planet_node(run)
+	check(planet >= 0, "Kein Planet auf der Karte")
+	_set_sensors(run, 0)
+	var off := run.planet_scan(planet)
+	check(off.size() == 1 and off[0].contains("ohne Energie"), "Ohne Energie kein Hinweis: %s" % [off])
+	var sizes: Array[int] = []
+	for level in [1, 2, 3]:
+		_set_sensors(run, level)
+		sizes.append(run.planet_scan(planet).size())
+	var scan: Dictionary = run.events.get_event(run.node_events[planet]).get("scan", {})
+	var full := run.planet_scan(planet)
+	check(full.has(str(scan.fund)), "Stufe 3 zeigt den Fund nicht: %s" % [full])
+	_set_sensors(run, 1)
+	check(not run.planet_scan(planet).has(str(scan.fund)) and run.planet_scan(planet).has(str(scan.klima)), "Stufe 1 zeigt zu viel oder kein Klima")
+	check(sizes[0] < sizes[1], "Stufe 2 zeigt nicht mehr als Stufe 1: %s" % [sizes])
+
+
 func test_every_planet_chain_reaches_a_walk() -> void:
 	var book := EventBook.load_default()
 	var chains := book.ids_in_pool("planet")
-	check(chains.size() >= 6, "Weniger als 6 Planetenketten: %d" % chains.size())
+	check(chains.size() >= 9, "Weniger als 9 Planetenketten: %d" % chains.size())
 	for id in chains:
 		# Breitensuche über next/walk: Jede Kette hat eine begehbare Stufe und 3+ Stufen
 		var seen := {id: true}
@@ -2943,6 +3120,58 @@ func test_hornisse_launches_drones_until_hangar_is_hit() -> void:
 	check(boss.drones.is_empty(), "Drohnen kehren nach ihren Schüssen nicht um")
 
 
+func test_each_boss_has_its_own_loot() -> void:
+	var run := RunState.new(21)
+	var bonuses := {}
+	for sec in range(1, RunState.HUNT_SECTORS + 1):
+		run.sector = sec
+		var def := run.boss_def()
+		check(def.has("reward") and not (def.get("bonus", {}) as Dictionary).is_empty(), "Boss %s ohne eigene Beute" % def.get("id", sec))
+		bonuses[JSON.stringify(def.bonus)] = true
+		var loot := run.boss_loot()
+		var span: Array = def.reward.scrap
+		check(int(loot.scrap) >= int(span[0]) and int(loot.scrap) <= int(span[1]) * 2, "Boss %s: Rohstoffe %d außerhalb %s" % [def.id, loot.scrap, span])
+		for key: String in def.bonus:
+			check(loot.has(key), "Boss %s: Bonus %s fehlt in der Beute" % [def.id, key])
+	check(bonuses.size() == RunState.HUNT_SECTORS, "Bosse teilen sich ihre Beute")
+	# Rotzahn: Brandkanone landet an Bord
+	run.sector = 1
+	run._apply(run.boss_loot())
+	check(run.ship.all_weapon_ids().has("brandkanone"), "Rotzahn bringt keine Brandkanone")
+	# Schleier: Perk; doppelt wird zu Rohstoffen
+	run.sector = 2
+	run._apply(run.boss_loot())
+	check(run.ship.has_perk("ausweichduesen"), "Schleier bringt keine Ausweichdüsen")
+	var scrap := run.scrap
+	run._apply({"perk": "ausweichduesen"})
+	check(run.scrap > scrap, "Doppelter Perk wird nicht zu Rohstoffen")
+
+
+func test_hornisse_crew_repairs_hangar() -> void:
+	var battle := _boss_battle(3)
+	var boss := battle.boss
+	var hangar := boss.hangar()
+	check(hangar != null and hangar.capacity == 3 and battle.enemy.layout.room_of_system(BossMechanic.HANGAR) == boss.hangar_room(), "Hangar ist kein System im Hangarraum")
+	check(hangar.is_passive() and hangar.level() == 3, "Hangar braucht Energie")
+	for i in 3:
+		boss.on_hit(boss.hangar_room(), 1)
+	check(boss.hangar_down and hangar.usable() == 0, "Hangar nach 3 Treffern nicht zerstört")
+	battle.take_events()
+	var up := false
+	for i in 600:
+		battle.enemy.update(0.1)
+		battle._enemy_ai(0.1)
+		boss.update(0.1)
+		for e in battle.take_events():
+			up = up or e.type == "hangar_up"
+		if up:
+			break
+	check(up and not boss.hangar_down, "Gegner-Crew repariert den Hangar nicht")
+	var before := boss.drones.size()
+	boss.update(float(boss.config.get("first", 12.0)) + 0.1)
+	check(boss.drones.size() > before, "Nach der Reparatur starten keine Drohnen mehr")
+
+
 func test_flagship_folds_at_half_hull() -> void:
 	var battle := _boss_battle(4)
 	var boss := battle.boss
@@ -2992,6 +3221,19 @@ func test_finale_has_two_endings() -> void:
 
 ## Integration: Mit vier Reitern lagen sie auf schmalen Bildschirmen (4:3, Breite ~292) links
 ## außerhalb bzw. über dem Titel. Dann bekommen sie eine eigene Zeile.
+func test_codex_story_list_pages_instead_of_shrinking() -> void:
+	var room := 216.0 - 26.0 - 4.0  # 16:9, Liste unter der Titelzeile
+	var count := Codex.story_ids().size()
+	check(count >= 22, "Weniger Story-Fragmente als erwartet: %d" % count)
+	var per_page := HudStyle.codex_page_size(room, count)
+	check(per_page < count and per_page >= 10, "Story-Liste blättert nicht oder zeigt zu wenig: %d" % per_page)
+	check(per_page * HudStyle.CODEX_MIN_ITEM_H + HudStyle.CODEX_ARROW_H <= room, "Seite plus Pfeile passt nicht")
+	check(HudStyle.codex_page_size(room, 5) == 5, "Kurze Liste blättert unnötig")
+	check(HudStyle.codex_scroll(0, 1, room, count) == count - per_page, "Blättern landet nicht auf der letzten Seite")
+	check(HudStyle.codex_scroll(count - per_page, -1, room, count) == 0, "Zurückblättern landet nicht am Anfang")
+	check(HudStyle.codex_page_size(216.0 - 42.0 - 4.0, count) >= 8, "Auf 4:3 zu wenige Einträge je Seite")
+
+
 func test_codex_tabs_fit_on_narrow_screen() -> void:
 	check(HudStyle.codex_tabs_need_own_row(292.0), "Lexikon-Reiter auf 4:3 nicht in eigener Zeile")
 	check(not HudStyle.codex_tabs_need_own_row(384.0), "Lexikon-Reiter auf 16:9 unnötig in eigener Zeile")

@@ -11,9 +11,10 @@ const ENTRIES := [
 	["cockpit", "Cockpit", "Pilot hier = Ausweichen und Sprung"],  # i18n
 	["lebenserhaltung", "Lebenserhaltung", "füllt Sauerstoff in allen Räumen nach"],  # i18n
 	["medbay", "Medbay", "heilt Crew, die im Raum steht"],  # i18n
-	["sensoren", "Sensoren", "1 Balken: Räume des Gegners, 2: seine Crew, 3: seine Energie"],  # i18n
-	["teleporter", "Teleporter", "beamt Crew aufs Gegnerschiff und zurück"],  # i18n
-	["droiden", "Droiden-Bay", "je Balken ein Abwehrbot gegen Enterer"],  # i18n
+	["sensoren", "Sensoren", "mehr Energie = mehr Sicht (Gegner, Karte, Planeten)"],  # i18n
+	["teleporter", "Teleporter", "beamt Crew hinüber; mehr Energie lädt schneller"],  # i18n
+	["droiden", "Droiden-Bay", "je Balken ein Bot: Abwehr, sonst Reparatur"],  # i18n
+	["hangar", "Hangar", "startet Jäger-Drohnen; Crew repariert ihn"],  # i18n
 	["", "Erweiterung", "freier Platz für spätere Module"],  # i18n
 ]
 

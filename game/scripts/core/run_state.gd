@@ -349,6 +349,49 @@ func is_beacon(id: int) -> bool:
 	return node_events.has(id) and events.get_event(node_events[id]).get("beacon", false)
 
 
+## Sensorstufe für Karte und Planeten-Scan (Energie in den Sensoren).
+func sensor_level() -> int:
+	return ship.level("sensoren")
+
+
+## Notruf an diesem Knoten, nah genug für die Sensoren (Sensors.distress_range).
+func beacon_in_range(id: int) -> bool:
+	if not is_beacon(id) or visited.has(id) or is_overrun(id):
+		return false
+	var d := map.distance(current, id)
+	return d >= 0 and d <= Sensors.distress_range(sensor_level())
+
+
+## Was die Sensoren über ein unbekanntes System sagen: "kampf", "ereignis", "leer" oder "" (nichts
+## bekannt: besucht, zu weit weg, Sonderknoten). Siehe Sensors.scan_range.
+func scanned_type(id: int) -> String:
+	var n := map.node(id)
+	if visited.has(id) or is_overrun(id) or not (n.type in ["kampf", "ereignis", "leer"]):
+		return ""
+	var d := map.distance(current, id)
+	if d < 0 or d > Sensors.scan_range(sensor_level()):
+		return ""
+	return str(n.type)
+
+
+## Planeten-Scan für das Infofeld: Zeilen je nach Sensorstufe (Sensors.planet_lines), ohne Energie
+## ein Hinweis darauf.
+func planet_scan(id: int) -> Array[String]:
+	var out: Array[String] = []
+	if map.node(id).type != "planet" or not node_events.has(id):
+		return out
+	var level := sensor_level()
+	if level <= 0:
+		out.append(Loc.t("Scan: Sensoren ohne Energie"))
+		return out
+	var scan: Dictionary = events.get_event(node_events[id]).get("scan", {})
+	for line: Array in Sensors.planet_lines(scan, level):
+		out.append(Loc.t(str(line[1])))
+	if level < Sensors.POWER:
+		out.append(Loc.t("Mehr Energie in den Sensoren: genauerer Scan"))
+	return out
+
+
 func can_jump_to(id: int, flight := false) -> bool:
 	return result == "" and not sector_cleared and dialog.is_empty() and away.is_empty() and (flight or not needs_battle()) \
 		and fuel >= jump_cost() and node().links.has(id)
@@ -560,7 +603,7 @@ func finish_battle(outcome: String, enemy_weapons: Array = []) -> void:
 				if node().type != "boss":
 					cleared[current] = outcome  # die Jäger haben das System besetzt, der alte Gegner ist weg
 			elif is_boss_battle():
-				parts = _apply(_roll_loot(_enemy_table.get("boss", {}).get("reward", {})))
+				parts = _apply(boss_loot())
 				cleared[current] = outcome
 				if is_hunt() and sector >= HUNT_SECTORS:
 					_open_event(FINALE_EVENT)  # Haven Prime: Entscheidung über den Kristall beendet den Run
@@ -616,6 +659,17 @@ func _quest_module_bonus() -> Array[String]:
 
 
 ## Beute nach einem Sieg; der Bergungsgreifer bringt mehr Rohstoffe.
+## Beute für den Boss dieses Sektors: eigenes `reward` (sonst das gemeinsame) plus feste Beute
+## (`bonus`: Waffe, Perk, Modul, volle Hülle), siehe data/enemies.json.
+func boss_loot() -> Dictionary:
+	var def := boss_def()
+	var loot := _roll_loot(def.get("reward", _enemy_table.get("boss", {}).get("reward", {})))
+	var bonus: Dictionary = def.get("bonus", {})
+	for key: String in bonus:
+		loot[key] = bonus[key]
+	return loot
+
+
 func _roll_loot(reward: Dictionary) -> Dictionary:
 	var loot := {}
 	for key: String in reward:
@@ -1264,14 +1318,28 @@ func _apply(effects: Dictionary) -> Array[String]:
 		else:
 			scrap += sell_price(wid)
 			parts.append(Loc.t("Kein Platz für %s: verkauft (+%d Rohstoffe)") % [Weapon.name_of(wid), sell_price(wid)])
+	if effects.has("perk") and not Upgrades.perk(str(effects.perk)).is_empty():
+		var pid := str(effects.perk)
+		if grant_perk(ship, pid):
+			parts.append(Loc.t("Neuer Perk: %s") % Upgrades.perk_name(pid))
+		else:
+			var refund := roundi(perk_price(pid) / 2.0)
+			scrap += refund
+			parts.append(Loc.t("%s schon an Bord: verkauft (+%d Rohstoffe)") % [Upgrades.perk_name(pid), refund])
 	if effects.has("module") and Upgrades.module(str(effects.module)).size() > 0:
 		var mid := str(effects.module)
 		if ship.install_module(mid, int(Upgrades.module(mid).get("bars", 1))):
 			parts.append(Loc.t("%s eingebaut") % Loc.t(ShipState.MODULES[mid]))
+		elif ship.systems.has(mid):
+			var refund := roundi(module_price(mid) / 2.0)
+			scrap += refund
+			parts.append(Loc.t("%s schon an Bord: verkauft (+%d Rohstoffe)") % [Loc.t(ShipState.MODULES[mid]), refund])
 		else:
 			var refund := roundi(module_price(mid) / 2.0)
 			scrap += refund
 			parts.append(Loc.t("Kein Platz für %s: verkauft (+%d Rohstoffe)") % [Loc.t(ShipState.MODULES[mid]), refund])
+	if effects.has("upgrade"):
+		parts.append(_upgrade_effect(str(effects.upgrade)))
 	if effects.get("battery", false):
 		if ship.install_battery(int(Upgrades.defs().get("battery_bars", 2))):
 			parts.append(Loc.t("Batterie eingebaut: +%d Energie") % ship.get_system("batterie").capacity)
@@ -1298,6 +1366,22 @@ func _apply(effects: Dictionary) -> Array[String]:
 	if ship.is_destroyed() or ship.is_crew_dead():
 		result = "verloren"
 	return parts
+
+
+## Effekt `upgrade`: ein Balken mehr für ein System an Bord (gratis). Fehlt es oder ist es schon
+## voll, gibt es UPGRADE_REFUND Rohstoffe.
+const UPGRADE_REFUND := 15
+
+
+func _upgrade_effect(id: String) -> String:
+	var sys := ship.get_system(id)
+	var top := int(Upgrades.system_rule(id).get("max", 0))
+	if sys != null and sys.capacity < top:
+		sys.capacity += 1
+		ship._rebalance()
+		return Loc.t("%s ausgebaut: Stufe %d") % [SystemInfo.display_name(id), sys.capacity]
+	scrap += UPGRADE_REFUND
+	return Loc.t("%s schon voll ausgebaut: +%d Rohstoffe") % [SystemInfo.display_name(id), UPGRADE_REFUND]
 
 
 static func _flag_text(flag: String) -> String:
@@ -1575,6 +1659,40 @@ func upgrade_system(id: String) -> bool:
 	ship.get_system(id).capacity += 1
 	ship._rebalance()
 	return true
+
+
+## Module, die sich im Schiffsausbau kaufen lassen (upgrades.json: modules.*.refit_price), ab ihrem
+## from_sector. Händler bleiben günstiger.
+func refit_modules() -> Array[String]:
+	var out: Array[String] = []
+	for id in Upgrades.module_ids():
+		var m := Upgrades.module(id)
+		if m.has("refit_price") and not ship.systems.has(id):
+			out.append(id)
+	return out
+
+
+func refit_module_price(id: String) -> int:
+	return int(Upgrades.module(id).get("refit_price", -1))
+
+
+## Warum das Modul im Schiffsausbau nicht geht ("" = es geht, abgesehen vom Preis).
+func refit_module_problem(id: String) -> String:
+	var from := int(Upgrades.module(id).get("from_sector", 1))
+	if sector < from:
+		return Loc.t("ab Sektor %d") % from
+	return module_problem(id)
+
+
+func can_refit_module(id: String) -> bool:
+	return can_refit() and refit_module_price(id) >= 0 and refit_module_problem(id) == "" and scrap >= refit_module_price(id)
+
+
+func refit_module(id: String) -> bool:
+	if not can_refit_module(id):
+		return false
+	scrap -= refit_module_price(id)
+	return ship.install_module(id, int(Upgrades.module(id).get("bars", 1)))
 
 
 func perk_price(id: String) -> int:

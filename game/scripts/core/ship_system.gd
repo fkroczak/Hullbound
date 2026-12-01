@@ -6,8 +6,9 @@ extends RefCounted
 ## wanted: so viel Energie möchte der Spieler hier haben; power: so viel bekommt das System
 ## gerade wirklich (begrenzt durch Schaden und freie Reaktorleistung, siehe ShipState).
 
-## Systeme ohne eigene Energie: Sie laufen, solange sie nicht ganz zerstört sind.
-const PASSIVE := ["cockpit", "reaktor", "batterie"]
+## Systeme ohne eigene Energie: Sie laufen, solange sie nicht ganz zerstört sind (Hangar: nur Boss
+## Hornisse, siehe BossMechanic).
+const PASSIVE := ["cockpit", "reaktor", "batterie", "hangar"]
 ## Sekunden, die eine Person für einen Balken Reparatur braucht.
 const REPAIR_TIME := 4.0
 

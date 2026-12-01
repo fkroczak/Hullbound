@@ -4,7 +4,8 @@ extends Control
 ## solange er offen ist. Zwei Seiten:
 ##
 ## - **SYSTEME:** je System die Stufe als Balken (grün = ausgebaut, dunkel = noch möglich) und ein
-##   Knopf „+1“ mit dem Preis in Rohstoffen. Den Namen antippen erklärt das System.
+##   Knopf „+1“ mit dem Preis in Rohstoffen. Den Namen antippen erklärt das System. Darunter Module,
+##   die noch fehlen und sich hier kaufen lassen (Teleporter, `refit_price`), mit Knopf KAUF.
 ## - **WAFFEN & PERKS:** links die Waffenplätze und das Lager (Waffe ins Lager oder wieder
 ##   einbauen; kaufen und verkaufen nur beim Händler), rechts die Perks an Bord (gekauft werden
 ##   sie beim Händler).
@@ -90,13 +91,20 @@ func _draw() -> void:
 
 func _draw_systems(area: Rect2) -> void:
 	var y := area.position.y
+	var rows := 0
+	for id: String in Upgrades.SYSTEM_ORDER:
+		if run.ship.get_system(id) != null:
+			rows += 1
+	var modules := run.refit_modules()
+	rows += modules.size()
+	var row_h := minf(ROW_H, floorf(area.size.y / maxf(rows, 1)))
 	for id: String in Upgrades.SYSTEM_ORDER:
 		var sys := run.ship.get_system(id)
 		if sys == null:
 			continue
 		var rule := Upgrades.system_rule(id)
 		var top := maxi(int(rule.get("max", sys.capacity)), sys.capacity)
-		var name_rect := Rect2(area.position.x, y, 90, ROW_H - 2)
+		var name_rect := Rect2(area.position.x, y, 90, row_h - 2)
 		HudStyle.text(self, Vector2(area.position.x, y + 11), SystemInfo.display_name(id), HudStyle.COLOR_TEXT)
 		_hits.append({"rect": name_rect, "action": "info_system", "arg": id})
 		# Stufen als Balken
@@ -107,14 +115,26 @@ func _draw_systems(area: Rect2) -> void:
 				color = HudStyle.COLOR_BAD
 			draw_rect(Rect2(px + b * 6.0, y + 4, 4, 8), color)
 		HudStyle.text(self, Vector2(px + top * 6.0 + 4.0, y + 11), "%d/%d" % [sys.capacity, top], HudStyle.COLOR_DIM)
-		var btn := Rect2(area.end.x - BTN_W, y, BTN_W, ROW_H - 3)
+		var btn := Rect2(area.end.x - BTN_W, y, BTN_W, row_h - 3)
 		var price := run.system_upgrade_price(id)
 		if price < 0:
 			HudStyle.button(self, btn, Loc.t("MAX"), HudStyle.COLOR_DIM)
 		else:
 			_price_button(btn, "+1", price, run.can_upgrade_system(id))
 			_hits.append({"rect": btn, "action": "upgrade", "arg": id})
-		y += ROW_H
+		y += row_h
+	# Module, die noch fehlen und sich hier kaufen lassen (Teleporter)
+	for id in modules:
+		HudStyle.text(self, Vector2(area.position.x, y + 11), SystemInfo.display_name(id), HudStyle.COLOR_DIM)
+		_hits.append({"rect": Rect2(area.position.x, y, 90, row_h - 2), "action": "info_system", "arg": id})
+		var problem := run.refit_module_problem(id)
+		var btn_w := BTN_W + 14.0
+		HudStyle.text(self, Vector2(area.position.x + 92.0, y + 11), problem if problem != "" else Loc.t("nicht eingebaut"),
+			HudStyle.COLOR_BAD if problem != "" else HudStyle.COLOR_DIM, area.size.x - 96.0 - btn_w)
+		var btn := Rect2(area.end.x - btn_w, y, btn_w, row_h - 3)
+		_price_button(btn, Loc.t("KAUF"), run.refit_module_price(id), run.can_refit_module(id))
+		_hits.append({"rect": btn, "action": "module", "arg": id})
+		y += row_h
 
 
 func _draw_weapons(area: Rect2) -> void:
@@ -215,6 +235,16 @@ func _act(action: String, arg: Variant) -> void:
 			if run.upgrade_system(arg):
 				Sfx.play("power_up")
 				_say(Loc.t("%s ausgebaut: Stufe %d (−%d Rohstoffe)") % [SystemInfo.display_name(arg), ship.get_system(arg).capacity, price], HudStyle.COLOR_OK)
+				changed.emit()
+			else:
+				_deny(Loc.t("Nicht genug Rohstoffe"))
+		"module":
+			var problem := run.refit_module_problem(arg)
+			if problem != "":
+				_deny(problem)
+			elif run.refit_module(arg):
+				Sfx.play("power_up")
+				_say(Loc.t("%s eingebaut (−%d Rohstoffe). Energie verteilst du an Bord.") % [SystemInfo.display_name(arg), run.refit_module_price(arg)], HudStyle.COLOR_OK)
 				changed.emit()
 			else:
 				_deny(Loc.t("Nicht genug Rohstoffe"))
