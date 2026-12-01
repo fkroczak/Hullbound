@@ -54,6 +54,8 @@ const MAX_CREW := 8
 const JUMP_SHIP_TIME := 8.0
 const MODE_HUNT := "jagd"
 const MODE_ENDLESS := "endlos"
+## Ereignis nach dem Sieg über den letzten Boss der Jagd (zwei Enden, Effekt "ending").
+const FINALE_EVENT := "finale"
 ## Jagd: so viele Sprünge, bis die Front den Ausgang erreicht, und so viele Sektoren bis zum Ziel.
 const HUNT_JUMPS := 10
 const HUNT_SECTORS := 4
@@ -113,6 +115,8 @@ var quests: Dictionary = {}
 var quest_note := ""
 ## Startausrüstung (vollständig, siehe Loadout.normalized); wird mitgespeichert.
 var loadout: Dictionary = {}
+## Gewähltes Ende nach dem Finale (Jagd): "konkordat" oder "zerstoert", sonst "".
+var ending := ""
 
 var rules: Dictionary = {}
 ## Run-Protokoll für das Balancing (RunLog): Stationen mit Änderungen, Ergebnis, Ursache.
@@ -159,7 +163,7 @@ func scrap_gain() -> float:
 
 ## Neue Karte für den aktuellen Sektor; Schiff, Crew und Ressourcen bleiben.
 func _setup_sector() -> void:
-	map = StarMap.generate(hash([seed_value, sector]), "boss" if mode == MODE_HUNT else "ausgang")
+	map = StarMap.generate(hash([seed_value, sector]), "boss")  # auch Endlos: Boss am Ausgang
 	current = map.start_id()
 	visited = {current: true}
 	cleared = {}
@@ -535,8 +539,10 @@ func finish_battle(outcome: String, enemy_weapons: Array = []) -> void:
 			elif is_boss_battle():
 				parts = _apply(_roll_loot(_enemy_table.get("boss", {}).get("reward", {})))
 				cleared[current] = outcome
-				if sector >= HUNT_SECTORS:
-					result = "geschafft"
+				if is_hunt() and sector >= HUNT_SECTORS:
+					_open_event(FINALE_EVENT)  # Haven Prime: Entscheidung über den Kristall beendet den Run
+					if dialog.is_empty():
+						result = "geschafft"
 				else:
 					sector_cleared = true
 			else:
@@ -667,6 +673,8 @@ func _choose_event(index: int) -> void:
 	var follow := Loc.t("Kampf!") if outcome.get("battle", false) else Loc.t("Weiter")
 	if result == "verloren":
 		follow = Loc.t("Run vorbei")
+	elif result == "geschafft":
+		follow = Loc.t("Ende")
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
 		"choices": [{"text": follow, "enabled": true, "special": false}]}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
@@ -1250,6 +1258,9 @@ func _apply(effects: Dictionary) -> Array[String]:
 		run_log.note("landed", true)
 	if effects.has("story") and Codex.discover(Codex.KIND_STORY, str(effects.story)):
 		parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(str(effects.story)).get("title", effects.story))))
+	if effects.has("ending"):
+		ending = str(effects.ending)
+		result = "geschafft"
 	ship.events.clear()  # Todesmeldungen gehören nicht in den nächsten Kampf
 	if ship.is_destroyed() or ship.is_crew_dead():
 		result = "verloren"
@@ -1306,20 +1317,18 @@ func enemy_spec(id := -1) -> Dictionary:
 			"boarding": _boarding_spec(str(hunter.get("ship", "")), 0, false, true),
 		}
 	if n.type == "boss" and not (id == current and pending_battle.has(id)):  # Ereigniskampf am Ausgang: kein Boss
-		var boss: Dictionary = _enemy_table.get("boss", {})
-		var weapons: Array = []
-		var shield_bonus := 0
-		for up: Dictionary in boss.get("upgrades", []):
-			if sector >= int(up.get("from_sector", 99)):
-				weapons.append_array(up.get("weapons", []))
-				shield_bonus += int(up.get("shield_bonus", 0))
+		var boss := boss_def()
+		var table: Dictionary = _enemy_table.get("boss", {})
+		var above := maxi(sector - int(boss.get("sector", sector)), 0)  # Endlos: Sektoren über dem eigenen
+		var cycles := (sector - 1) / maxi(boss_list().size(), 1)
 		return {
 			"ship": SHIPS_DIR % boss.get("ship", "piraten_kutter_schwer"),
 			"name": boss.get("name", ""),
-			"hull_bonus": int(boss.get("hull_bonus", 0)) + (sector - 1) * int(boss.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
-			"weapons": weapons,
-			"shield_bonus": shield_bonus,
+			"hull_bonus": int(boss.get("hull_bonus", 0)) + above * int(table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
+			"weapons": boss.get("weapons", []),
+			"shield_bonus": int(boss.get("shield_bonus", 0)) + cycles * int(table.get("shield_per_cycle", 0)),
 			"boarding": _boarding_spec(str(boss.get("ship", "")), 0, true, false),
+			"boss": boss,
 		}
 	var stage := _stage_for(_depth(n.column))
 	var pool: Array = stage.get("pool", [["piraten_kutter", 1.0]])
@@ -1338,6 +1347,20 @@ func enemy_spec(id := -1) -> Dictionary:
 	return {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
 		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0)),
 		"boarding": _boarding_spec(pick, _depth(n.column), false, false)}
+
+
+## Alle Bosse (data/enemies.json: boss.list), einer je Sektor.
+func boss_list() -> Array:
+	return (_enemy_table.get("boss", {}) as Dictionary).get("list", [])
+
+
+## Boss dieses Sektors: Jagd Sektor 1–4 der Reihe nach, Endlos reihum. Leer, falls keiner definiert ist.
+func boss_def(for_sector := -1) -> Dictionary:
+	var list := boss_list()
+	if list.is_empty():
+		return {}
+	var s := sector if for_sector < 0 else for_sector
+	return list[(s - 1) % list.size()]
 
 
 ## Baut das Gegnerschiff für den Knoten samt Besatzung (Kapitänin, Schütze, Mechaniker).

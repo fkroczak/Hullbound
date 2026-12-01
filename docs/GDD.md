@@ -274,7 +274,7 @@ Pro Universum gibt es 20–25 Sprungziele, aber nur 10 Sprünge, bevor die Jäge
 - Springen kann man, solange Treibstoff da ist; jedes System hinter der Front ist von Jägern besetzt und bedeutet einen harten Kampf (Händler und Ereignisse dort sind weg)
 - Nach Sprung 10 kein sofortiges Game Over: Jeder weitere Sprung landet hinter der Front, die Jäger werden je Sprung stärker
 - Am Ausgang wartet der Endboss des Universums; nach dem Sieg folgt der FTL-Sprung ins nächste Universum
-- Jedes Universum ist schwerer und hat einen eigenen Boss und eine eigene Gegnerfraktion
+- Jedes Universum ist schwerer und hat einen eigenen Boss und eine eigene Gegnerfraktion (Bosse umgesetzt, siehe „Eigene Bosse“)
 - Ziel: 4–5 Universen bis zum finalen Boss (Prototyp: 4)
 
 ### Endloses Universum
@@ -284,6 +284,21 @@ Sektoren ohne Ende, die mit jeder Stufe schwerer werden; ohne Verfolger, aber mi
 - Hilfst du einer Fraktion, wird sie Verbündeter: bessere Preise, Hilfe im Kampf, sichere Systeme
 - Greifst du sie an, wird sie feindlich und schickt Kopfgeldjäger
 - Motivation: Highscore (erreichter Sektor, Punkte) und Story-Fragmente, die nach und nach die Welt erklären
+
+## Eigene Bosse (umgesetzt Dezember 2026)
+
+Jeder Sektor der Jagd hat einen eigenen Boss mit eigenem Kniff (`boss.list` in `data/enemies.json`, Logik in `scripts/core/boss_mechanic.gd`, Schiffe `data/ships/boss_*.json`). Beim Erscheinen funkt er einen kurzen Satz mit Bezug zum Kristall; nach dem Sieg schaltet er sein Story-Fragment frei.
+
+| Sektor | Boss | Schiff | Kniff | Gegenmittel |
+| --- | --- | --- | --- | --- |
+| 1 | Piratenkönigin **Rotzahn** | rotes Kanonenboot, 26 Hülle | Phasen: bei 66 % Hülle Brandkanonen, bei 33 % Torpedo und Salvenlaser (Ansage in der Infozeile) | Waffenraum treffen, Brände schnell löschen, vor Phase 3 Schilde voll haben |
+| 2 | Schmugglerkreuzer **Schleier** | violetter Schwerer Kutter, 26 Hülle, Teleporter | Tarnung alle 25 s für 6 s: halb durchsichtig, eigene Waffen halten das Feuer, +60 % Ausweichen; entert | Salven auf die Zeit zwischen den Tarnphasen legen, Enterer abwehren |
+| 3 | Jäger-Träger **Hornisse** | gelbe Fregatte mit Hangar, 28 Hülle, 2 Schildschichten | alle 30 s (zuerst nach 12 s) eine Jäger-Drohne, die 4 Schüsse abgibt; höchstens 2 zugleich | 3 Treffer in den Hangar: keine neuen Drohnen |
+| 4 | **Flaggschiff der Jägerflotte** | Fregatte, 32 Hülle, 2 Schildschichten, Torpedo | Faltkern: bei 50 % Hülle Schilde sofort voll, Systeme liegen danach in anderen Räumen (Crew läuft um), alle 20 s erneut; Selbstzerstörung, wenn die Crew fällt | nach jeder Faltung die Ziele neu wählen; die Crew ist auf dem Weg zu den neuen Konsolen verwundbar |
+
+**Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit zwei Enden (Kristall dem Konkordat übergeben oder zerstören), siehe Story-Bogen. Erst die Wahl beendet den Run.
+
+**Endlos-Modus:** Auch hier wartet am Ausgang ein Boss, reihum Rotzahn, Schleier, Hornisse, Flaggschiff (Sektor 5 wieder Rotzahn). Je Sektor über dem eigenen +4 Hülle, je vollem Durchlauf +1 Schildschicht. Kein Finale; nach dem Sieg geht es wie bisher mit eigenem Sprung weiter.
 
 ## Prolog und Story-Bogen (Stand 1.12.2026)
 
@@ -322,7 +337,7 @@ Die Geschichte wird in Fragmenten erzählt, die im Lexikon (Reiter GESCHICHTE) �
 
 Beide Enden schalten ihr Fragment frei; welches „richtig“ ist, bleibt offen. Spätere Ideen: ein drittes Ende für Spieler, die alle Logbücher und Boss-Fragmente kennen (Hal-Imre stellen), und kurze Funksprüche der Jägerfront je Sektor als Ereignisse.
 
-**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss- und End-Fragmente sind angelegt, ihre Freischaltung gehört zu den Bossen bzw. zum Finale.
+**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss-Fragmente kommen mit dem Sieg über den Boss (`story` im Bosseintrag), End-Fragmente mit dem gewählten Ende.
 
 ## Planeten erkunden
 
@@ -439,7 +454,7 @@ Durchsicht von GDD und Prototyp: Der Kern trägt (Jägerfront, bleibender Schade
 
 1. Entern (Kampfwerte, Teleporter, Gegner-Enterkommandos)
 2. Planeten als Ereignisketten
-3. Eigene Bosse je Sektor
+3. Eigene Bosse je Sektor (umgesetzt, siehe „Eigene Bosse“)
 4. Run-Protokoll und Balancing mit Testspielern
 
 ## Offene Fragen

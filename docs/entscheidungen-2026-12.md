@@ -140,3 +140,27 @@ Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`
 Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten- und Prolog-Tests am Ende) und `xvfb-run godot --path game --script res://tests/drive_prolog.gd -- <ordner>` spielt den ganzen Prolog automatisch durch und speichert Bildschirmfotos (Beispiele in `docs/bilder/prolog/`).
 
 **Offen:** Planeten-Ereignisse im Run mit begehbaren Stufen; Freischaltung der Boss- und End-Fragmente; eigene Sprites für Kapsel, Gas und Medkit; Musik eigens für den Prolog (jetzt „Signal im Nebel“, ab dem Alarm „Schatten der Jäger“).
+
+## Bosse je Sektor
+
+Umgesetzt nach der Vorgabe aus den Rückfragen. Werte stehen in `game/data/enemies.json` (`boss.list`) und `game/data/ships/boss_*.json`, die Logik in `game/scripts/core/boss_mechanic.gd`.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Bossschiffe | Vier eigene Schiffsdateien als eingefärbte Varianten vorhandener Grundrisse (Rotzahn = Kanonenboot, Schleier = Schwerer Kutter, Hornisse und Flaggschiff = Jäger-Fregatte) | Jeder Boss hat damit einen eigenen Lexikon-Eintrag, aber keine neuen Sprites | `data/ships/boss_*.json` (`tint`, `sprite`); eigene Sprites später über `tools/artgen` |
+| Rotzahn | 26 Hülle. Phase 2 bei 66 %: 2 Brandkanonen + Bordkanone; Phase 3 bei 33 %: Torpedo + Salvenlaser. Neue Waffen starten halb geladen | Der Wechsel soll sofort spürbar sein; Torpedos erst ganz am Ende, weil Sektor 1 sonst zu hart ist | `boss.list[0].mechanic.phases` |
+| Schleier | 24 + 2 Hülle, Waffen Pulslaser, Schwerlaser, Bordkanone; Tarnung 6 s alle 25 s. „Nicht anvisierbar“ heißt: Ziele bleiben gesetzt, die Waffen halten aber das Feuer (bleiben geladen); Schüsse, die während der Tarnung einschlagen, weichen mit +60 % zusätzlich aus | Ziele zu löschen wäre auf dem Handy lästig; geladene Waffen feuern direkt nach der Tarnung, das belohnt Timing | `boss.list[1].mechanic` |
+| Schleier entert | Über das vorhandene Entern-System (Teleporterraum des Schweren Kutters, Bosse entern ab Sektor 2) | Kein Sonderfall nötig | `boarding` in `enemies.json` |
+| Hornisse | 28 Hülle, 2 Schildschichten. Hangar als eigener Raum (Reaktorraum der Fregatte geteilt, mit gezeichneter Wand). Erste Drohne nach 12 s, dann alle 30 s, höchstens 2 zugleich; eine Drohne schießt 4-mal im Abstand von 4,5 s (1 Schaden) und kehrt dann um. 3 Schaden im Hangar: keine neuen Drohnen (nicht reparierbar) | Drohnen als zusätzliche Schüsse statt eigener Schiffe: wenig Code, klar lesbar. Der Hangar ist die Strategie, die der Spieler finden soll | `boss.list[2].mechanic` |
+| Drohnengrafik | Keine eigene Drohnenfigur; ihre Schüsse kommen von oberhalb bzw. unterhalb des Trägers, beim Start blinkt „JÄGER-DROHNE“ am Hangar | Zeitrahmen; eigenes Sprite wäre ein guter nächster Schritt | `_on_fire` und `_on_boss_event` in `ship_screen.gd` |
+| Flaggschiff Faltkern | Echter Raumtausch statt umgeleiteter Ziele: `ShipLayout.shuffle_systems` mitten im Kampf, die Crew bekommt die neuen Konsolen als Heimatplatz und läuft hin. Erste Faltung bei 50 % füllt die Schilde, danach alle 20 s erneut ohne Schildbonus. 32 Hülle, 2 Schildschichten, Waffen Durchschlaglaser, Schwerlaser, Pulslaser + Torpedo | Funktionierte ohne Umbau, weil alle Systemabfragen den Raum jedes Mal neu suchen; die Ziele des Spielers zeigen danach auf andere Systeme, das ist der gewünschte Effekt | `boss.list[3].mechanic` (`at`, `refold`) |
+| Bossfunk | Funkspruch beim Erscheinen 6 s in der Infozeile, mit Alarmton | Kurze Texte passen in die Infozeile, kein neuer Dialog nötig | `intro` in `boss.list` |
+| Story-Fragmente | Sieg über Rotzahn, Schleier und Hornisse schaltet `boss_*` frei; das Ende schaltet `ende_konkordat` bzw. `ende_zerstoert` frei. Das Flaggschiff hat kein eigenes Fragment (das Finale erzählt es) | Texte aus `data/story.json` des Prolog-Agenten übernommen, nichts doppelt angelegt | `story` in `boss.list`, `_ending_text` in `ship_screen.gd` |
+| Finale | Ereignis `finale` (Pool `finale`) mit zwei Optionen; neuer Effekt `ending` setzt `RunState.ending` und beendet den Run als „geschafft“. Endbanner je Ende | Nutzt das Ereignissystem, dadurch speichert es auch mitten im Dialog | `data/events.json#finale` |
+| Endlos-Modus | Ausgang ist jetzt auch im Endlos-Modus ein Boss (reihum, Sektor 5 = Rotzahn), +4 Hülle je Sektor über dem eigenen, +2 Schildbalken (1 Schicht) je vollem Durchlauf; kein Finale. Alte Spielstände behalten ihren Ausgang bis zum nächsten Sektor | Vorgabe; gibt dem Endlos-Modus den fehlenden Druck | `hull_per_sector`, `shield_per_cycle` in `boss` |
+| Beute | Wie bisher für alle Bosse 20–30 Rohstoffe, 3–4 Treibstoff | Unverändert, Balancing nach Testspielen | `boss.reward` |
+| Spielstand | Kein neues Format: Bosszustand lebt nur im Kampf (dort wird nie gespeichert), `ending` nur am Run-Ende | Version bleibt | – |
+
+Prüfen: Tests am Ende von `game/tests/run_tests.gd` (Phasen, Tarnung, Drohnen, Faltkern, Finale, Endlos-Zyklus) und `godot --headless --path game --script res://tests/smoke_bosses.gd` (alle vier Bosse und das Finale im Schiffsbildschirm).
+
+**Offen:** eigene Sprites für die Bosse und die Drohnen; Balancing erst nach echten Testspielen; Bossbeute je Boss verschieden; der Hangar könnte als reparierbares System angelegt werden.

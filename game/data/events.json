@@ -1,5 +1,5 @@
 {
-  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
+  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
   "events": [
     {
       "id": "wrack_frachter", "pool": "ereignis", "scene": "wrack",
@@ -504,6 +504,19 @@
         ]},
         {"text": "Die Gilde rufen", "outcomes": [
           {"text": "Ihr funkt die Gilde an. Die Piraten eröffnen das Feuer, bevor die Patrouille da ist.", "battle": true, "victory": {"scrap": 24, "flag": "gilde_freund"}}
+        ]}
+      ]
+    },
+    {
+      "id": "finale", "pool": "finale", "scene": "station",
+      "title": "Haven Prime",
+      "text": "Das Flaggschiff zerbricht vor dem Sprungtor. Haven Prime ruft euch auf allen Frequenzen, das Konkordat wartet im großen Saal. Der Kristall pulsiert in Mara Voss' Hand, ungleichmäßig, fast ungeduldig. Ssael Varen wollte, dass alle Stimmen hören, was darauf ist. Aber darauf stehen auch Namen von hier, und der Faltkern ließe sich nachbauen.",
+      "choices": [
+        {"text": "Den Kristall dem Konkordat übergeben", "outcomes": [
+          {"text": "Vor allen Spezies wird der Kristall geöffnet. Die Namen darauf müssen sich erklären, und alle sehen, was der Faltkern kostet: eine Welt je Sprung. Der Kern gehört jetzt niemandem allein.", "effects": {"ending": "konkordat"}}
+        ]},
+        {"text": "Den Kristall zerstören", "outcomes": [
+          {"text": "Ein Schlag mit dem Werkzeug, ein letztes Flackern. Kein Name wird genannt, kein Faltkern wird nachgebaut. Die Jäger haben ihr Ziel verloren, das Konkordat seine Wahrheit. Manche Welten bleiben dafür ungefaltet.", "effects": {"ending": "zerstoert"}}
         ]}
       ]
     }

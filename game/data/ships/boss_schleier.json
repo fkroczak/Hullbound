@@ -1,0 +1,42 @@
+{
+  "id": "boss_schleier",
+  "name": "Schleier",
+  "role": "Boss Sektor 2",
+  "description": "Ein Schmugglerkreuzer mit Tarnfeld aus Jägertechnik. Alle 25 Sekunden verschwindet er für 6 Sekunden: Dann lässt er sich nicht anvisieren und weicht fast allem aus. Sein Teleporter schickt Enterkommandos herüber.",
+  "tint": "#b8a4ec",
+  "sprite": "res://assets/ships/piraten_kutter.png",
+  "tile_size": 14,
+  "grid_origin": [18, 12],
+  "grid_size": [6, 4],
+  "hull": 24,
+  "reactor": 9,
+  "oxygen_regen": 0.04,
+  "systems": {"schilde": 2, "waffen": 4, "antrieb": 2, "cockpit": 1},
+  "power": {"schilde": 2, "antrieb": 2},
+  "weapons": ["pulslaser", "schwerer_laser", "bordkanone"],
+  "weapons_powered": 3,
+  "weapon_mount": [8, 66],
+  "engines": [[109, 31], [109, 40], [109, 49]],
+  "engine_dir": 1,
+  "shield_ellipse": [59, 40, 64, 46],
+  "rooms": [
+    {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [0, 1], "console": [0, 1]},
+    {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [2, 0], "console": [2, 0]},
+    {"id": "schilde", "name": "Schilde", "system": "schilde", "pos": [2, 2], "console": [2, 3]},
+    {"id": "antrieb", "name": "Antrieb", "system": "antrieb", "pos": [4, 0], "console": [5, 0]},
+    {"id": "reaktor", "name": "Reaktor", "system": "reaktor", "pos": [4, 2], "size": [2, 1], "wall": true},
+    {"id": "teleporter", "name": "Lager", "system": "", "pos": [4, 3], "size": [2, 1], "wall": true}
+  ],
+  "airlocks": [
+    [[5, 3], [0, 1]]
+  ],
+  "doors": [
+    [[1, 1], [2, 1]],
+    [[1, 2], [2, 2]],
+    [[3, 1], [3, 2]],
+    [[3, 0], [4, 0]],
+    [[3, 3], [4, 3]],
+    [[5, 1], [5, 2]],
+    [[4, 2], [4, 3]]
+  ]
+}

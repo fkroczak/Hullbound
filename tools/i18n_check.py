@@ -96,6 +96,10 @@ def keys_from_data() -> dict:
     enemies = json.loads((data / "enemies.json").read_text(encoding="utf-8"))
     for key in ("hunter", "boss"):
         add(enemies.get(key, {}).get("name"), "data/enemies.json")
+    for b in enemies.get("boss", {}).get("list", []):
+        add(b.get("intro"), "data/enemies.json#" + b.get("id", ""))
+        for ph in b.get("mechanic", {}).get("phases", []):
+            add(ph.get("text"), "data/enemies.json#" + b.get("id", ""))
     event_files = ["events.json", "planet_events.json"]
     for e, name in [(e, name) for name in event_files if (data / name).exists()
                     for e in json.loads((data / name).read_text(encoding="utf-8"))["events"]]:

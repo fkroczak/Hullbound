@@ -47,6 +47,8 @@ var events: Array[Dictionary] = []
 var outcome := ""
 ## Entern, Teleporter und Kaperung.
 var boarding: Boarding
+## Eigener Kniff des Bosses (null bei normalen Gegnern), siehe BossMechanic.
+var boss: BossMechanic
 ## Darf der Gegner fliehen? (nicht Boss und Jäger)
 var enemy_may_flee := true
 ## Gegner hat sich zur Flucht entschieden und lädt den Sprungantrieb.
@@ -70,6 +72,20 @@ func _init(p_player: ShipState, p_enemy: ShipState, rng_seed := 0) -> void:
 	player.rng.seed = _rng.randi()
 	enemy.rng.seed = _rng.randi()
 	boarding = Boarding.new(player, enemy, _rng.randi())
+
+
+## Boss-Kniff einrichten (data/enemies.json: boss.list[].mechanic); leer = keiner.
+func setup_boss(mechanic: Dictionary) -> void:
+	boss = BossMechanic.new(self, mechanic, _rng.randi()) if not mechanic.is_empty() else null
+
+
+## Zusätzlicher Gegnerschuss ohne eigene Waffe (Jäger-Drohne der Hornisse): weapon = -1.
+func add_enemy_shot(room: int, damage: int) -> void:
+	if room < 0 or outcome != "":
+		return
+	_id_counter += 1
+	projectiles.append({"id": _id_counter, "player": false, "weapon": -1, "damage": damage, "room": room,
+		"delay": 0.0, "time": 0.0, "duration": FLIGHT_TIME, "fired": false})
 
 
 ## Ziel einer einzelnen Spielerwaffe; -1 hebt das Ziel auf (Waffe hält das Feuer).
@@ -132,10 +148,13 @@ func update(delta: float) -> void:
 	_collect_ship_events(enemy, false)
 	_collect_boarding_events()
 	_enemy_ai(delta)
+	if boss:
+		boss.update(delta)
 	_enemy_flight()
 	if outcome != "":
 		return
-	_fire_ready(player, true)
+	if not (boss and boss.blocks_player_fire()):
+		_fire_ready(player, true)
 	_fire_ready(enemy, false)
 	_move_projectiles(delta)
 	if enemy.is_destroyed():
@@ -242,10 +261,11 @@ func _move_projectiles(delta: float) -> void:
 func _resolve(p: Dictionary) -> void:
 	var defender := enemy if p.player else player
 	var attacker := player if p.player else enemy
-	var weapon: Weapon = attacker.weapons[p.weapon] if p.weapon < attacker.weapons.size() else null
+	var weapon: Weapon = attacker.weapons[p.weapon] if p.weapon >= 0 and p.weapon < attacker.weapons.size() else null
 	var pierce := weapon.pierce if weapon else 0
 	var event := {"projectile": p.id, "from_player": p.player, "room": p.room, "damage": p.damage}
-	if _rng.randf() < defender.evasion():
+	var evade := defender.evasion() + (boss.evasion_bonus() if boss and p.player else 0.0)
+	if _rng.randf() < evade:
 		event["type"] = "miss"
 	elif defender.shield_layers > pierce:
 		defender.shield_layers -= 1
@@ -255,6 +275,8 @@ func _resolve(p: Dictionary) -> void:
 		event["type"] = "hit"
 		event["pierced"] = pierce > 0 and defender.shield_layers > 0
 		event["system_damage"] = defender.take_hit(p.room, p.damage, weapon)
+		if boss and p.player:
+			boss.on_hit(p.room, p.damage)
 	_emit(event)
 
 
