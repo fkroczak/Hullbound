@@ -2939,3 +2939,11 @@ func test_finale_has_two_endings() -> void:
 	endless.finish_battle("sieg")
 	check(endless.dialog.is_empty() and endless.sector_cleared and endless.result == "", "Endlos: Finale statt nächstem Sektor")
 
+
+
+## Integration: Mit vier Reitern lagen sie auf schmalen Bildschirmen (4:3, Breite ~292) links
+## außerhalb bzw. über dem Titel. Dann bekommen sie eine eigene Zeile.
+func test_codex_tabs_fit_on_narrow_screen() -> void:
+	check(HudStyle.codex_tabs_need_own_row(292.0), "Lexikon-Reiter auf 4:3 nicht in eigener Zeile")
+	check(not HudStyle.codex_tabs_need_own_row(384.0), "Lexikon-Reiter auf 16:9 unnötig in eigener Zeile")
+	check(HudStyle.codex_tabs_x(292.0) < 0.0, "Testannahme: Reiter ragen auf 4:3 aus dem Bild")

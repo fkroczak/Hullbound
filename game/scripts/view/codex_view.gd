@@ -11,12 +11,25 @@ const COLOR_TITLE := Color("#FDE6BF")
 const COLOR_NAME := Color("#E6EAF0")
 const LIST_W := 104.0
 const ITEM_H := 16.0
+const TAB_W := HudStyle.CODEX_TAB_W
 
 var _tab := Codex.KIND_SHIP
 var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0, Codex.KIND_TECH: 0}
 var _hits: Array[Dictionary] = []
 var _textures := {}  # Pfad -> Texture2D
 var _time := 0.0
+var _top := 26.0  # Oberkante von Liste und Eintrag (tiefer, wenn die Reiter eine eigene Zeile brauchen)
+
+
+## Linke Kante der Reiter in der Titelzeile (rechtsbündig vor ZURÜCK).
+func _tabs_x(count: int) -> float:
+	return HudStyle.codex_tabs_x(size.x, count)
+
+
+## Passen die vier Reiter nicht mehr neben den Titel „LEXIKON“ (schmaler Bildschirm, etwa
+## Tablet 4:3), bekommen sie eine eigene Zeile darunter.
+func tabs_need_own_row() -> bool:
+	return HudStyle.codex_tabs_need_own_row(size.x)
 
 
 func _ready() -> void:
@@ -54,12 +67,21 @@ func _draw() -> void:
 	var found := Loc.t("Entdeckt: %d / %d") % [count.x, count.y]
 	# Reiter (vier: schmaler; die Zählung nur, wenn daneben Platz ist)
 	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"], [Codex.KIND_STORY, "GESCHICHTE"], [Codex.KIND_TECH, "TECHNIK"]]  # i18n
-	var tw := 56.0
-	var tx := size.x - 8 - tabs.size() * (tw + 2) - 4 - 56
-	if tx - 70 >= HudStyle.text_width(found) + 4:
+	var tw := TAB_W
+	var tx := _tabs_x(tabs.size())
+	var ty := 4.0
+	var top := 26.0  # Beginn von Liste und Eintrag
+	if tabs_need_own_row():
+		# Schmaler Bildschirm (z. B. Tablet 4:3): Reiter in eine eigene Zeile unter den Titel
+		tw = minf(tw, floorf((size.x - 16.0) / tabs.size()) - 2.0)
+		tx = 8.0
+		ty = 22.0
+		top = 42.0
+	elif tx - 70 >= HudStyle.text_width(found) + 4:
 		HudStyle.text(self, Vector2(70, 14), found, HudStyle.COLOR_DIM)
+	_top = top
 	for t: Array in tabs:
-		var r := Rect2(tx, 4, tw, 16)
+		var r := Rect2(tx, ty, tw, 16)
 		var active: bool = _tab == t[0]
 		HudStyle.button(self, r, Loc.t(t[1]), HudStyle.COLOR_SHIELD if active else HudStyle.COLOR_DIM, active)
 		_hits.append({"rect": r, "tab": t[0]})
@@ -70,9 +92,9 @@ func _draw() -> void:
 	# Liste
 	var ids := _ids()
 	var sel: int = clampi(_selected[_tab], 0, ids.size() - 1)
-	var y := 26.0
+	var y := _top
 	# Viele Story-Fragmente: engere Liste, damit alle auf den Bildschirm passen
-	var item_h := minf(ITEM_H, floorf((size.y - 30.0) / maxf(ids.size(), 1)))
+	var item_h := minf(ITEM_H, floorf((size.y - _top - 4.0) / maxf(ids.size(), 1)))
 	for i in ids.size():
 		var id := ids[i]
 		var known := Codex.is_known(_tab, id)
@@ -84,7 +106,7 @@ func _draw() -> void:
 		_hits.append({"rect": r, "index": i})
 		y += item_h
 	# Eintrag
-	var panel := Rect2(8 + LIST_W + 6, 26, size.x - (8 + LIST_W + 6) - 8, size.y - 26 - 8)
+	var panel := Rect2(8 + LIST_W + 6, _top, size.x - (8 + LIST_W + 6) - 8, size.y - _top - 8)
 	HudStyle.box(self, panel, HudStyle.COLOR_EDGE)
 	if ids.is_empty():
 		return
