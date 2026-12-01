@@ -54,6 +54,8 @@ var selected := -1
 var hint := ""
 ## Antrieb geladen: Ziele sind wählbar. Sonst zeigt die Karte nur, wohin es gehen kann.
 var can_jump := true
+## Kartenaufruf aus einem laufenden Kampf: Ziele gelten als Flucht (Kampf wartet sonst am Knoten).
+var in_flight := false
 ## Schiffssymbol: fliegt von ship_from nach ship_to, ship_t von 0 bis 1.
 var ship_from := 0
 var ship_to := 0
@@ -121,7 +123,7 @@ func node_at(pos: Vector2) -> int:
 
 
 func reachable(id: int) -> bool:
-	return can_jump and run.can_jump_to(id)
+	return can_jump and run.can_jump_to(id, in_flight)
 
 
 func _process(delta: float) -> void:

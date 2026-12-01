@@ -2091,3 +2091,57 @@ func test_medbay_does_not_heal_intruders_but_fire_hurts_them() -> void:
 	state.start_fire(tile)
 	_settle(state, 1.0)
 	check(enemy.hp < 50.0, "Feuer verletzt Enterer nicht")
+
+
+## Fehler: Im Kampf war trotz geladenem Antrieb und Pilot kein Fluchtziel erreichbar.
+func test_flight_target_reachable_during_battle() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	check(run.needs_battle(), "Boss wartet nicht")
+	var target: int = run.node().links[0]
+	check(not run.can_jump_to(target), "Ohne Kampf-Flucht darf der Sprung am Kampfknoten nicht gehen")
+	check(run.can_jump_to(target, true), "Fluchtziel im Kampf nicht erreichbar")
+
+
+## Fehler: Jäger hinter der Front an einem Kampfknoten besiegt, danach wartete der alte Gegner
+## weiter (needs_battle), ohne dass ein Kampf begann: Kein Sprung und kein Notsignal möglich.
+func test_hunter_win_on_battle_node_does_not_block() -> void:
+	var run := RunState.new(3)
+	var target: int = run.node().links[0]
+	run.map.node(target).type = "kampf"
+	run.front = 5.0  # alles hinter der Front
+	check(run.jump_to(target) and run.hunter_battle, "Jäger greifen nicht an")
+	run.finish_battle("sieg")
+	check(not run.needs_battle(), "Nach dem Sieg über die Jäger wartet noch ein Kampf")
+	check(run.can_jump_to(run.node().links[0]), "Nach dem Sieg über die Jäger kein Sprung möglich")
+
+
+## Fehler: Kampf am geschafften Ausgang (z. B. Piraten nach dem Notsignal). Fluchtziele auf der alten
+## Karte gibt es nicht mehr, der Sektorsprung verlangte „kein Kampf“: Flucht war unmöglich.
+func test_flight_from_battle_at_cleared_exit_leaves_sector() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	run.finish_battle("sieg")
+	check(run.sector_cleared, "Boss-Sieg schafft den Sektor nicht")
+	run.pending_battle[run.current] = {}
+	check(run.needs_battle(), "Kampf nach dem Notsignal wartet nicht")
+	check(not run.can_leave_sector(), "Sektorsprung ohne Flucht trotz Kampf möglich")
+	check(run.can_leave_sector(true), "Flucht aus dem Kampf am geschafften Ausgang unmöglich")
+	run.finish_battle("entkommen")
+	var sector := run.sector
+	check(run.leave_sector() and run.sector == sector + 1, "Nach der Flucht kein Sektorsprung")
+	check(not run.fleeing, "Fluchtzustand bleibt im neuen Sektor hängen")
+
+
+## Fehler: Notsignal am geschafften Boss-Ausgang, die Piraten antworten. Gebaut wurde der Gegner nach
+## dem Knotentyp, also kam noch einmal das Boss-Flaggschiff statt eines Piratenkutters.
+func test_distress_battle_at_boss_exit_is_no_boss() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	var boss_name := run.create_enemy().layout.display_name
+	run.finish_battle("sieg")
+	run.fuel = 0
+	check(run.can_send_distress(), "Kein Notsignal am geschafften Ausgang ohne Treibstoff")
+	run.pending_battle[run.current] = {"fuel": 3}  # wie „Piraten antworten“
+	check(run.needs_battle() and not run.is_boss_battle(), "Notsignal-Kampf gilt als Bosskampf")
+	check(run.create_enemy().layout.display_name != boss_name, "Notsignal-Kampf am Ausgang bringt den Boss zurück")
