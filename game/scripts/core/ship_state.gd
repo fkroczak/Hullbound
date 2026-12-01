@@ -128,6 +128,9 @@ var shield_progress := 0.0
 var shield_recharge := SHIELD_RECHARGE
 ## Tempo beim Löschen, Flicken und Reparieren (Gegner: repair_speed aus data/enemies.json).
 var repair_speed := 1.0
+## Faktor auf Hüllenschaden durch Treffer, nur für den laufenden Kampf (Schwierigkeit, gegen die
+## Jäger; siehe RunState.hull_damage_factor). end_combat setzt ihn zurück.
+var hull_damage_factor := 1.0
 var oxygen: Array[float] = []  # je Raum
 var fires: Dictionary = {}  # Kachel -> Stärke (0..1)
 var breaches: Dictionary = {}  # Kachel -> Reparaturfortschritt (0..1)
@@ -346,7 +349,7 @@ func operator_of_system(system: String) -> CrewMember:
 ## das System immer, Feuer und Lecks mit fire_chance und breach_chance des Schiffs.
 ## Liefert den Schaden am System.
 func take_hit(room_idx: int, amount: int, weapon: Weapon = null) -> int:
-	hull = maxi(hull - amount, 0)
+	hull = maxi(hull - roundi(amount * hull_damage_factor), 0)
 	var dealt := 0
 	if room_idx >= 0:
 		var sys: ShipSystem = systems.get(layout.rooms[room_idx].system)
@@ -895,6 +898,7 @@ func remove_weapon_at(idx: int) -> String:
 ## in der Zeit danach) oder eine Reparaturstation hilft.
 func end_combat() -> void:
 	in_combat = false
+	hull_damage_factor = 1.0
 	for weapon in weapons:
 		weapon.charge = 0.0
 		weapon.target = -1

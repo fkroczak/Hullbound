@@ -108,8 +108,11 @@ func save() -> void:
 		SaveGame.save(run)
 
 
-## Bester erreichter Sektor je Modus (Endlos: Punktzahl, Jagd: wie weit man kam).
-func best_score(p_mode: String) -> int:
+## Bester erreichter Sektor je Modus (Endlos: Punktzahl, Jagd: wie weit man kam); mit
+## `difficulty_id` der eigene Rekord dieses Schwierigkeitsgrads (nur Stufen mit own_record).
+func best_score(p_mode: String, difficulty_id := "") -> int:
+	if difficulty_id != "":
+		p_mode = record_key(p_mode, difficulty_id)
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(HIGHSCORE_PATH)) if FileAccess.file_exists(HIGHSCORE_PATH) else null
 	return int((data as Dictionary).get(p_mode, 0)) if data is Dictionary else 0
 
@@ -123,11 +126,23 @@ func record_score(r: RunState) -> void:
 	var score := r.score()
 	if r.mode == RunState.MODE_HUNT and r.result == "geschafft":
 		score = RunState.HUNT_SECTORS + 1  # alle Sektoren geschafft
-	if score > int(data.get(r.mode, 0)):
-		data[r.mode] = score
+	var changed := false
+	var keys := [r.mode]
+	if r.difficulty().get("own_record", false):
+		keys.append(record_key(r.mode, str(r.loadout.get("difficulty", ""))))  # eigener Rekord (Wahnsinn)
+	for key: String in keys:
+		if score > int(data.get(key, 0)):
+			data[key] = score
+			changed = true
+	if changed:
 		var f := FileAccess.open(HIGHSCORE_PATH, FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(data))
+
+
+## Schlüssel in user://highscore.json für den eigenen Rekord eines Schwierigkeitsgrads.
+static func record_key(p_mode: String, difficulty_id: String) -> String:
+	return "%s_%s" % [p_mode, difficulty_id]
 
 
 func to_title() -> void:

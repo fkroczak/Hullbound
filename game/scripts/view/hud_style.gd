@@ -13,6 +13,8 @@ const COLOR_OFF := Color("#2A2F3A")
 const COLOR_OK := Color("#5DCAA5")
 const COLOR_WARN := Color("#FAC775")
 const COLOR_BAD := Color("#E24B4A")
+## Höchster Schwierigkeitsgrad (Wahnsinn).
+const COLOR_INSANE := Color("#B57BEB")
 const COLOR_FUEL := Color("#EF9F27")
 const COLOR_SCRAP := Color("#A9B0BB")
 const COLOR_SHIELD := Color("#85B7EB")
@@ -27,6 +29,11 @@ static func font() -> Font:
 static func box(ci: CanvasItem, rect: Rect2, edge := COLOR_EDGE, fill := COLOR_BG) -> void:
 	ci.draw_rect(rect, fill)
 	ci.draw_rect(rect.grow(-0.5), edge, false, 1.0)
+
+
+## Faktor als kurzer Text: 2.0 -> "2", 1.5 -> "1.5".
+static func factor(x: float) -> String:
+	return str(roundi(x)) if is_equal_approx(x, roundf(x)) else str(snappedf(x, 0.1))
 
 
 static func text(ci: CanvasItem, pos: Vector2, value: String, color := COLOR_TEXT, width := -1.0, size := FONT_SIZE) -> void:

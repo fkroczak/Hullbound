@@ -341,38 +341,78 @@ func _draw_perks(c: Rect2) -> void:
 
 func _draw_difficulty(c: Rect2) -> void:
 	var ids := Loadout.difficulty_ids()
-	var gap := 6.0
-	var cw := floorf((c.size.x - gap * (ids.size() - 1)) / ids.size())
-	var colors := [HudStyle.COLOR_OK, HudStyle.COLOR_WARN, HudStyle.COLOR_BAD]
+	var y := c.position.y
 	for i in ids.size():
 		var id := ids[i]
 		var d := Loadout.difficulty(id)
 		var chosen: bool = cfg.difficulty == id
-		var color: Color = colors[mini(i, colors.size() - 1)]
-		var r := Rect2(c.position.x + i * (cw + gap), c.position.y, cw, c.size.y - 4)
-		HudStyle.box(self, r, color if chosen else HudStyle.COLOR_EDGE, Color(color, 0.12) if chosen else HudStyle.COLOR_BG)
-		var x := r.position.x + 6
-		var w := r.size.x - 12
-		var y := r.position.y + 14
-		HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("name", id))), color, -1, 11)
-		y += 12
-		HudStyle.text(self, Vector2(x, y), Loc.t("%d Startpunkte") % int(d.get("points", 0)), HudStyle.COLOR_GOLD)
-		y += 12
-		var lines: Array[String] = []
-		if int(d.get("enemy_hull", 0)) != 0:
-			lines.append(Loc.t("Gegnerhülle %+d") % int(d.enemy_hull))
-		if int(d.get("enemy_depth", 0)) != 0:
-			lines.append(Loc.t("Gegnerstufe %+d") % int(d.enemy_depth))
-		if not is_equal_approx(float(d.get("scrap_gain", 1.0)), 1.0):
-			lines.append(Loc.t("Rohstoffe %+d %%") % roundi((float(d.scrap_gain) - 1.0) * 100.0))
-		if int(d.get("start_fuel", 0)) != 0:
-			lines.append(Loc.t("Treibstoff %+d") % int(d.start_fuel))
-		for l in lines:
-			HudStyle.text(self, Vector2(x, y), l, HudStyle.COLOR_SHIELD, w)
-			y += 10
-		y += 4
-		HudStyle.paragraph(self, Vector2(x, y), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
+		var color := _difficulty_color(i, ids.size())
+		var r := Rect2(c.position.x, y, LIST_W, ROW_H - 2)
+		HudStyle.box(self, r, color if chosen else HudStyle.COLOR_EDGE, Color(color, 0.18) if chosen else HudStyle.COLOR_BG)
+		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(3, r.size.y - 6)), color)
+		HudStyle.text(self, r.position + Vector2(10, 10), Loc.t(str(d.get("name", id))), color if chosen else COLOR_NAME, r.size.x - 34)
+		var pts := _points(int(d.get("points", 0)))
+		HudStyle.text(self, Vector2(r.end.x - 4 - HudStyle.text_width(pts), r.position.y + 10), pts, HudStyle.COLOR_GOLD)
 		_hit(r, "difficulty", id)
+		y += ROW_H
+	y += 6
+	HudStyle.paragraph(self, Vector2(c.position.x, y + 4), Loc.t("Gilt für den ganzen Run: normale Gegner, Jäger und Boss."), LIST_W, HudStyle.COLOR_DIM)
+	# Detail zur gewählten Stufe
+	var index := maxi(ids.find(str(cfg.difficulty)), 0)
+	var d := Loadout.difficulty(ids[index]) if not ids.is_empty() else {}
+	var color := _difficulty_color(index, ids.size())
+	var panel := Rect2(c.position.x + LIST_W + 6, c.position.y, c.size.x - LIST_W - 6, c.size.y)
+	HudStyle.box(self, panel, color)
+	var x := panel.position.x + 7
+	var w := panel.size.x - 14
+	y = panel.position.y + 14
+	HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("name", ""))), color, -1, 11)
+	var budget := Loc.t("%d Startpunkte") % int(d.get("points", 0))
+	HudStyle.text(self, Vector2(panel.end.x - 7 - HudStyle.text_width(budget), y), budget, HudStyle.COLOR_GOLD)
+	y += 12
+	y += HudStyle.paragraph(self, Vector2(x, y), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT) + 4
+	var lines := difficulty_lines(d)
+	if lines.is_empty():
+		lines.append(Loc.t("Grundwerte ohne Auf- oder Abschläge"))
+	var col_w := floorf((w - 6) / 2.0)
+	var rows := ceili(lines.size() / 2.0)
+	for i in lines.size():
+		var lx := x + (col_w + 6) * (i / rows)
+		HudStyle.text(self, Vector2(lx, y + (i % rows) * 10), lines[i], HudStyle.COLOR_SHIELD, col_w)
+
+
+## Farbe der n-ten Stufe: grün, blau, gelb, rot, die höchste lila.
+func _difficulty_color(i: int, count: int) -> Color:
+	if i == count - 1 and count >= 4:
+		return HudStyle.COLOR_INSANE
+	var colors := [HudStyle.COLOR_OK, HudStyle.COLOR_SHIELD, HudStyle.COLOR_WARN, HudStyle.COLOR_BAD]
+	return colors[mini(i, colors.size() - 1)]
+
+
+## Kurze Zeilen mit den Abweichungen einer Stufe von den Grundwerten.
+static func difficulty_lines(d: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if int(d.get("enemy_hull", 0)) != 0:
+		lines.append(Loc.t("Gegnerhülle %+d") % int(d.enemy_hull))
+	if int(d.get("enemy_depth", 0)) != 0:
+		lines.append(Loc.t("Gegnerstufe %+d") % int(d.enemy_depth))
+	if not is_equal_approx(float(d.get("scrap_gain", 1.0)), 1.0):
+		lines.append(Loc.t("Rohstoffe %+d %%") % roundi((float(d.scrap_gain) - 1.0) * 100.0))
+	if int(d.get("start_fuel", 0)) != 0:
+		lines.append(Loc.t("Treibstoff %+d") % int(d.start_fuel))
+	if not is_equal_approx(float(d.get("enemy_repair_speed", 1.0)), 1.0):
+		lines.append(Loc.t("Gegner reparieren %+d %%") % roundi((float(d.enemy_repair_speed) - 1.0) * 100.0))
+	if not is_equal_approx(float(d.get("front_step", RunState.FRONT_STEP)), RunState.FRONT_STEP):
+		lines.append(Loc.t("Jägerfront %+d %% Tempo") % roundi((float(d.front_step) / RunState.FRONT_STEP - 1.0) * 100.0))
+	if not is_equal_approx(float(d.get("price_factor", 1.0)), 1.0):
+		lines.append(Loc.t("Preise %+d %%") % roundi((float(d.price_factor) - 1.0) * 100.0))
+	if int(d.get("boss_shield_bonus", 0)) != 0:
+		lines.append(Loc.t("Bosse: Schildschicht +%d") % ceili(int(d.boss_shield_bonus) / 2.0))
+	if not is_equal_approx(float(d.get("hunter_damage", 1.0)), 1.0):
+		lines.append(Loc.t("Jäger: Hüllenschaden ×%s") % HudStyle.factor(float(d.hunter_damage)))
+	if d.get("own_record", false):
+		lines.append(Loc.t("Eigener Rekord"))
+	return lines
 
 
 # --- Eingabe ---

@@ -236,6 +236,16 @@ func _draw_card(rect: Rect2, m: Dictionary) -> void:
 	if best > 0:
 		var record := (Loc.t("Rekord: Sektor %d") % best) if not (m.id == RunState.MODE_HUNT and best > RunState.HUNT_SECTORS) else Loc.t("Rekord: alle Sektoren geschafft")
 		HudStyle.text(self, Vector2(rect.position.x + 6, y), record, HudStyle.COLOR_GOLD)
+		y += 11
+	for diff_id in Loadout.difficulty_ids():
+		var d := Loadout.difficulty(diff_id)
+		var own := Game.best_score(m.id, diff_id) if d.get("own_record", false) else 0
+		if own > 0:
+			var name := Loc.t(str(d.get("name", diff_id)))
+			var line := (Loc.t("%s: Sektor %d") % [name, own]) if not (m.id == RunState.MODE_HUNT and own > RunState.HUNT_SECTORS) \
+				else Loc.t("%s: alle Sektoren geschafft") % name
+			HudStyle.text(self, Vector2(rect.position.x + 6, y), line, HudStyle.COLOR_INSANE)
+			y += 11
 	var saved := SaveGame.summary(m.id)
 	var bw := rect.size.x - 12
 	var by := rect.end.y - 22

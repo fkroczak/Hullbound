@@ -31,8 +31,10 @@ extends RefCounted
 ## (`bot_stock`) und Module im Händlerangebot; ältere Stände haben keine Module.
 ## Version 8: Run-Protokoll (`log`, siehe RunLog); ältere Stände beginnen ein neues, als `partial`
 ## markiertes Protokoll ab dem geladenen Stand.
+## Version 9: fünf Schwierigkeitsgrade. Das alte Normal heißt jetzt Schwer, das alte Schwer Sehr schwer;
+## ältere Stände werden umbenannt, damit sich ein laufender Run nicht ändert.
 
-const VERSION := 8
+const VERSION := 9
 const PATH := "user://savegame.json"
 const BACKUP := "user://savegame.bak.json"
 const TEMP := "user://savegame.tmp"
@@ -147,6 +149,12 @@ static func _migrate(data: Dictionary) -> Dictionary:
 	# v5 -> v6: nichts umzurechnen; loadout fehlt und gilt als Standardstart.
 	# v6 -> v7: nichts umzurechnen; ohne module_rooms keine Module, Händlermodule werden nachgetragen.
 	# v7 -> v8: nichts umzurechnen; ohne log beginnt in from_dict ein neues Protokoll (partial).
+	if v < 9:
+		# v8 -> v9: alte Stufen auf die neuen Namen (ohne loadout war es der Standardstart, also das alte Normal).
+		var cfg: Dictionary = r.get("loadout", {}) if r.get("loadout") is Dictionary else {}
+		var old := str(cfg.get("difficulty", "normal"))
+		cfg["difficulty"] = {"normal": "schwer", "schwer": "sehr_schwer"}.get(old, old)
+		r["loadout"] = cfg
 	data.version = VERSION
 	data["run"] = r
 	return data

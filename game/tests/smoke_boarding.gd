@@ -13,7 +13,7 @@ var step := 0
 func _initialize() -> void:
 	Engine.time_scale = 4.0
 	var game: Node = root.get_node("Game")
-	game.run = RunState.new(4711)
+	game.run = RunState.new(4711, RunState.MODE_HUNT, {"difficulty": "schwer"})  # Grundwerte
 	var run: RunState = game.run
 	run.ship.get_system("reaktor").capacity = 14
 	run.ship.install_module("teleporter", 2)

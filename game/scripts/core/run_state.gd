@@ -39,7 +39,9 @@ extends RefCounted
 ##
 ## Startausrüstung (`loadout`, siehe Loadout und data/loadout.json): Schiffsvariante, Schwierigkeit,
 ## Crew, Waffen und Perks werden beim Start gewählt. Die Schwierigkeit verändert Gegnerhülle und
-## Gegnerstufe, die Rohstoffe aus Beute und Ereignissen und den Start-Treibstoff.
+## Gegnerstufe, die Rohstoffe aus Beute und Ereignissen und den Start-Treibstoff; auf den höchsten
+## Stufen auch das Reparaturtempo der Gegner, das Vorrücken der Jägerfront, die Preise bei Händler
+## und Reparaturstation, die Schilde der Bosse und den Hüllenschaden gegen die Jäger.
 ##
 ## Dialoge: `dialog` ist leer oder {title, text, scene, choices: [{text, enabled, special}]}.
 ## Die Darstellung zeigt ihn an und ruft `choose(index)` auf. Solange ein Dialog offen ist,
@@ -59,7 +61,8 @@ const FINALE_EVENT := "finale"
 ## Jagd: so viele Sprünge, bis die Front den Ausgang erreicht, und so viele Sektoren bis zum Ziel.
 const HUNT_JUMPS := 10
 const HUNT_SECTORS := 4
-## Lage der Jägerfront (x auf der Karte, 0..1) am Sektorstart und ihr Vorrücken je Sprung.
+## Lage der Jägerfront (x auf der Karte, 0..1) am Sektorstart und ihr Vorrücken je Sprung
+## (Standard; die Schwierigkeit kann es ändern, siehe front_step()).
 const FRONT_START := -0.12
 const FRONT_STEP := 0.1
 ## Wellenform der Front (Ausschlag in x).
@@ -159,6 +162,26 @@ func difficulty() -> Dictionary:
 ## Faktor auf Rohstoffe aus Beute und Ereignissen (Run-Regel mal Schwierigkeit).
 func scrap_gain() -> float:
 	return float(rules.get("scrap_gain", 1.0)) * float(difficulty().get("scrap_gain", 1.0))
+
+
+## Vorrücken der Jägerfront je Sprung.
+func front_step() -> float:
+	return float(difficulty().get("front_step", FRONT_STEP))
+
+
+## Faktor auf Preise bei Händler und Reparaturstation.
+func price_factor() -> float:
+	return float(difficulty().get("price_factor", 1.0))
+
+
+## Faktor auf den Hüllenschaden am eigenen Schiff im aktuellen Kampf (gegen die Jäger je nach Schwierigkeit).
+func hull_damage_factor() -> float:
+	return float(difficulty().get("hunter_damage", 1.0)) if hunter_battle else 1.0
+
+
+## Sprünge, bis die Front den Ausgang erreicht (bei schnellerer Front weniger als HUNT_JUMPS).
+func hunt_jumps() -> int:
+	return ceili(HUNT_JUMPS * FRONT_STEP / front_step() - 0.001)
 
 
 ## Neue Karte für den aktuellen Sektor; Schiff, Crew und Ressourcen bleiben.
@@ -316,7 +339,7 @@ func jumps_until_overrun(id: int) -> int:
 	if mode != MODE_HUNT:
 		return -1
 	for k in 30:
-		if is_overrun(id, front + k * FRONT_STEP):
+		if is_overrun(id, front + k * front_step()):
 			return k
 	return -1
 
@@ -349,7 +372,7 @@ func jump_to(id: int) -> bool:
 	total_jumps += 1
 	_expire_quests(id)
 	if mode == MODE_HUNT:
-		front += FRONT_STEP
+		front += front_step()
 		_drop_overrun_quests()
 	var first_visit := not visited.has(id)
 	visited[id] = true
@@ -487,7 +510,7 @@ func send_distress() -> bool:
 		return false
 	run_log.note("distress", true)
 	if mode == MODE_HUNT:
-		front += FRONT_STEP
+		front += front_step()
 		_drop_overrun_quests()
 		if is_overrun(current):
 			hunter_battle = true
@@ -716,7 +739,12 @@ func _discount() -> float:
 
 
 func _price(base: int) -> int:
-	return maxi(1, roundi(base * (1.0 - _discount())))
+	return maxi(1, roundi(base * (1.0 - _discount()) * price_factor()))
+
+
+## Preis an der Reparaturstation (nur Schwierigkeit, kein Gildenrabatt).
+func _repair_price(base: int) -> int:
+	return maxi(1, roundi(base * price_factor()))
 
 
 func _shop_offers() -> Array[Dictionary]:
@@ -1116,10 +1144,10 @@ func _repair_offers() -> Array[Dictionary]:
 	if flags.has("kolonie_dank"):
 		offers.append({"text": Loc.t("[Kolonie] Komplettreparatur auf Kosten der Gilde"), "cost": {}, "hull_full": true, "systems": true,
 			"special": true, "flag_used": "kolonie_dank", "useful": missing > 0 or broken})
-	offers.append({"text": Loc.t("Komplettreparatur"), "cost": {"scrap": maxi(1, missing * int(r.get("price_per_hull", 1)) + _systems_price())},
+	offers.append({"text": Loc.t("Komplettreparatur"), "cost": {"scrap": _repair_price(missing * int(r.get("price_per_hull", 1)) + _systems_price())},
 		"hull_full": true, "systems": true, "useful": missing > 0 or broken})
-	offers.append({"text": Loc.t("Systeme und Lecks instand setzen"), "cost": {"scrap": maxi(1, _systems_price())}, "systems": true, "useful": broken})
-	offers.append({"text": Loc.t("Hülle +%d") % mini(int(r.get("patch_amount", 5)), missing), "cost": {"scrap": int(r.get("patch_price", 5))},
+	offers.append({"text": Loc.t("Systeme und Lecks instand setzen"), "cost": {"scrap": _repair_price(_systems_price())}, "systems": true, "useful": broken})
+	offers.append({"text": Loc.t("Hülle +%d") % mini(int(r.get("patch_amount", 5)), missing), "cost": {"scrap": _repair_price(int(r.get("patch_price", 5)))},
 		"hull": int(r.get("patch_amount", 5)), "useful": missing > 0})
 	offers.append({"text": Loc.t("Hülle +%d gegen Treibstoff") % mini(int(r.get("hull_per_fuel", 4)), missing), "cost": {"fuel": 1},
 		"hull": int(r.get("hull_per_fuel", 4)), "useful": missing > 0})
@@ -1256,7 +1284,7 @@ func _apply(effects: Dictionary) -> Array[String]:
 	if effects.has("quest"):
 		parts.append(_start_quest(str(effects.quest)))
 	if effects.get("land", false) and mode == MODE_HUNT:
-		front += FRONT_STEP
+		front += front_step()
 		_drop_overrun_quests()
 		parts.append(Loc.t("Die Jäger rücken einen Sprung vor"))
 	if effects.get("land", false):
@@ -1310,7 +1338,7 @@ func enemy_spec(id := -1) -> Dictionary:
 	var per_sector := (sector - 1) * int(_enemy_table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0))
 	if id == current and hunter_battle:
 		var hunter: Dictionary = _enemy_table.get("hunter", {})
-		var extra := maxi(jumps - HUNT_JUMPS, 0) * int(hunter.get("hull_per_late_jump", 0))
+		var extra := maxi(jumps - hunt_jumps(), 0) * int(hunter.get("hull_per_late_jump", 0))
 		var armed: bool = sector >= int(hunter.get("weapons_from_sector", 99))
 		return {
 			"ship": SHIPS_DIR % hunter.get("ship", "jaeger_fregatte"),
@@ -1331,7 +1359,7 @@ func enemy_spec(id := -1) -> Dictionary:
 			"name": boss.get("name", ""),
 			"hull_bonus": int(boss.get("hull_bonus", 0)) + above * int(table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
 			"weapons": boss.get("weapons", []),
-			"shield_bonus": int(boss.get("shield_bonus", 0)) + cycles * int(table.get("shield_per_cycle", 0)),
+			"shield_bonus": int(boss.get("shield_bonus", 0)) + cycles * int(table.get("shield_per_cycle", 0)) + int(difficulty().get("boss_shield_bonus", 0)),
 			"boarding": _boarding_spec(str(boss.get("ship", "")), 0, true, false),
 			"boss": boss,
 		}
@@ -1415,7 +1443,7 @@ func create_enemy(id := -1) -> ShipState:
 	var enemy := ShipState.new(layout)
 	enemy.max_hull += spec.hull_bonus
 	enemy.hull = enemy.max_hull
-	enemy.repair_speed = float(_enemy_table.get("repair_speed", 1.0))
+	enemy.repair_speed = float(_enemy_table.get("repair_speed", 1.0)) * float(difficulty().get("enemy_repair_speed", 1.0))
 	_arm_enemy(enemy, spec.get("weapons", []), int(spec.get("shield_bonus", 0)))
 	var crew_rng := RandomNumberGenerator.new()
 	crew_rng.seed = hash([seed_value, sector, id, hunter_battle, "crew"])
