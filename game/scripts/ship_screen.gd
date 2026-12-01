@@ -341,6 +341,7 @@ func _start_battle() -> void:
 	Game.can_save = false
 	enemy = run.create_enemy()
 	battle = Battle.new(state, enemy)
+	state.hull_damage_factor = run.hull_damage_factor()
 	battle.enemy_may_flee = not run.hunter_battle and not run.is_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
@@ -355,7 +356,10 @@ func _start_battle() -> void:
 	Sfx.play("warp_in", -3.0, 0.85)
 	if run.hunter_battle:
 		Sfx.play("alarm")
-		_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s!") % who, 3.0)
+		if state.hull_damage_factor > 1.0:
+			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s! Hüllenschaden ×%s") % [who, HudStyle.factor(state.hull_damage_factor)], 4.0)
+		else:
+			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s!") % who, 3.0)
 	else:
 		_show_hint(Loc.t("Feindkontakt: %s") % who, 3.0)
 	# Gegner springt herein: Blase fällt zusammen, Schiff gleitet von rechts an seinen Platz

@@ -206,7 +206,7 @@ func _draw_front() -> void:
 		var x := _map_x(run.front_at(my))
 		poly.append(Vector2(maxf(x, 0.0), y))
 		line.append(Vector2(x, y))
-		next.append(Vector2(_map_x(run.front_at(my, run.front + RunState.FRONT_STEP)), y))
+		next.append(Vector2(_map_x(run.front_at(my, run.front + run.front_step())), y))
 	poly.append(Vector2(0, bottom))
 	if _map_x(run.front + RunState.FRONT_WAVE) > 0.0:
 		draw_colored_polygon(poly, Color(COLOR_FRONT, 0.85))

@@ -27,8 +27,10 @@ extends RefCounted
 ## beim nächsten Besuch des Händlers nachgewürfelt.
 ## Version 6: Startausrüstung (`loadout`: Schiffsvariante, Schwierigkeit …); ältere Stände sind
 ## der Standardstart (Frachter, Normal).
+## Version 7: fünf Schwierigkeitsgrade. Das alte Normal heißt jetzt Schwer, das alte Schwer Sehr schwer;
+## ältere Stände werden umbenannt, damit sich ein laufender Run nicht ändert.
 
-const VERSION := 6
+const VERSION := 7
 const PATH := "user://savegame.json"
 const BACKUP := "user://savegame.bak.json"
 const TEMP := "user://savegame.tmp"
@@ -141,6 +143,12 @@ static func _migrate(data: Dictionary) -> Dictionary:
 	# v3 -> v4: nichts umzurechnen; quests fehlt und startet leer.
 	# v4 -> v5: nichts umzurechnen; ohne battery_room keine Batterie, Händlerperks werden nachgetragen.
 	# v5 -> v6: nichts umzurechnen; loadout fehlt und gilt als Standardstart.
+	if v < 7:
+		# v6 -> v7: alte Stufen auf die neuen Namen (ohne loadout war es der Standardstart, also das alte Normal).
+		var cfg: Dictionary = r.get("loadout", {}) if r.get("loadout") is Dictionary else {}
+		var old := str(cfg.get("difficulty", "normal"))
+		cfg["difficulty"] = {"normal": "schwer", "schwer": "sehr_schwer"}.get(old, old)
+		r["loadout"] = cfg
 	data.version = VERSION
 	data["run"] = r
 	return data

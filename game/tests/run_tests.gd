@@ -4,6 +4,8 @@ extends SceneTree
 ## Jede Methode, die mit test_ beginnt, wird ausgeführt. Exit-Code 1 bei Fehlern.
 
 const LAYOUT_PATH := "res://data/ships/mensch_frachter.json"
+## Startauswahl ohne Auf- und Abschläge der Schwierigkeit (Schwer = Grundwerte), für Tests der Grundregeln.
+const BASE := {"difficulty": "schwer"}
 
 var _failures := 0
 var _current := ""
@@ -786,7 +788,7 @@ func test_energy_setting_survives_jump() -> void:
 
 
 func test_enemy_stages_follow_progress() -> void:
-	var run := RunState.new(9)
+	var run := RunState.new(9, RunState.MODE_HUNT, BASE)
 	for n in run.map.nodes:
 		if n.column <= 3 and n.type != "start":
 			var spec := run.enemy_spec(n.id)
@@ -1492,7 +1494,7 @@ func test_save_keeps_refit() -> void:
 
 
 func test_scrap_gain_from_loot_and_events() -> void:
-	var run := RunState.new(5)
+	var run := RunState.new(5, RunState.MODE_HUNT, BASE)
 	check(is_equal_approx(float(run.rules.get("scrap_gain", 1.0)), 1.15), "scrap_gain ist nicht 1,15")
 	var scrap := run.scrap
 	run._apply({"scrap": 12})
@@ -1667,18 +1669,18 @@ func test_loadout_empty_is_classic_start() -> void:
 	check(run.ship.weapons.all(func(w: Weapon) -> bool: return w.powered), "Standardstart: Waffen ohne Energie")
 	var names := run.ship.crew.map(func(m: CrewMember) -> String: return m.display_name)
 	check(names == ["Mara Voss", "Jonas Reil", "Ilka Brandt"], "Standardstart: Crew falsch: %s" % [names])
-	check(run.scrap == 10 and run.fuel == 6, "Standardstart: Rohstoffe oder Treibstoff falsch")
+	check(run.scrap == 10 and run.fuel == 6 + 1, "Standardstart (Normal): Rohstoffe oder Treibstoff falsch")
 	check(run.loadout.ship == "frachter" and run.loadout.difficulty == "normal", "Standardstart: Auswahl falsch")
 
 
 func test_loadout_points_rules() -> void:
 	var cfg := Loadout.default_config()
-	check(Loadout.cost(cfg) == 11 and Loadout.budget(cfg) == 14, "Standardauswahl kostet nicht 11 von 14: %d" % Loadout.cost(cfg))
+	check(Loadout.cost(cfg) == 11 and Loadout.budget(cfg) == 15, "Standardauswahl kostet nicht 11 von 15: %d" % Loadout.cost(cfg))
 	check(Loadout.is_valid(cfg, false), "Standardauswahl ungültig: %s" % [Loadout.problems(cfg, false)])
 	cfg.perks = ["panzerung", "brandschutz"]
-	check(Loadout.remaining(cfg) == -2 and not Loadout.is_valid(cfg, false), "Überzogenes Budget wird nicht erkannt")
-	cfg.difficulty = "schwer"
-	check(Loadout.is_valid(cfg, false), "Schwer: 17 Punkte reichen nicht")
+	check(Loadout.remaining(cfg) == -1 and not Loadout.is_valid(cfg, false), "Überzogenes Budget wird nicht erkannt: %d" % Loadout.remaining(cfg))
+	cfg.difficulty = "sehr_schwer"
+	check(Loadout.is_valid(cfg, false), "Sehr schwer: 17 Punkte reichen nicht")
 	cfg.perks = ["panzerung", "brandschutz", "zielcomputer"]
 	check(not Loadout.is_valid(cfg, false), "Mehr als 2 Perks erlaubt")
 	cfg.perks = []
@@ -1708,7 +1710,7 @@ func test_loadout_every_ship_fits_normal_budget() -> void:
 
 
 func test_loadout_variant_crew_and_perks() -> void:
-	var cfg := Loadout.default_config("kanone", "schwer")
+	var cfg := Loadout.default_config("kanone", "sehr_schwer")
 	cfg.crew = ["mensch", "ormok", "androide"]
 	cfg.perks = ["panzerung"]
 	var run := RunState.new(5, RunState.MODE_HUNT, cfg)
@@ -1723,36 +1725,96 @@ func test_loadout_variant_crew_and_perks() -> void:
 		names[m.display_name] = true
 	check(names.size() == 4, "Crew-Namen doppelt")
 	check(s.has_perk("panzerung"), "Perk aus der Startauswahl fehlt")
-	check(run.fuel == 5, "Schwer: Treibstoff nicht 6 - 1")
+	check(run.fuel == 5, "Sehr schwer: Treibstoff nicht 6 - 1")
 	check(run.scrap == 10 + Loadout.leftover_scrap(cfg), "Übrige Punkte werden nicht zu Rohstoffen")
 	check(run.system_upgrade_price("reaktor") == 10, "Ausbaupreis zählt nicht ab dem Start der Variante")
 
 
 func test_difficulty_changes_enemies_and_loot() -> void:
-	var normal := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config())
-	var hard := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
+	check(Loadout.difficulty_ids() == ["leicht", "normal", "schwer", "sehr_schwer", "wahnsinn"], "Reihenfolge der Schwierigkeitsgrade falsch")
+	var base := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
+	var hard := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "sehr_schwer"))
+	var normal := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "normal"))
 	var easy := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "leicht"))
-	for n: Dictionary in normal.map.nodes:
+	for n: Dictionary in base.map.nodes:
 		if n.type == "kampf" or n.type == "boss":
-			var a: int = normal.enemy_spec(n.id).hull_bonus
-			# Die Gegnerstufe verschiebt sich mit, darum mindestens ±3 (spätere Stufen bringen mehr Hülle)
-			check(hard.enemy_spec(n.id).hull_bonus >= a + 3 and easy.enemy_spec(n.id).hull_bonus <= a - 3, "Gegnerhülle folgt nicht der Schwierigkeit")
-	check(hard._depth(5) == normal._depth(5) + 2 and easy._depth(1) == 0, "Gegnerstufe folgt nicht der Schwierigkeit")
-	check(is_equal_approx(easy.scrap_gain(), 1.15 * 1.2) and is_equal_approx(hard.scrap_gain(), 1.15 * 0.85), "Beute-Faktor falsch")
-	check(easy.fuel == 8, "Leicht: Treibstoff nicht 6 + 2")
+			var a: int = base.enemy_spec(n.id).hull_bonus
+			# Die Gegnerstufe verschiebt sich mit (spätere Stufen bringen mehr Hülle)
+			check(hard.enemy_spec(n.id).hull_bonus >= a + 3, "Sehr schwer: Gegnerhülle nicht höher")
+			check(normal.enemy_spec(n.id).hull_bonus <= a - 2 and easy.enemy_spec(n.id).hull_bonus <= a - 5, "Normal/Leicht: Gegnerhülle nicht niedriger")
+	check(hard._depth(5) == base._depth(5) + 2 and normal._depth(5) == base._depth(5) - 1 and easy._depth(1) == 0, "Gegnerstufe folgt nicht der Schwierigkeit")
+	check(is_equal_approx(easy.scrap_gain(), 1.15 * 1.3) and is_equal_approx(hard.scrap_gain(), 1.15 * 0.85), "Beute-Faktor falsch")
+	check(easy.fuel == 9 and normal.fuel == 7 and base.fuel == 6, "Start-Treibstoff folgt nicht der Schwierigkeit")
+	check(is_equal_approx(normal.create_enemy().repair_speed, 0.9 * 0.8), "Normal: Gegner reparieren nicht langsamer")
+
+
+func test_insane_difficulty() -> void:
+	var base := RunState.new(31, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
+	var mad := RunState.new(31, RunState.MODE_HUNT, Loadout.default_config("frachter", "wahnsinn"))
+	check(Loadout.budget(mad.loadout) == 12 and Loadout.is_valid(Loadout.default_config("frachter", "wahnsinn"), false), "Wahnsinn: Frachter passt nicht ins Budget")
+	check(mad.fuel == 4 and is_equal_approx(mad.scrap_gain(), 1.15 * 0.7), "Wahnsinn: Treibstoff oder Beute falsch")
+	check(is_equal_approx(mad.create_enemy().repair_speed, 0.9 * 1.2), "Wahnsinn: Gegner reparieren nicht schneller")
+	# Front: 0,12 statt 0,1 je Sprung, erreicht den Ausgang also früher
+	check(is_equal_approx(mad.front_step(), 0.12) and is_equal_approx(base.front_step(), RunState.FRONT_STEP), "Frontschritt falsch")
+	check(mad.hunt_jumps() == 9 and base.hunt_jumps() == RunState.HUNT_JUMPS, "Sprünge bis zum Ausgang: %d" % mad.hunt_jumps())
+	var exit := mad.map.exit_id()
+	check(mad.jumps_until_overrun(exit) <= base.jumps_until_overrun(exit), "Front erreicht den Ausgang nicht früher")
+	var to: int = mad.node().links[0]
+	mad.jump_to(to)
+	check(is_equal_approx(mad.front, RunState.FRONT_START + 0.12), "Front rückt nicht um 0,12 vor")
+	# Preise +25 %
+	check(mad.shop_price(20) == 25 and base.shop_price(20) == 20, "Händlerpreise folgen nicht der Schwierigkeit")
+	check(mad._repair_price(8) == 10, "Reparaturpreise folgen nicht der Schwierigkeit")
+	# Boss rüstet einen Sektor früher auf: In Sektor 3 schon der Torpedo
+	mad.sector = 3
+	base.sector = 3
+	var boss: Dictionary = mad.enemy_spec(mad.map.exit_id())
+	check(boss.weapons.has("torpedo") and boss.shield_bonus == 2, "Wahnsinn: Boss in Sektor 3 nicht voll aufgerüstet: %s" % boss)
+	check(not base.enemy_spec(base.map.exit_id()).weapons.has("torpedo"), "Schwer: Boss in Sektor 3 schon mit Torpedo")
+	# Doppelter Hüllenschaden nur gegen die Jäger
+	check(is_equal_approx(mad.hull_damage_factor(), 1.0), "Hüllenschaden ohne Jäger erhöht")
+	mad.hunter_battle = true
+	check(is_equal_approx(mad.hull_damage_factor(), 2.0) and is_equal_approx(base.hull_damage_factor(), 1.0), "Jäger: Hüllenschaden nicht doppelt")
+	var ship := mad.ship
+	ship.hull_damage_factor = mad.hull_damage_factor()
+	var hull := ship.hull
+	ship.take_hit(-1, 2)
+	check(ship.hull == hull - 4, "Treffer der Jäger zieht nicht doppelt ab: %d" % (hull - ship.hull))
+	ship.end_combat()
+	hull = ship.hull
+	ship.take_hit(-1, 2)
+	check(ship.hull == hull - 2, "Faktor bleibt nach dem Kampf bestehen")
+
+
+func test_old_difficulty_names_are_migrated() -> void:
+	_save_paths()
+	for pair in [["normal", "schwer"], ["schwer", "sehr_schwer"], ["leicht", "leicht"], ["", "schwer"]]:
+		var run := RunState.new(9, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
+		var data := SaveGame.to_dict(run)
+		data.version = 6
+		if pair[0] == "":
+			data.run.erase("loadout")  # vor Version 6: Standardstart
+		else:
+			data.run.loadout.difficulty = pair[0]
+		var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(JSON.from_native(data)))
+		f.close()
+		var loaded := SaveGame.load_run()
+		check(loaded != null and loaded.loadout.difficulty == pair[1], "Altes %s wird nicht zu %s" % pair)
+	SaveGame.clear()
 
 
 func test_loadout_survives_save_and_load() -> void:
 	SaveGame.path = "user://test_savegame.json"
 	SaveGame.backup = "user://test_savegame.bak.json"
-	var cfg := Loadout.default_config("bergung", "schwer")
+	var cfg := Loadout.default_config("bergung", "wahnsinn")
 	var run := RunState.new(9, RunState.MODE_HUNT, cfg)
 	check(run.ship.get_system("reaktor").capacity == 7 and run.ship.max_hull == 34, "Bergungsfrachter: Werte falsch")
 	check(SaveGame.save(run), "Speichern scheitert")
 	var loaded := SaveGame.load_run(RunState.MODE_HUNT)
 	check(loaded != null, "Laden scheitert")
 	if loaded:
-		check(loaded.loadout.ship == "bergung" and loaded.loadout.difficulty == "schwer", "Auswahl nicht gespeichert")
+		check(loaded.loadout.ship == "bergung" and loaded.loadout.difficulty == "wahnsinn", "Auswahl nicht gespeichert")
 		check(loaded.ship.get_system("reaktor").capacity == 7, "Reaktor der Variante nach dem Laden falsch")
 		check(loaded.ship.layout.stats.get("tint", "") == "#e8d8b0", "Farbe der Variante nach dem Laden weg")
 		check(loaded.scrap == run.scrap, "Rohstoffe nach dem Laden falsch")
@@ -1779,7 +1841,7 @@ func test_piercing_weapons_pass_shields() -> void:
 
 
 func test_enemies_get_stronger_deep_in_the_universe() -> void:
-	var run := RunState.new(12, RunState.MODE_ENDLESS)
+	var run := RunState.new(12, RunState.MODE_ENDLESS, BASE)
 	check(is_equal_approx(run.create_enemy().repair_speed, 0.9), "Gegner reparieren nicht 10 % langsamer")
 	run.sector = 7  # Tiefe ab 18: Durchschlaglaser und eine Schildschicht mehr
 	var spec := run.enemy_spec(run.map.start_id())
@@ -1788,7 +1850,7 @@ func test_enemies_get_stronger_deep_in_the_universe() -> void:
 	check(enemy.max_shield_layers() == 2, "Zusatzschild ohne Energie")
 	for w in enemy.weapons:
 		check(w.powered, "Zusatzwaffe %s ohne Energie" % w.id)
-	var hunt := RunState.new(12)
+	var hunt := RunState.new(12, RunState.MODE_HUNT, BASE)
 	hunt.sector = 4
 	var boss := hunt.enemy_spec(hunt.map.exit_id())
 	check(boss.weapons.has("torpedo") and boss.weapons.has("durchschlaglaser") and boss.shield_bonus == 2, "Boss in Sektor 4 nicht aufgerüstet")
