@@ -161,6 +161,7 @@ func _away_deaths() -> void:
 	for member: CrewMember in player.away.duplicate():
 		if member.hp <= 0.0 or not enemy.intruders.has(member):
 			player.away.erase(member)
+			player.death_causes[member.display_name] = "drueben"
 			_emit({"type": "away_died", "name": member.display_name})
 
 
@@ -266,6 +267,7 @@ func on_battle_end(outcome: String) -> Array[String]:
 		if outcome == "gekapert" and player.receive_crew(member):
 			continue
 		player.away.erase(member)
+		player.death_causes[member.display_name] = "drueben"
 		lost.append(member.display_name)
 	if not player.intruders.is_empty():
 		_emit({"type": "intruders_surrender", "count": player.intruders.size()})

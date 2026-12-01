@@ -410,6 +410,10 @@ static func difficulty_lines(d: Dictionary) -> Array[String]:
 		lines.append(Loc.t("Bosse: Schildschicht +%d") % ceili(int(d.boss_shield_bonus) / 2.0))
 	if not is_equal_approx(float(d.get("hunter_damage", 1.0)), 1.0):
 		lines.append(Loc.t("Jäger: Hüllenschaden ×%s") % HudStyle.factor(float(d.hunter_damage)))
+	if int(d.get("boss_boarding_waves", 0)) != 0:
+		lines.append(Loc.t("Bosse: Enterkommandos %+d") % int(d.boss_boarding_waves))
+	if not is_equal_approx(float(d.get("sabotage_time", 1.0)), 1.0):
+		lines.append(Loc.t("Enterer sabotieren %+d %% Tempo") % roundi((1.0 / float(d.sabotage_time) - 1.0) * 100.0))
 	if d.get("own_record", false):
 		lines.append(Loc.t("Eigener Rekord"))
 	return lines

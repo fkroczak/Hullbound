@@ -2316,6 +2316,41 @@ func test_intruders_sabotage_empty_system_room_and_move_on() -> void:
 	check(state.layout.room_index_at(enemy.current_tile()) != waffen or enemy.is_moving(), "Enterer zieht nicht weiter")
 
 
+func test_easy_slows_sabotage_and_boss_boarding() -> void:
+	var state := _quiet_state()
+	state.sabotage_time_factor = 2.0
+	var waffen := state.layout.room_index_by_id("waffen")
+	state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, ShipState.SABOTAGE_TIME + 0.2)
+	check(state.get_system("waffen").damage == 0, "Sabotage auf Leicht nicht langsamer")
+	_settle(state, ShipState.SABOTAGE_TIME)
+	check(state.get_system("waffen").damage == 1, "Sabotage auf Leicht bleibt ganz aus")
+	var easy := RunState.new(7, RunState.MODE_HUNT, Loadout.default_config("frachter", "leicht"))
+	var normal := RunState.new(7, RunState.MODE_HUNT, Loadout.default_config("frachter", "normal"))
+	check(is_equal_approx(easy.sabotage_time_factor(), 2.0) and is_equal_approx(normal.sabotage_time_factor(), 1.0), "Sabotage-Faktor je Schwierigkeit falsch")
+	for r: RunState in [easy, normal]:
+		r.sector = 2
+	check(int(easy._boarding_spec("boss_schleier", 0, true, false).waves) == 1, "Leicht: Boss entert mit mehr als einer Welle")
+	check(int(normal._boarding_spec("boss_schleier", 0, true, false).waves) == 2, "Normal: Boss-Enterwellen verändert")
+
+
+func test_crew_death_cause_lands_in_run_log() -> void:
+	var run := RunState.new(9)
+	run.run_log.begin(run, "sprung", run.current)
+	var victim: CrewMember = run.ship.crew[0]
+	var room := run.ship.layout.room_index_at(victim.current_tile())
+	for i in 20:
+		if not run.ship.crew.has(victim):
+			break
+		run.ship.take_hit(room, 3)
+	check(not run.ship.crew.has(victim), "Crew überlebt Dauerbeschuss")
+	run.run_log.close(run)
+	var e: Dictionary = run.run_log.entries.back()
+	check(str(e.get("crew_causes", {}).get(victim.display_name, "")) == "treffer", "Todesursache fehlt: %s" % str(e.get("crew_causes")))
+	check(run.ship.death_causes.is_empty(), "Todesursachen nach dem Abschluss nicht geleert")
+	check(" · ".join(run.run_log.biggest_losses(3)).contains("Treffer"), "Ende-Banner nennt die Ursache nicht")
+
+
 func test_defender_in_room_stops_sabotage() -> void:
 	var state := _quiet_state()
 	var waffen := state.layout.room_index_by_id("waffen")
