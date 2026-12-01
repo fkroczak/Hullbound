@@ -723,6 +723,14 @@ func choose(index: int) -> bool:
 	return true
 
 
+## Führt die Wahl (in irgendeinem Ausgang) zur Landung? Dann rückt in der Jagd die Front vor.
+static func _choice_lands(choice: Dictionary) -> bool:
+	for o: Dictionary in choice.get("outcomes", []):
+		if bool((o.get("effects", {}) as Dictionary).get("land", false)):
+			return true
+	return false
+
+
 func _open_event(id: String) -> void:
 	var e := events.get_event(id)
 	if e.is_empty():
@@ -741,6 +749,10 @@ func _open_event(id: String) -> void:
 		var label: String = Loc.t(c.text)
 		if not cost.is_empty():
 			label += " (%s)" % _cost_text(cost)
+		if mode == MODE_HUNT and _choice_lands(c):
+			# Landen lässt die Front vorrücken: vorher sagen, nicht erst danach
+			label += " (%s)" % (Loc.t("Jäger holen dich hier ein!") if is_overrun(current, front + front_step())
+				else Loc.t("Jäger rücken 1 Sprung vor"))
 		var enabled := _can_pay(cost) and ship.crew.size() >= int(req.get("crew_min", 0))
 		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species")})
 		options.append(c)
