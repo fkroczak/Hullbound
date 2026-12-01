@@ -189,3 +189,34 @@ Planeten-Ereignisketten mit begehbaren Stufen (Mischform aus den Rückfragen). K
 Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten-Tests nach den Prolog-Tests) und der Rauchtest `godot --headless --path game --script res://tests/smoke_planet.gd` (mit `xvfb-run` und Ordner nach `--` speichert er Bildschirmfotos, siehe `docs/bilder/planeten/`).
 
 **Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; die Sensorstufe zeigt noch nichts über den Planeten vorab (GDD „Planet scannen“); weitere Ketten und Bausteine nach Testspielen; der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht.
+
+## Integrations-Prüfung
+
+Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Protokoll, Bosse, Planeten im Run) gezielt die Stellen geprüft, an denen sich die getrennt gebauten Systeme berühren. Szenarien als Logik-Probe im Kopf der Tests durchgespielt (Kaperung von Bossen, Tarnung und Teleporter, Module in Erweiterungsräumen, Tod auf dem Planeten, Speichern/Laden im Finale), dazu alle vier Rauchtests.
+
+| Fehler | Ursache | Lösung | Test |
+| --- | --- | --- | --- |
+| Lexikon auf schmalen Bildschirmen (Tablet 4:3, Breite ~292): die vier Reiter lagen über dem Titel bzw. links außerhalb des Bilds, SCHIFFE war nicht mehr antippbar | Mit dem dritten und vierten Reiter (GESCHICHTE, TECHNIK) reicht die Titelzeile erst ab ~370 Pixel Breite; die Reiter waren fest rechtsbündig gesetzt | Passen sie nicht neben „LEXIKON“, bekommen sie eine eigene Zeile darunter (Breite angepasst), Liste und Eintrag rücken nach unten (`HudStyle.codex_tabs_need_own_row`) | `test_codex_tabs_fit_on_narrow_screen` |
+| Rauchtest Entern brach mit SCRIPT ERROR ab, wenn der Kampf vor dem letzten Schritt schon vorbei war (zufällig: Außenteam fällt drüben gegen die wartenden Ormok-Enterer, danach die Crew an Bord) | Test ging davon aus, dass der Gegner noch da ist | Schritt wird übersprungen, wenn kein Gegner mehr da ist (nur der Test, kein Spielfehler) | `smoke_boarding.gd` dreimal ohne Fehler |
+| Englisch: „Fold Core“ mal groß als Name, mal klein („fold core“) | Texte aus Prolog und Bossen von verschiedenen Agenten | Überall „Fold Core“ (Eigenname wie im Deutschen „Faltkern“) | `tools/i18n_check.py` |
+
+### Geprüft, kein Fehler
+
+- Kaperung eines Bosses: Alle Bosse (auch Rotzahn ohne Enterkommando) haben `self_destruct`; tote Crew führt zur Selbstzerstörung und danach zu „sieg“ samt Boss-Beute, Sektorende bzw. Finale. Außenteam drüben stirbt dabei, wenn es nicht vorher zurückbeamt (gewollt, Warnung bei 25 % Hülle)
+- Hornisse nach der Kaperung: Während der 10 s Selbstzerstörung startet keine neue Drohne vor Ablauf von `first` (12 s); bereits fliegende Drohnen schießen weiter (siehe Unklar)
+- Faltkern: Systemtausch nimmt Raum-IDs mit (`shuffle_systems`), Teleporter- und Hangar-Abfragen gehen über die ID bzw. das System und bleiben richtig; eigenes Außenteam drüben sabotiert danach die neuen Systemräume
+- Finale: Dialog „Haven Prime“ übersteht Speichern/Laden (2 Optionen, kein Kampf wartet), die Wahl setzt `result = geschafft` und `ending`; danach wird der Spielstand gelöscht
+- Endlos: Ausgang ist ein Boss reihum, ohne Finale; alte Endlos-Spielstände behalten ihren Ausgang „ausgang“ (Migration in `save_game.gd`)
+- Planeten: Landen, Notsignal und Sprung sind während eines Außeneinsatzes gesperrt (`away` in `can_jump_to`, `can_send_distress`, `can_leave_sector`); Außeneinsatz wird gespeichert und beginnt nach dem Laden neu; stirbt das ganze Team und damit die ganze Crew, endet der Run; stirbt nur die Captain, geht der Run weiter (es gibt keine Sonderregel für die Captain)
+- Planeten und Jägerfront: Landen kostet in der Jagd einen Frontschritt, überholte Aufträge verfallen; ist das System danach überrannt, greifen die Jäger nach dem Ende der Kette an
+- Module: Batterie, Teleporter und Droiden-Bay passen zusammen genau in die drei Erweiterungsräume des Frachters; ist keiner frei, bietet der Händler kein Modul an (`module_problem`); Startschiffe belegen keine Erweiterungsräume
+- Prolog: `Game.tutorial` verhindert Speichern, Bestwert und Run-Protokoll; Sektor-Story-Fragmente werden im Prolog nicht freigeschaltet (nur die Fundstücke auf Keth-4, gewollt)
+- Run-Protokoll: Bosskämpfe als Art „boss“, Kaperung mit Ausgang „gekapert“, Landungen (`landed`) und Außeneinsätze (`away`) werden erfasst
+
+### Unklar, Entscheidung nötig
+
+- **Teleporter auf getarnten Schleier:** Während der Tarnung halten die Waffen das Feuer, Beamen geht aber. Wenn „nicht anvisierbar“ auch fürs Beamen gelten soll: `Boarding.can_beam_over` zusätzlich `not battle.boss.cloaked` prüfen.
+- **Gegner schießt während der Selbstzerstörung weiter:** Nach der Kaperung von Jägern und Bossen feuern Waffen und schon gestartete Drohnen in den 10 s weiter, obwohl keine Crew mehr lebt. Waffen brauchen im Spiel generell keine Crew; falls gewünscht, in `Battle.update` während `boarding.self_destruct >= 0` das Gegnerfeuer aussetzen.
+- **Flucht während der Selbstzerstörung:** Wer in den 10 s wegspringt, verliert die Boss-Beute; der Boss wartet beim Rücksprung wieder mit voller Crew.
+- **Story-Liste im Lexikon:** Mit 19 Fragmenten wird die Liste eng (9 Pixel je Eintrag auf 16:9, auf 4:3 mit eigener Reiterzeile noch enger). Bei weiteren Fragmenten wäre Blättern oder Gruppieren nach Kapiteln nötig.
+- **Lexikon auf 4:3 nicht angesehen:** Die neue Reiterzeile ist per Test abgesichert, ein Bildschirmfoto unter xvfb ließ sich in dieser Umgebung nicht erzeugen.

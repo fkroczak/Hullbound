@@ -52,6 +52,9 @@ func _process(_delta: float) -> bool:
 		print("Zurück, Crew: ", screen.state.crew.size(), " · drüben: ", screen.state.away.size())
 	elif step == 4 and frames == 1100:
 		step = 5
+		if screen.enemy == null:
+			print("Kampf schon vorbei (Phase ", screen._phase, "), Kaperung übersprungen")
+			return false
 		for m: CrewMember in screen.enemy.crew.duplicate():
 			screen.enemy.hurt(m, 1000.0)
 	elif frames > 1600:
