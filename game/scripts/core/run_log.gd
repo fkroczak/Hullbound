@@ -171,14 +171,44 @@ func write() -> String:
 	return file
 
 
-## Neuestes Protokoll in `dir` ("" = keins). Der Zeitstempel im Namen sortiert.
-static func latest_file() -> String:
+## Alle Protokolle in `dir`, älteste zuerst (der Zeitstempel im Namen sortiert).
+static func files() -> Array[String]:
 	var names := Array(DirAccess.get_files_at(dir)).filter(func(n: String) -> bool:
 		return n.begins_with("run-") and n.ends_with(".json"))
-	if names.is_empty():
-		return ""
 	names.sort()
-	return dir.path_join(names.back())
+	var out: Array[String] = []
+	for n: String in names:
+		out.append(dir.path_join(n))
+	return out
+
+
+## Neuestes Protokoll in `dir` ("" = keins).
+static func latest_file() -> String:
+	var all := files()
+	return all.back() if not all.is_empty() else ""
+
+
+## Alle Protokolle als ein kompaktes JSON-Bündel {"runlogs": [...]}, je Eintrag mit "file" (Dateiname).
+## tools/runlog_report.py liest das Bündel direkt. "" = keins lesbar.
+static func export_all_text() -> String:
+	var logs: Array = []
+	for path: String in files():
+		var text := export_text(path)
+		if text == "":
+			continue
+		var data: Dictionary = JSON.parse_string(text)
+		data["file"] = path.get_file()
+		logs.append(data)
+	return JSON.stringify({"runlogs": logs}) if not logs.is_empty() else ""
+
+
+## Wie copy_to_clipboard, aber alle Protokolle. Gibt die Anzahl zurück (0 = nichts kopiert).
+static func copy_all_to_clipboard() -> int:
+	var text := export_all_text()
+	if text == "":
+		return 0
+	DisplayServer.clipboard_set(text)
+	return (JSON.parse_string(text).runlogs as Array).size()
 
 
 ## Protokoll als kompaktes JSON (eine Zeile) zum Weitergeben, "" = nicht lesbar.

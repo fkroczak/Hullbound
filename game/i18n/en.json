@@ -1314,6 +1314,8 @@
   "PROTOKOLL KOPIEREN": "COPY LOG",
   "KOPIERT – IM CHAT EINFÜGEN": "COPIED – PASTE IN CHAT",
   "KOPIEREN FEHLGESCHLAGEN": "COPY FAILED",
-  "Protokoll kopiert – jetzt im Chat einfügen": "Log copied – paste it into the chat",
+  "%d Protokolle kopiert – jetzt im Chat einfügen": "%d logs copied – paste them into the chat",
+  "ALLE PROTOKOLLE KOPIEREN": "COPY ALL LOGS",
+  "1 Protokoll kopiert – jetzt im Chat einfügen": "1 log copied – paste it into the chat",
   "Kopieren fehlgeschlagen": "Copy failed"
 }

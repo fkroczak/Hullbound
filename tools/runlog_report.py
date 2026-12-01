@@ -10,6 +10,7 @@ Nur Python-Standardbibliothek.
 
   python3 tools/runlog_report.py                       # Standardordner von Godot
   python3 tools/runlog_report.py pfad/zu/runlogs datei.json
+  python3 tools/runlog_report.py handy.json   # Bündel aus „ALLE PROTOKOLLE KOPIEREN“ (vom Handy eingefügt)
   python3 tools/runlog_report.py --modus jagd --schwierigkeit schwer
   python3 tools/runlog_report.py --csv stationen.csv   # zusätzlich je Station eine Zeile
   python3 tools/runlog_report.py --json                # Auswertung als JSON statt Text
@@ -192,6 +193,17 @@ def load_runs(files: list[Path]) -> tuple[list[dict], list[str]]:
             data = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError) as err:
             problems.append(f"{f.name}: nicht lesbar ({err.__class__.__name__})")
+            continue
+        # Bündel aus dem Spiel („ALLE PROTOKOLLE KOPIEREN“): {"runlogs": [...]}, auch als blanke Liste
+        bundle = data.get("runlogs") if isinstance(data, dict) else data
+        if isinstance(bundle, list):
+            for i, item in enumerate(bundle):
+                name = item.get("file") if isinstance(item, dict) and item.get("file") else f"#{i + 1}"
+                run = parse_run(item, str(f.with_name(name)))
+                if run is None:
+                    problems.append(f"{f.name}#{name}: kein Run-Protokoll")
+                else:
+                    runs.append(run)
             continue
         run = parse_run(data, str(f))
         if run is None:
@@ -538,6 +550,21 @@ def selftest() -> int:
     check(any("run-kaputt" in p for p in problems), f"kaputte Datei nicht gemeldet: {problems}")
     check(len(runs) == 5, f"5 Protokolle erwartet, {len(runs)} gelesen")
     by_name = {Path(r["file"]).name: r for r in runs}
+
+    # Bündel aus dem Spiel (alle Protokolle aus der Zwischenablage in einer Datei)
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = Path(tmp) / "handy.json"
+        items = []
+        for name in ("run-echt-jagd-schwer.json", "run-synth-endlos-crew.json"):
+            item = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+            item["file"] = name
+            items.append(item)
+        bundle.write_text(json.dumps({"runlogs": items + [{"kaputt": 1}]}), encoding="utf-8")
+        b_runs, b_problems = load_runs(find_files([str(bundle)]))
+        check([Path(r["file"]).name for r in b_runs] == ["run-echt-jagd-schwer.json", "run-synth-endlos-crew.json"],
+              f"Bündel falsch gelesen: {[r['file'] for r in b_runs]}")
+        check(len(b_problems) == 1, f"kaputter Eintrag im Bündel nicht gemeldet: {b_problems}")
 
     # echtes Protokoll aus dem Spiel: Rückrechnung muss beim Startschiff (30 Hülle) beginnen und bei 0 enden
     real = by_name.get("run-echt-jagd-schwer.json")
