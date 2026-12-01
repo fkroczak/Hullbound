@@ -240,7 +240,8 @@ func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 ## läuft die Figur auf die nächste freie, erreichbare Kachel daneben. Wahr bei Erfolg.
 func order_move(member: CrewMember, tile: Vector2i) -> bool:
 	var goal := tile
-	if not is_walkable(goal) or _reserved(goal, member):
+	var from := member.path[0] if member.is_moving() else member.tile
+	if not is_walkable(goal) or _reserved(goal, member) or (goal != from and find_path(from, goal).is_empty()):
 		goal = _free_near(tile, member)
 	if goal == Vector2i(-1, -1) or Vector2(goal).distance_to(Vector2(tile)) > NEAR:
 		# Liegt das Ziel hinter einer verriegelten Luke, läuft die Figur vor die Luke (und bricht sie auf).

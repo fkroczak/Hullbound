@@ -39,6 +39,7 @@ var _hint := ""
 var _hint_time := 0.0
 var _chips: Array[Dictionary] = []  # {rect, index}
 var _pan := 0.0
+var _panning := false
 var _press := Vector2.ZERO
 var _pressing := false
 var _dragging := false
@@ -49,9 +50,9 @@ func setup(p_run: RunState) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for i in mini(MAX_TEAM, run.ship.crew.size()):
 		team.append(i)
-	land_button = _button("LANDEN", HudStyle.COLOR_OK)
+	land_button = _button("LANDEN", HudStyle.COLOR_OK)  # i18n
 	land_button.pressed.connect(_land)
-	back_button = _button("ZURÜCK", HudStyle.COLOR_WARN)
+	back_button = _button("ZURÜCK", HudStyle.COLOR_WARN)  # i18n
 	back_button.pressed.connect(_back)
 	pause_button = PauseButton.new()
 	pause_button.auto_pause = false
@@ -139,7 +140,6 @@ func _land() -> void:
 	phase = "walk"
 	land_button.visible = false
 	pause_button.visible = true
-	back_button.label = "ZURÜCK"
 	_pan = 0.0
 	_layout()
 	_show_hint(Loc.t("Ziel rechts erreichen, dann zurück zum Landeplatz"), 4.0)
@@ -209,15 +209,20 @@ func _follow(delta: float) -> void:
 		_place_view()
 		return
 	var focus := 0.0
-	if view.selected and planet.crew.has(view.selected):
-		focus = view.selected.tile_position().x
+	var lead: CrewMember = view.selected if view.selected else view.last_order
+	if lead and planet.crew.has(lead):
+		focus = lead.tile_position().x
 	elif not planet.crew.is_empty():
 		for m in planet.crew:
 			focus += m.tile_position().x
 		focus /= planet.crew.size()
 	var target := clampf(focus * PlanetState.TILE - size.x / 2.0, 0.0, map_w - size.x + 4.0)
-	if absf(target - _pan) > size.x * 0.3:
+	var on_screen := focus * PlanetState.TILE - _pan
+	if on_screen < size.x * 0.3 or on_screen > size.x * 0.7:
+		_panning = true  # Figur nähert sich dem Rand: Karte nachziehen, bis sie wieder mittig ist
+	if _panning:
 		_pan = move_toward(_pan, target, delta * 160.0)
+		_panning = absf(_pan - target) > 1.0
 	_place_view()
 
 
@@ -275,10 +280,14 @@ func _draw_walk_hud() -> void:
 		if not dead:
 			_chips.append({"rect": r, "member": m})
 		x += CHIP.x + 4
-	var goal := Loc.t("Geborgen: zurück zum Landeplatz") if got_goal else Loc.t("Ziel: Fundstelle rechts")
+	var goal := Loc.t("Geborgen: zurück zum Schiff") if got_goal else Loc.t("Ziel: Fundstelle rechts")
 	if _found > 0:
 		goal += " · " + Loc.t("Kisten: %d") % _found
-	HudStyle.text(self, Vector2(x + 4, 27), goal, HudStyle.COLOR_OK if got_goal else HudStyle.COLOR_WARN, size.x - x - 110)
+	var room := size.x - x - 110.0
+	if HudStyle.text_width(goal) <= room:
+		HudStyle.text(self, Vector2(x + 4, 27), goal, HudStyle.COLOR_OK if got_goal else HudStyle.COLOR_WARN, room)
+	else:
+		HudStyle.text(self, Vector2(4, 42), goal, HudStyle.COLOR_OK if got_goal else HudStyle.COLOR_WARN, size.x - 8)
 	if view and planet.targets.has(_goal_key()) and not got_goal:
 		var t: Vector2i = planet.targets[_goal_key()]
 		var c := view.position + Vector2(t * PlanetState.TILE) + Vector2(7, -4)

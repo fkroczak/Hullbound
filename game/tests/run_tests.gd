@@ -2938,3 +2938,4 @@ func test_finale_has_two_endings() -> void:
 	endless.current = endless.map.boss_id()
 	endless.finish_battle("sieg")
 	check(endless.dialog.is_empty() and endless.sector_cleared and endless.result == "", "Endlos: Finale statt nächstem Sektor")
+

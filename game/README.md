@@ -99,6 +99,14 @@ Prototyp Phase 2 (siehe [GDD](../docs/GDD.md#technik-und-roadmap)): ganze Runs i
 - **Ende:** Niederlage (auch Hülle oder Crew durch ein Ereignis verloren) oder Sieg über den letzten Boss beendet den Run; Antippen führt ins Hauptmenü.
 - **Balance:** Die Simulationen mit dem einfachen Bot (keine Crew-Steuerung) sind seit dem bleibenden Schaden nicht mehr aussagekräftig; die Werte müssen im echten Spiel getestet werden. Stellschrauben sind die Preise in `data/run.json`, die Beute und Sektor-Zuschläge in `data/enemies.json`, die Trefferchancen in `data/weapons.json`, `TYPE_WEIGHTS` in `scripts/core/star_map.gd`, `FRONT_START`/`FRONT_STEP` und `JUMP_SHIP_TIME` in `scripts/core/run_state.gd` sowie `PEACE_JUMP_TIME` in `scripts/core/ship_state.gd`.
 
+### Planeten (Außenteam)
+
+- **Auf der Karte:** 2 Planeten je Sektor (grüne Kugel mit Ring, Schild PLANET). Beim ersten Besuch beginnt eine Planeten-Ereigniskette (`data/planet_events.json`, Pool `planet`). Landen kostet in der Jagd einen Frontschritt.
+- **Ketten:** 6 Ketten mit 4–5 Stufen, Spezies-Optionen wie bei Ereignissen. Neue Effekte: `land` (Frontschritt), `story` (Story-Fragment fürs Lexikon).
+- **Begehbare Stufe:** Ein Ausgang mit `walk` öffnet die Planetenkarte (`scripts/view/away_mission.gd`): erst bis zu 3 Leute wählen, dann wie im Prolog laufen, löschen, flicken und Luken aufbrechen. Ziel erreichen und zurück zum Landeplatz; ZURÜCK beendet sofort (mit Fund als Erfolg). Gas, Feuer und Luftmangel können töten; Petrani und Androiden atmen nicht. Kisten bringen je 3 Rohstoffe. Die Karte entsteht per Seed aus `data/planets/blocks.json` und scrollt auf schmalen Bildschirmen mit.
+- **Spielstand:** Während des Einsatzes steht der Run (`RunState.away`); nach dem Laden beginnt die Stufe neu.
+- **Rauchtest:** `godot --headless --path game --script res://tests/smoke_planet.gd` landet, läuft zum Ziel und zurück.
+
 ### Schiffsausbau (Knopf SCHIFF)
 
 - **Jederzeit außerhalb des Kampfs:** Knopf **SCHIFF** oben (links neben SPRUNG). Im Kampf, während eines Sprungs oder bei offenem Dialog ist er grau („Ausbauen geht nur außerhalb des Kampfs“). Solange der Bildschirm offen ist, steht das Spiel; beim Schließen wird gespeichert.

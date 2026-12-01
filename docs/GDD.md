@@ -350,8 +350,9 @@ Planeten sind kleine Roguelike-Quests in Textform: Ein Außenteam aus 1–3 Crew
 
 - **Planetentypen (Entwurf):** Wüstenwelt mit Schmugglern, Dschungel mit Ruinen, Eiswelt mit Forschungsstation, Gasriese mit Schürfplattform, Anomalie-Welt
 - **Roguelike-Element:** Szenen werden zufällig aus Bausteinen zusammengesetzt; Folgen wirken über mehrere Sprünge nach, z. B. taucht ein geretteter Gefangener später als Verbündeter auf
-- **Begehbare Karte (seit dem Prolog):** `PlanetState` setzt Karten per Seed aus Bausteinen zusammen (Landeplatz, Gas, Höhle, Wrack, Kristalle, Fundstelle). Geplant: 1–2 Stufen einer Planeten-Ereigniskette als kurze begehbare Karte
-- **Im Jagd-Modus (Vorschlag):** Eine Landung kostet keinen Treibstoff, aber Zeit; jede zweite Landung rückt die Jäger um einen Sprung vor
+- **Begehbare Karte (seit dem Prolog):** `PlanetState` setzt Karten per Seed aus Bausteinen zusammen (Landeplatz, Gas, Höhle, Wrack, Kristalle, Glutfeld, Trümmer, Gasspalte; Ziele Fundstelle, Wrack, Überlebende, Ruine)
+- **Im Spiel umgesetzt (Dezember 2026):** 2 Planeten je Sektor, auf der Karte sichtbar. 6 Ketten mit 4–5 Stufen und Spezies-Optionen (`game/data/planet_events.json`); je Kette eine Stufe als begehbare Karte mit einem Außenteam aus bis zu 3 Leuten. Auf dem Planeten kann man sterben; Verletzungen kommen an Bord. Drei Ketten tragen die Story weiter (Faltecho, Jäger-Depot mit Konkordats-Etiketten, Bote des Konkordats). Details im Entscheidungsprotokoll
+- **Im Jagd-Modus:** Eine Landung kostet keinen Treibstoff, aber einen Frontschritt (umgesetzt)
 
 ## Meta-Fortschritt, Fraktionen und Ereignisse
 
