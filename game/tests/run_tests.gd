@@ -2947,3 +2947,36 @@ func test_codex_tabs_fit_on_narrow_screen() -> void:
 	check(HudStyle.codex_tabs_need_own_row(292.0), "Lexikon-Reiter auf 4:3 nicht in eigener Zeile")
 	check(not HudStyle.codex_tabs_need_own_row(384.0), "Lexikon-Reiter auf 16:9 unnötig in eigener Zeile")
 	check(HudStyle.codex_tabs_x(292.0) < 0.0, "Testannahme: Reiter ragen auf 4:3 aus dem Bild")
+
+
+## Integrations-Prüfung: Ohne lebende Crew feuert der Gegner während der Selbstzerstörung nicht mehr.
+func test_crewless_enemy_holds_fire_during_self_destruct() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2, 0, true)
+	var battle := Battle.new(player, enemy, 9)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	while enemy.add_power("waffen"):
+		pass
+	for w in enemy.weapons:
+		w.charge = w.charge_time
+		w.target = 0
+	check(enemy.weapons.any(func(w: Weapon) -> bool: return w.is_ready()), "Testaufbau: keine Gegnerwaffe bereit")
+	battle.projectiles.clear()
+	battle.update(0.1)
+	check(not battle.projectiles.any(func(p: Dictionary) -> bool: return not p.player), "Gegner ohne Crew feuert weiter")
+
+
+## Integrations-Prüfung: Auf den getarnten Schleier lässt sich nicht beamen.
+func test_no_beaming_onto_cloaked_boss() -> void:
+	var boss_battle := _boss_battle(2)
+	var player := _player_with_teleporter(1)
+	var battle := Battle.new(player, boss_battle.enemy, 3)
+	battle.setup_boss(boss_battle.boss.config)
+	battle.boarding.charge = 1.0
+	check(battle.boarding.can_beam_over(), "Testaufbau: Teleporter nicht bereit")
+	battle.boss.update(25.1)
+	check(battle.target_cloaked(), "Schleier nicht getarnt")
+	check(battle.beam_over(0) == 0 and player.away.is_empty(), "Beamen auf getarntes Schiff möglich")

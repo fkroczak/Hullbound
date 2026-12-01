@@ -1067,7 +1067,7 @@ func _beam_to(room: int) -> void:
 	var n := battle.beam_over(room)
 	if n <= 0:
 		Sfx.play("ui_deny")
-		_show_hint(Loc.t("Teleporter: niemand bereit"))
+		_show_hint(Loc.t("Teleporter: Ziel getarnt") if battle.target_cloaked() else Loc.t("Teleporter: niemand bereit"))
 		return
 	Sfx.play("warp_out", -4.0, 1.4)
 	_show_hint(Loc.t("%d an Bord des Gegners: kämpfen und sabotieren selbstständig") % n, 3.0)

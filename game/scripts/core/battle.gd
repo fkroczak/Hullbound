@@ -148,14 +148,16 @@ func update(delta: float) -> void:
 	_collect_ship_events(enemy, false)
 	_collect_boarding_events()
 	_enemy_ai(delta)
-	if boss:
+	var enemy_crewless := enemy.is_crew_dead()  # Selbstzerstörung läuft: niemand bedient mehr etwas
+	if boss and not enemy_crewless:
 		boss.update(delta)
 	_enemy_flight()
 	if outcome != "":
 		return
 	if not (boss and boss.blocks_player_fire()):
 		_fire_ready(player, true)
-	_fire_ready(enemy, false)
+	if not enemy_crewless:
+		_fire_ready(enemy, false)
 	_move_projectiles(delta)
 	if enemy.is_destroyed():
 		outcome = "sieg"
@@ -181,11 +183,16 @@ func _finish_boarding() -> void:
 
 ## Eigene Leute hinüberbeamen (Teleporter): alle im Teleporterraum, bis zur Kapazität.
 func beam_over(room_idx: int) -> int:
-	if outcome != "":
+	if outcome != "" or target_cloaked():
 		return 0
 	var n := boarding.beam_over(room_idx)
 	_collect_boarding_events()
 	return n
+
+
+## Der Boss ist getarnt: weder Waffen noch Teleporter finden ein Ziel.
+func target_cloaked() -> bool:
+	return boss != null and boss.blocks_player_fire()
 
 
 func beam_back() -> int:
