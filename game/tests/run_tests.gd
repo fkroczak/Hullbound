@@ -867,19 +867,19 @@ func test_hunter_front_advances_and_attacks() -> void:
 	check(fresh.is_overrun(fresh.map.boss_id(), RunState.FRONT_START + (RunState.HUNT_JUMPS + 1) * RunState.FRONT_STEP), "Front erreicht den Boss nach 11 Sprüngen nicht")
 
 
-func test_endless_mode_has_boss_exit_and_no_front() -> void:
+func test_endless_mode_has_exit_and_no_front() -> void:
 	var run := RunState.new(31, RunState.MODE_ENDLESS)
-	check(run.map.count_type("boss") == 1 and run.map.node(run.map.exit_id()).type == "boss", "Endlos-Karte ohne Boss am Ausgang")
+	check(run.map.count_type("boss") == 0 and run.map.node(run.map.exit_id()).type == "ausgang", "Endlos-Karte ohne Ausgang oder mit Boss")
 	run.front = 5.0
 	check(not run.is_overrun(run.map.exit_id()), "Front im Endlos-Modus")
+	# Direkt neben den Ausgang stellen und hineinspringen
 	var exit_id := run.map.exit_id()
 	run.current = run.map.node(exit_id).links[0]
 	run.map.node(run.current).type = "leer"
 	run.fuel = 5
 	check(run.jump_to(exit_id), "Sprung zum Ausgang nicht möglich")
-	check(run.sector == 1 and run.current == exit_id and run.is_boss_battle(), "Am Ausgang wartet kein Boss")
-	run.finish_battle("sieg")
-	check(run.sector_cleared and run.result == "" and run.dialog.is_empty(), "Boss-Sieg im Endlos-Modus schafft den Sektor nicht (oder öffnet das Finale)")
+	# Erst ankommen, dann mit eigenem Sprung in den nächsten Sektor
+	check(run.sector == 1 and run.current == exit_id and run.sector_cleared, "Am Ausgang nicht angekommen oder Sektor nicht geschafft")
 	check(not run.can_jump_to(run.node().links[0]), "Am geschafften Ausgang noch Sprünge auf der alten Karte möglich")
 	# Auch dieser Sprung kostet Treibstoff; ohne Treibstoff hilft das Notsignal
 	run.fuel = 0
@@ -2817,12 +2817,6 @@ func test_each_hunt_sector_has_its_own_boss() -> void:
 		check(str(b.get("intro", "")) != "", "Boss %s ohne Funkspruch" % b.id)
 		ships.append(b.ship)
 	check(ships.size() == 4 and ships[0] != ships[1] and ships[2] != ships[3], "Bosse wiederholen sich in der Jagd")
-	var endless := RunState.new(5, RunState.MODE_ENDLESS)
-	endless.sector = 5
-	check(endless.boss_def().id == "rotzahn", "Endlos Sektor 5 beginnt nicht wieder bei Rotzahn")
-	endless.current = endless.map.boss_id()
-	var spec := endless.enemy_spec()
-	check(spec.hull_bonus == 16 and spec.shield_bonus == 2, "Endlos: Rotzahn in Sektor 5 nicht stärker: %s" % spec)
 	for id in ["boss_rotzahn", "boss_schleier", "boss_hornisse"]:
 		check(Codex.story(id).size() > 0, "Story-Fragment %s fehlt" % id)
 
@@ -2933,11 +2927,6 @@ func test_finale_has_two_endings() -> void:
 		run.choose(pick)
 		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert"][pick], "Ende %d nicht gesetzt" % pick)
 		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
-	var endless := RunState.new(8, RunState.MODE_ENDLESS)
-	endless.sector = 4
-	endless.current = endless.map.boss_id()
-	endless.finish_battle("sieg")
-	check(endless.dialog.is_empty() and endless.sector_cleared and endless.result == "", "Endlos: Finale statt nächstem Sektor")
 
 
 
@@ -2980,3 +2969,43 @@ func test_no_beaming_onto_cloaked_boss() -> void:
 	battle.boss.update(25.1)
 	check(battle.target_cloaked(), "Schleier nicht getarnt")
 	check(battle.beam_over(0) == 0 and player.away.is_empty(), "Beamen auf getarntes Schiff möglich")
+
+
+## Endlos-Modus: keine Bosse, dafür Elite-Gegner je Sektor (stärker, mehr Beute); die Jagd hat keine.
+func test_endless_has_elite_enemies_instead_of_bosses() -> void:
+	var hunt := RunState.new(41)
+	check(hunt.elite_ids().is_empty(), "Elite-Gegner in der Jagd")
+	var run := RunState.new(41, RunState.MODE_ENDLESS)
+	for s in [1, 2, 5]:
+		run.sector = s
+		run._setup_sector()
+		check(run.map.count_type("boss") == 0, "Boss im Endlos-Modus (Sektor %d)" % s)
+	run = RunState.new(41, RunState.MODE_ENDLESS)
+	var elites := run.elite_ids()
+	check(elites.size() == 2, "Sektor 1: 2 Elite-Gegner erwartet, %d gefunden" % elites.size())
+	check(elites == run.elite_ids(), "Elite-Knoten nicht fest")
+	var id: int = elites[0]
+	check(run.map.node(id).type == "kampf", "Elite auf einem Nicht-Kampfknoten")
+	var normal := -1
+	for n: Dictionary in run.map.nodes:
+		if n.type == "kampf" and not elites.has(n.id) and n.column == run.map.node(id).column:
+			normal = n.id
+	var spec := run.enemy_spec(id)
+	check(spec.get("elite", false) and int(spec.hull_bonus) >= 7 and int(spec.shield_bonus) >= 1, "Elite-Gegner nicht stärker: %s" % spec)
+	if normal >= 0:
+		check(int(spec.hull_bonus) > int(run.enemy_spec(normal).hull_bonus), "Elite nicht stärker als normaler Gegner derselben Spalte")
+	# Beute: mehr Rohstoffe und Treibstoff als ein normaler Sieg im selben Knoten
+	var a := RunState.new(41, RunState.MODE_ENDLESS)
+	var b := RunState.new(41, RunState.MODE_ENDLESS)
+	a.current = id
+	b.current = id
+	b._enemy_table = b._enemy_table.duplicate(true)
+	b._enemy_table.erase("elite")
+	var sa := a.scrap
+	var fa := a.fuel
+	a.finish_battle("sieg")
+	b.finish_battle("sieg")
+	check(a.fuel > fa, "Elite-Sieg ohne Treibstoff")
+	check(a.scrap > b.scrap, "Elite-Sieg bringt nicht mehr Rohstoffe")
+	run.sector = 7
+	check(run.elite_ids().size() == 4, "Sektor 7: höchstens 4 Elite-Gegner erwartet")

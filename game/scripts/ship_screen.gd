@@ -393,6 +393,9 @@ func _start_battle() -> void:
 	elif boss_intro != "":
 		Sfx.play("alarm")
 		_show_hint(boss_intro, 6.0)
+	elif run.is_elite(run.current) and not run.pending_battle.has(run.current):
+		Sfx.play("alarm")
+		_show_hint(Loc.t("Elite-Gegner: %s · stärker, mehr Beute") % who, 4.0)
 	else:
 		_show_hint(Loc.t("Feindkontakt: %s") % who, 3.0)
 	# Gegner springt herein: Blase fällt zusammen, Schiff gleitet von rechts an seinen Platz

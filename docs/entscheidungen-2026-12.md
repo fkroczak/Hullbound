@@ -168,7 +168,7 @@ Umgesetzt nach der Vorgabe aus den Rückfragen. Werte stehen in `game/data/enemi
 | Bossfunk | Funkspruch beim Erscheinen 6 s in der Infozeile, mit Alarmton | Kurze Texte passen in die Infozeile, kein neuer Dialog nötig | `intro` in `boss.list` |
 | Story-Fragmente | Sieg über Rotzahn, Schleier und Hornisse schaltet `boss_*` frei; das Ende schaltet `ende_konkordat` bzw. `ende_zerstoert` frei. Das Flaggschiff hat kein eigenes Fragment (das Finale erzählt es) | Texte aus `data/story.json` des Prolog-Agenten übernommen, nichts doppelt angelegt | `story` in `boss.list`, `_ending_text` in `ship_screen.gd` |
 | Finale | Ereignis `finale` (Pool `finale`) mit zwei Optionen; neuer Effekt `ending` setzt `RunState.ending` und beendet den Run als „geschafft“. Endbanner je Ende | Nutzt das Ereignissystem, dadurch speichert es auch mitten im Dialog | `data/events.json#finale` |
-| Endlos-Modus | Ausgang ist jetzt auch im Endlos-Modus ein Boss (reihum, Sektor 5 = Rotzahn), +4 Hülle je Sektor über dem eigenen, +2 Schildbalken (1 Schicht) je vollem Durchlauf; kein Finale. Alte Spielstände behalten ihren Ausgang bis zum nächsten Sektor | Vorgabe; gibt dem Endlos-Modus den fehlenden Druck | `hull_per_sector`, `shield_per_cycle` in `boss` |
+| Endlos-Modus (*überholt, siehe „Endlos-Modus ohne Bosse“*) | Ausgang ist jetzt auch im Endlos-Modus ein Boss (reihum, Sektor 5 = Rotzahn), +4 Hülle je Sektor über dem eigenen, +2 Schildbalken (1 Schicht) je vollem Durchlauf; kein Finale. Alte Spielstände behalten ihren Ausgang bis zum nächsten Sektor | Vorgabe; gibt dem Endlos-Modus den fehlenden Druck | `hull_per_sector`, `shield_per_cycle` in `boss` |
 | Beute | Wie bisher für alle Bosse 20–30 Rohstoffe, 3–4 Treibstoff | Unverändert, Balancing nach Testspielen | `boss.reward` |
 | Spielstand | Kein neues Format: Bosszustand lebt nur im Kampf (dort wird nie gespeichert), `ending` nur am Run-Ende | Version bleibt | – |
 
@@ -217,7 +217,7 @@ Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Pro
 - Hornisse nach der Kaperung: Während der 10 s Selbstzerstörung startet keine neue Drohne vor Ablauf von `first` (12 s); bereits fliegende Drohnen schießen weiter (siehe Unklar)
 - Faltkern: Systemtausch nimmt Raum-IDs mit (`shuffle_systems`), Teleporter- und Hangar-Abfragen gehen über die ID bzw. das System und bleiben richtig; eigenes Außenteam drüben sabotiert danach die neuen Systemräume
 - Finale: Dialog „Haven Prime“ übersteht Speichern/Laden (2 Optionen, kein Kampf wartet), die Wahl setzt `result = geschafft` und `ending`; danach wird der Spielstand gelöscht
-- Endlos: Ausgang ist ein Boss reihum, ohne Finale; alte Endlos-Spielstände behalten ihren Ausgang „ausgang“ (Migration in `save_game.gd`)
+- *(überholt)* Endlos: Ausgang ist ein Boss reihum, ohne Finale; alte Endlos-Spielstände behalten ihren Ausgang „ausgang“ (Migration in `save_game.gd`)
 - Planeten: Landen, Notsignal und Sprung sind während eines Außeneinsatzes gesperrt (`away` in `can_jump_to`, `can_send_distress`, `can_leave_sector`); Außeneinsatz wird gespeichert und beginnt nach dem Laden neu; stirbt das ganze Team und damit die ganze Crew, endet der Run; stirbt nur die Captain, geht der Run weiter (es gibt keine Sonderregel für die Captain)
 - Planeten und Jägerfront: Landen kostet in der Jagd einen Frontschritt, überholte Aufträge verfallen; ist das System danach überrannt, greifen die Jäger nach dem Ende der Kette an
 - Module: Batterie, Teleporter und Droiden-Bay passen zusammen genau in die drei Erweiterungsräume des Frachters; ist keiner frei, bietet der Händler kein Modul an (`module_problem`); Startschiffe belegen keine Erweiterungsräume
@@ -231,3 +231,16 @@ Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Pro
 - **Flucht während der Selbstzerstörung:** Wer in den 10 s wegspringt, verliert die Boss-Beute; der Boss wartet beim Rücksprung wieder mit voller Crew. *Belassen:* Flucht ist eine bewusste Entscheidung, ein Sonderfall lohnt nicht.
 - **Story-Liste im Lexikon:** Mit 19 Fragmenten wird die Liste eng (9 Pixel je Eintrag auf 16:9, auf 4:3 mit eigener Reiterzeile noch enger). Bei weiteren Fragmenten wäre Blättern oder Gruppieren nach Kapiteln nötig.
 - **Lexikon auf 4:3 nicht angesehen:** Die neue Reiterzeile ist per Test abgesichert, ein Bildschirmfoto unter xvfb ließ sich in dieser Umgebung nicht erzeugen.
+
+## Endlos-Modus ohne Bosse, mit Elite-Gegnern (Wunsch Spielleiter, 1.12.2026 morgens)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Bosse im Endlos-Modus | entfernt; Ausgang wieder „ausgang“ (Sektor geschafft beim Ankommen) | Vorgabe | `RunState._setup_sector` (Kartenaufbau) |
+| Elite-Gegner | nur Endlos, je Sektor 2 Kampfknoten ab Spalte 2, alle 3 Sektoren +1, höchstens 4; fest aus Seed, nicht gespeichert | „zwischendurch stärkere Gegner“: spürbar, aber nicht jeder Kampf | `data/enemies.json` → `elite` (`modes` um `"jagd"` erweitern, um sie auch in der Jagd zu haben) |
+| Stärke | Gegnerstufe +4 (bessere Schiffe/Waffen aus den Stufen), Hülle +6 und +1 je Sektor, +1 Schildschicht | etwa wie zwei Sektoren weiter, ohne eigenen Kniff | `elite.depth_bonus`, `hull_bonus`, `hull_per_sector`, `shield_bonus` |
+| Beute | Rohstoffe ×1,6 (Stufe +4 mitgerechnet), +1 Treibstoff | Risiko soll sich lohnen; Treibstoff hält den Endlos-Modus am Laufen | `elite.loot_factor`, `fuel_bonus` |
+| Anzeige | Karte: roter Ring mit drei Zacken; Infofeld „Elite-Gegner: stärker, mehr Beute“; Kampfbeginn mit Alarm und Hinweis | Spieler soll ausweichen oder gezielt angreifen können | `map_view.gd` (`_draw_elite_marker`), `ship_screen.gd` (`_start_battle`) |
+| Nebenbei | Infofeld am Jagd-Ausgang zeigt jetzt den Bossnamen statt „Flaggschiff der Piraten“ | Text war seit den eigenen Bossen falsch | `map_view.gd` |
+
+Test: `test_endless_has_elite_enemies_instead_of_bosses`; `test_endless_mode_has_exit_and_no_front` wieder wie vor den Bossen.

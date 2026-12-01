@@ -5,25 +5,392 @@
   "scrap_per_sector": 2,
   "repair_speed": 0.9,
   "stages": [
-    {"from_jump": 0, "pool": [["piraten_kutter", 0.7], ["pluenderer", 0.3]], "reward": {"scrap": [8, 12], "fuel": [0, 1]}},
-    {"from_jump": 4, "pool": [["piraten_kutter", 0.4], ["pluenderer", 0.3], ["piraten_kutter_schwer", 0.3]], "reward": {"scrap": [10, 15], "fuel": [0, 2]}},
-    {"from_jump": 7, "pool": [["piraten_kutter", 0.2], ["pluenderer", 0.25], ["piraten_kutter_schwer", 0.3], ["kanonenboot", 0.25]], "hull_bonus": 2, "reward": {"scrap": [12, 18], "fuel": [1, 2]}},
-    {"from_jump": 10, "pool": [["pluenderer", 0.25], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.35]], "hull_bonus": 2, "weapons": ["durchschlaglaser"], "reward": {"scrap": [13, 19], "fuel": [1, 2]}},
-    {"from_jump": 14, "pool": [["pluenderer", 0.2], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.4]], "hull_bonus": 4, "weapons": ["durchschlaglaser"], "reward": {"scrap": [14, 20], "fuel": [1, 2]}},
-    {"from_jump": 18, "pool": [["pluenderer", 0.2], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.4]], "hull_bonus": 4, "weapons": ["durchschlaglaser"], "shield_bonus": 2, "reward": {"scrap": [15, 22], "fuel": [1, 2]}},
-    {"from_jump": 22, "pool": [["pluenderer", 0.2], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.4]], "hull_bonus": 6, "weapons": ["torpedo"], "shield_bonus": 2, "reward": {"scrap": [16, 24], "fuel": [1, 2]}}
+    {
+      "from_jump": 0,
+      "pool": [
+        [
+          "piraten_kutter",
+          0.7
+        ],
+        [
+          "pluenderer",
+          0.3
+        ]
+      ],
+      "reward": {
+        "scrap": [
+          8,
+          12
+        ],
+        "fuel": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "from_jump": 4,
+      "pool": [
+        [
+          "piraten_kutter",
+          0.4
+        ],
+        [
+          "pluenderer",
+          0.3
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.3
+        ]
+      ],
+      "reward": {
+        "scrap": [
+          10,
+          15
+        ],
+        "fuel": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "from_jump": 7,
+      "pool": [
+        [
+          "piraten_kutter",
+          0.2
+        ],
+        [
+          "pluenderer",
+          0.25
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.3
+        ],
+        [
+          "kanonenboot",
+          0.25
+        ]
+      ],
+      "hull_bonus": 2,
+      "reward": {
+        "scrap": [
+          12,
+          18
+        ],
+        "fuel": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "from_jump": 10,
+      "pool": [
+        [
+          "pluenderer",
+          0.25
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.4
+        ],
+        [
+          "kanonenboot",
+          0.35
+        ]
+      ],
+      "hull_bonus": 2,
+      "weapons": [
+        "durchschlaglaser"
+      ],
+      "reward": {
+        "scrap": [
+          13,
+          19
+        ],
+        "fuel": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "from_jump": 14,
+      "pool": [
+        [
+          "pluenderer",
+          0.2
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.4
+        ],
+        [
+          "kanonenboot",
+          0.4
+        ]
+      ],
+      "hull_bonus": 4,
+      "weapons": [
+        "durchschlaglaser"
+      ],
+      "reward": {
+        "scrap": [
+          14,
+          20
+        ],
+        "fuel": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "from_jump": 18,
+      "pool": [
+        [
+          "pluenderer",
+          0.2
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.4
+        ],
+        [
+          "kanonenboot",
+          0.4
+        ]
+      ],
+      "hull_bonus": 4,
+      "weapons": [
+        "durchschlaglaser"
+      ],
+      "shield_bonus": 2,
+      "reward": {
+        "scrap": [
+          15,
+          22
+        ],
+        "fuel": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "from_jump": 22,
+      "pool": [
+        [
+          "pluenderer",
+          0.2
+        ],
+        [
+          "piraten_kutter_schwer",
+          0.4
+        ],
+        [
+          "kanonenboot",
+          0.4
+        ]
+      ],
+      "hull_bonus": 6,
+      "weapons": [
+        "torpedo"
+      ],
+      "shield_bonus": 2,
+      "reward": {
+        "scrap": [
+          16,
+          24
+        ],
+        "fuel": [
+          1,
+          2
+        ]
+      }
+    }
   ],
-  "boarding": {"_doc": "Entern: ships = Schiff -> ab welcher Gegnerstufe (Fortschritt wie from_jump) es entert; party = Leute je Enterkommando, ab large_from_depth party_large. Bosse entern ab boss_from_sector mit boss_waves Kommandos (ab boss_large_from_sector eine Person mehr). Jäger entern nicht. Wer entert, braucht einen Raum mit der ID teleporter im Schiffs-JSON.", "ships": {"pluenderer": 6, "piraten_kutter_schwer": 10}, "party": 2, "party_large": 3, "large_from_depth": 14, "boss_from_sector": 2, "boss_waves": 2, "boss_large_from_sector": 3},
-  "crew": {"_doc": "Spezies der Gegner-Crew mit Gewicht: pirates (Piraten und Bosse), hunters (Jägerflotte).", "pirates": [["mensch", 4], ["kithra", 2], ["ormok", 1], ["androide", 1]], "hunters": [["androide", 3], ["mensch", 2], ["veyari", 1]]},
-  "hunter": {"ship": "jaeger_fregatte", "name": "Jäger-Fregatte", "hull_bonus": 0, "hull_per_late_jump": 2, "weapons_from_sector": 2, "weapons": ["durchschlaglaser"], "reward": {"scrap": [4, 8]}},
-  "boss": {"_doc": "Bosse am Ausgang, einer je Sektor (list[sector-1]). Jagd: Sektor 1–4 in dieser Reihenfolge. Endlos: reihum (Sektor 5 = wieder Rotzahn); je Sektor über dem eigenen (sector im Eintrag) kommen hull_per_sector Hülle dazu, je vollem Durchlauf shield_per_cycle Schildbalken. Eintrag: id, ship (data/ships), sector, hull_bonus, weapons (zusätzlich), shield_bonus, intro (Funkspruch beim Erscheinen), story (Lexikon-Fragment nach dem Sieg, data/story.json), mechanic (siehe BossMechanic): phasen (phases: at = Hüllenanteil, weapons ersetzen die Bewaffnung, text = Ansage), tarnung (interval, duration in s, evasion = Ausweichen dazu), traeger (room = Hangar-Raum, interval, hangar_hp = Treffer bis zum Ausfall, max_drones, drone: shots, gap, damage), faltkern (at = Hüllenanteil für Phase 2, refold = s zwischen weiteren Faltungen). reward gilt für alle.", "hull_per_sector": 4, "shield_per_cycle": 2, "reward": {"scrap": [20, 30], "fuel": [3, 4]}, "list": [
-    {"id": "rotzahn", "ship": "boss_rotzahn", "sector": 1, "hull_bonus": 0, "intro": "Rotzahn funkt: »Ein Kopfgeld auf euren Kahn und ein Kristall an Bord? Heute ist mein Glückstag.«", "story": "boss_rotzahn",
-      "mechanic": {"type": "phasen", "phases": [{"at": 0.66, "weapons": ["brandkanone", "brandkanone", "bordkanone"], "text": "Rotzahn lädt Brandgeschosse!"}, {"at": 0.33, "weapons": ["torpedo", "salvenlaser"], "text": "Rotzahn holt die Torpedos raus!"}]}},
-    {"id": "schleier", "ship": "boss_schleier", "sector": 2, "hull_bonus": 2, "intro": "Eine Stimme aus dem Nichts: »Den Kristall, und wir waren nie hier.« Dann flimmert der Kreuzer und ist fort.", "story": "boss_schleier",
-      "mechanic": {"type": "tarnung", "interval": 25.0, "duration": 6.0, "evasion": 0.6}},
-    {"id": "hornisse", "ship": "boss_hornisse", "sector": 3, "hull_bonus": 0, "shield_bonus": 2, "intro": "Der Träger funkt nüchtern: »Fracht unbeschädigt bergen. Besatzung entbehrlich.« Sein Hangar öffnet sich.", "story": "boss_hornisse",
-      "mechanic": {"type": "traeger", "room": "hangar", "interval": 30.0, "first": 12.0, "hangar_hp": 3, "max_drones": 2, "drone": {"shots": 4, "gap": 4.5, "damage": 1}}},
-    {"id": "flaggschiff", "ship": "boss_flaggschiff", "sector": 4, "hull_bonus": 0, "weapons": ["torpedo"], "intro": "Das Flaggschiff spricht mit einer Stimme, die weder Mensch noch Maschine ist: »Ihr tragt, was uns gehört. Gebt den Kern zurück.«", "story": "",
-      "mechanic": {"type": "faltkern", "at": 0.5, "refold": 20.0}}
-  ]}
+  "boarding": {
+    "_doc": "Entern: ships = Schiff -> ab welcher Gegnerstufe (Fortschritt wie from_jump) es entert; party = Leute je Enterkommando, ab large_from_depth party_large. Bosse entern ab boss_from_sector mit boss_waves Kommandos (ab boss_large_from_sector eine Person mehr). Jäger entern nicht. Wer entert, braucht einen Raum mit der ID teleporter im Schiffs-JSON.",
+    "ships": {
+      "pluenderer": 6,
+      "piraten_kutter_schwer": 10
+    },
+    "party": 2,
+    "party_large": 3,
+    "large_from_depth": 14,
+    "boss_from_sector": 2,
+    "boss_waves": 2,
+    "boss_large_from_sector": 3
+  },
+  "crew": {
+    "_doc": "Spezies der Gegner-Crew mit Gewicht: pirates (Piraten und Bosse), hunters (Jägerflotte).",
+    "pirates": [
+      [
+        "mensch",
+        4
+      ],
+      [
+        "kithra",
+        2
+      ],
+      [
+        "ormok",
+        1
+      ],
+      [
+        "androide",
+        1
+      ]
+    ],
+    "hunters": [
+      [
+        "androide",
+        3
+      ],
+      [
+        "mensch",
+        2
+      ],
+      [
+        "veyari",
+        1
+      ]
+    ]
+  },
+  "hunter": {
+    "ship": "jaeger_fregatte",
+    "name": "Jäger-Fregatte",
+    "hull_bonus": 0,
+    "hull_per_late_jump": 2,
+    "weapons_from_sector": 2,
+    "weapons": [
+      "durchschlaglaser"
+    ],
+    "reward": {
+      "scrap": [
+        4,
+        8
+      ]
+    }
+  },
+  "boss": {
+    "_doc": "Bosse am Ausgang, einer je Sektor (list[sector-1]). Jagd: Sektor 1–4 in dieser Reihenfolge. Nur Jagd; der Endlos-Modus hat keine Bosse (dort Elite-Gegner, siehe elite). hull_per_sector/shield_per_cycle gelten nur, falls ein Boss außerhalb seines Sektors erscheint. Eintrag: id, ship (data/ships), sector, hull_bonus, weapons (zusätzlich), shield_bonus, intro (Funkspruch beim Erscheinen), story (Lexikon-Fragment nach dem Sieg, data/story.json), mechanic (siehe BossMechanic): phasen (phases: at = Hüllenanteil, weapons ersetzen die Bewaffnung, text = Ansage), tarnung (interval, duration in s, evasion = Ausweichen dazu), traeger (room = Hangar-Raum, interval, hangar_hp = Treffer bis zum Ausfall, max_drones, drone: shots, gap, damage), faltkern (at = Hüllenanteil für Phase 2, refold = s zwischen weiteren Faltungen). reward gilt für alle.",
+    "hull_per_sector": 4,
+    "shield_per_cycle": 2,
+    "reward": {
+      "scrap": [
+        20,
+        30
+      ],
+      "fuel": [
+        3,
+        4
+      ]
+    },
+    "list": [
+      {
+        "id": "rotzahn",
+        "ship": "boss_rotzahn",
+        "sector": 1,
+        "hull_bonus": 0,
+        "intro": "Rotzahn funkt: »Ein Kopfgeld auf euren Kahn und ein Kristall an Bord? Heute ist mein Glückstag.«",
+        "story": "boss_rotzahn",
+        "mechanic": {
+          "type": "phasen",
+          "phases": [
+            {
+              "at": 0.66,
+              "weapons": [
+                "brandkanone",
+                "brandkanone",
+                "bordkanone"
+              ],
+              "text": "Rotzahn lädt Brandgeschosse!"
+            },
+            {
+              "at": 0.33,
+              "weapons": [
+                "torpedo",
+                "salvenlaser"
+              ],
+              "text": "Rotzahn holt die Torpedos raus!"
+            }
+          ]
+        }
+      },
+      {
+        "id": "schleier",
+        "ship": "boss_schleier",
+        "sector": 2,
+        "hull_bonus": 2,
+        "intro": "Eine Stimme aus dem Nichts: »Den Kristall, und wir waren nie hier.« Dann flimmert der Kreuzer und ist fort.",
+        "story": "boss_schleier",
+        "mechanic": {
+          "type": "tarnung",
+          "interval": 25.0,
+          "duration": 6.0,
+          "evasion": 0.6
+        }
+      },
+      {
+        "id": "hornisse",
+        "ship": "boss_hornisse",
+        "sector": 3,
+        "hull_bonus": 0,
+        "shield_bonus": 2,
+        "intro": "Der Träger funkt nüchtern: »Fracht unbeschädigt bergen. Besatzung entbehrlich.« Sein Hangar öffnet sich.",
+        "story": "boss_hornisse",
+        "mechanic": {
+          "type": "traeger",
+          "room": "hangar",
+          "interval": 30.0,
+          "first": 12.0,
+          "hangar_hp": 3,
+          "max_drones": 2,
+          "drone": {
+            "shots": 4,
+            "gap": 4.5,
+            "damage": 1
+          }
+        }
+      },
+      {
+        "id": "flaggschiff",
+        "ship": "boss_flaggschiff",
+        "sector": 4,
+        "hull_bonus": 0,
+        "weapons": [
+          "torpedo"
+        ],
+        "intro": "Das Flaggschiff spricht mit einer Stimme, die weder Mensch noch Maschine ist: »Ihr tragt, was uns gehört. Gebt den Kern zurück.«",
+        "story": "",
+        "mechanic": {
+          "type": "faltkern",
+          "at": 0.5,
+          "refold": 20.0
+        }
+      }
+    ]
+  },
+  "elite": {
+    "_doc": "Elite-Gegner (nur Endlos-Modus, `modes`): je Sektor `per_sector` Kampfknoten ab Spalte `from_column` (dazu +1 je `extra_every` Sektoren, höchstens `max`) tragen einen stärkeren Gegner: Gegnerstufe + `depth_bonus`, Hülle + `hull_bonus` (+ `hull_per_sector` je Sektor), Schilde + `shield_bonus`. Beute: Rohstoffe × `loot_factor`, Treibstoff + `fuel_bonus`. Auf der Karte rot markiert.",
+    "modes": [
+      "endlos"
+    ],
+    "per_sector": 2,
+    "extra_every": 3,
+    "max": 4,
+    "from_column": 2,
+    "depth_bonus": 4,
+    "hull_bonus": 6,
+    "hull_per_sector": 1,
+    "shield_bonus": 1,
+    "loot_factor": 1.6,
+    "fuel_bonus": 1
+  }
 }

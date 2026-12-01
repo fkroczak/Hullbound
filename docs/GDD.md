@@ -298,7 +298,7 @@ Jeder Sektor der Jagd hat einen eigenen Boss mit eigenem Kniff (`boss.list` in `
 
 **Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit zwei Enden (Kristall dem Konkordat übergeben oder zerstören), siehe Story-Bogen. Erst die Wahl beendet den Run.
 
-**Endlos-Modus:** Auch hier wartet am Ausgang ein Boss, reihum Rotzahn, Schleier, Hornisse, Flaggschiff (Sektor 5 wieder Rotzahn). Je Sektor über dem eigenen +4 Hülle, je vollem Durchlauf +1 Schildschicht. Kein Finale; nach dem Sieg geht es wie bisher mit eigenem Sprung weiter.
+**Endlos-Modus:** keine Bosse (Entscheidung Spielleiter, 1.12.2026). Stattdessen zwischendurch **Elite-Gegner**: je Sektor 2 markierte Kampfknoten (alle 3 Sektoren einer mehr, höchstens 4) mit stärkerem Gegner (Stufe +4, Hülle +6 plus 1 je Sektor, +1 Schildschicht) und besserer Beute (Rohstoffe ×1,6, +1 Treibstoff). Am Ausgang ist der Sektor wie bisher geschafft, weiter mit eigenem Sprung.
 
 ## Prolog und Story-Bogen (Stand 1.12.2026)
 

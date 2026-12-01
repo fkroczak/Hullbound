@@ -163,7 +163,7 @@ func scrap_gain() -> float:
 
 ## Neue Karte für den aktuellen Sektor; Schiff, Crew und Ressourcen bleiben.
 func _setup_sector() -> void:
-	map = StarMap.generate(hash([seed_value, sector]), "boss")  # auch Endlos: Boss am Ausgang
+	map = StarMap.generate(hash([seed_value, sector]), "boss" if mode == MODE_HUNT else "ausgang")  # Endlos: keine Bosse
 	current = map.start_id()
 	visited = {current: true}
 	cleared = {}
@@ -546,8 +546,13 @@ func finish_battle(outcome: String, enemy_weapons: Array = []) -> void:
 				else:
 					sector_cleared = true
 			else:
-				var loot := _roll_loot(_stage_for(_depth(node().column)).get("reward", {}))
+				var elite := is_elite(current) and not pending_battle.has(current)
+				var elite_def: Dictionary = _enemy_table.get("elite", {}) if elite else {}
+				var loot := _roll_loot(_stage_for(_depth(node().column) + int(elite_def.get("depth_bonus", 0))).get("reward", {}))
 				loot["scrap"] = int(loot.get("scrap", 0)) + (sector - 1) * int(_enemy_table.get("scrap_per_sector", 0))
+				if elite:
+					loot["scrap"] = roundi(int(loot.scrap) * float(elite_def.get("loot_factor", 1.0)))
+					loot["fuel"] = int(loot.get("fuel", 0)) + int(elite_def.get("fuel_bonus", 0))
 				if captured:
 					var cap: Dictionary = rules.get("capture", {})
 					loot["scrap"] = roundi(int(loot.scrap) * float(cap.get("scrap_factor", 1.5)))
@@ -1330,7 +1335,10 @@ func enemy_spec(id := -1) -> Dictionary:
 			"boarding": _boarding_spec(str(boss.get("ship", "")), 0, true, false),
 			"boss": boss,
 		}
-	var stage := _stage_for(_depth(n.column))
+	var elite := is_elite(id) and not (id == current and pending_battle.has(id))
+	var elite_def: Dictionary = _enemy_table.get("elite", {}) if elite else {}
+	var depth := _depth(n.column) + int(elite_def.get("depth_bonus", 0))
+	var stage := _stage_for(depth)
 	var pool: Array = stage.get("pool", [["piraten_kutter", 1.0]])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, sector, id])
@@ -1344,9 +1352,36 @@ func enemy_spec(id := -1) -> Dictionary:
 		if roll <= 0.0:
 			pick = entry[0]
 			break
-	return {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
+	var spec := {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
 		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0)),
-		"boarding": _boarding_spec(pick, _depth(n.column), false, false)}
+		"boarding": _boarding_spec(pick, depth, false, false)}
+	if elite:
+		spec.hull_bonus += int(elite_def.get("hull_bonus", 0)) + sector * int(elite_def.get("hull_per_sector", 0))
+		spec.shield_bonus += int(elite_def.get("shield_bonus", 0))
+		spec["elite"] = true
+	return spec
+
+
+## Knoten mit Elite-Gegner (data/enemies.json: elite). Pro Sektor fest aus dem Seed, nicht gespeichert.
+func elite_ids() -> Array[int]:
+	var out: Array[int] = []
+	var e: Dictionary = _enemy_table.get("elite", {})
+	if e.is_empty() or not (e.get("modes", []) as Array).has(mode) or map == null:
+		return out
+	var candidates: Array[int] = []
+	for n: Dictionary in map.nodes:
+		if n.type == "kampf" and int(n.column) >= int(e.get("from_column", 2)):
+			candidates.append(n.id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "elite"])
+	var want := mini(int(e.get("per_sector", 2)) + (sector - 1) / maxi(int(e.get("extra_every", 3)), 1), int(e.get("max", 4)))
+	while out.size() < want and not candidates.is_empty():
+		out.append(candidates.pop_at(rng.randi() % candidates.size()))
+	return out
+
+
+func is_elite(id: int) -> bool:
+	return elite_ids().has(id)
 
 
 ## Alle Bosse (data/enemies.json: boss.list), einer je Sektor.

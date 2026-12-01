@@ -265,6 +265,8 @@ func _draw_node(n: Dictionary) -> void:
 	if n.type == "planet" and not overrun:
 		_draw_planet(p, run.visited.has(n.id))
 		return
+	if run.is_elite(n.id) and not run.cleared.has(n.id) and not overrun:
+		_draw_elite_marker(p)
 	if run.is_quest_target(n.id) and not overrun:
 		_draw_quest_marker(p, pulse)
 	elif _beacon_visible(n.id):
@@ -281,6 +283,15 @@ func _draw_node(n: Dictionary) -> void:
 		radius = 3.0
 	draw_circle(p, radius + 1.0, COLOR_OUTLINE)
 	draw_circle(p, radius, color)
+
+
+## Elite-Gegner (Endlos): roter Ring mit drei Zacken, gut von Auftrag und Notruf zu unterscheiden.
+func _draw_elite_marker(p: Vector2) -> void:
+	draw_arc(p, 5.5, 0.0, TAU, 18, COLOR_OUTLINE, 3.0)
+	draw_arc(p, 5.5, 0.0, TAU, 18, COLOR_BOSS, 1.0)
+	for i in 3:
+		var dir := Vector2.UP.rotated(TAU * i / 3.0)
+		draw_line(p + dir * 6.5, p + dir * 9.5, COLOR_BOSS, 1.0)
 
 
 ## Planet: kleine Kugel mit Ring (besucht: dunkler).
@@ -386,7 +397,7 @@ func _draw_info_box(id: int) -> void:
 	var title := Loc.t("Unerforschtes System") if not run.visited.has(id) else Loc.t("Besuchtes System")
 	match n.type:
 		"boss":
-			title = Loc.t("Flaggschiff der Piraten · Ausgang") if not run.cleared.has(id) else Loc.t("Ausgang")
+			title = (Loc.t("Boss: %s · Ausgang") % Loc.t(str(Codex.ship(str(run.boss_def().get("ship", ""))).get("name", "Boss")))) if not run.cleared.has(id) else Loc.t("Ausgang")
 		"ausgang":
 			title = Loc.t("Ausgang: nächster Sektor")
 		"haendler":
@@ -395,6 +406,8 @@ func _draw_info_box(id: int) -> void:
 			title = Loc.t("Reparaturstation")
 		"planet":
 			title = Loc.t("Planet: Landen kostet Zeit (Jäger +1)") if run.is_hunt() else Loc.t("Planet: Außenteam möglich")
+	if n.type == "kampf" and run.is_elite(id) and not run.cleared.has(id):
+		title = Loc.t("Elite-Gegner: stärker, mehr Beute")
 	if _beacon_visible(id):
 		title = Loc.t("Notruf empfangen")
 	if run.is_quest_target(id):
