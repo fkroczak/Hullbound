@@ -17,7 +17,7 @@ static func ship_run(seed_value: int, crew_hp := {}) -> RunState:
 		run.map.node(id).type = "leer"
 		run.node_events.erase(id)
 	run.scripted_enemy = {"ship": RunState.SHIPS_DIR % "jaeger_spaeher", "name": "", "hull_bonus": 0,
-		"weapons": [], "shield_bonus": 0}
+		"weapons": [], "shield_bonus": 0, "hunter": true}
 	for member in run.ship.crew:
 		if crew_hp.has(member.display_name):
 			member.hp = clampf(float(crew_hp[member.display_name]), member.max_hp * MIN_HP_SHARE, member.max_hp)
