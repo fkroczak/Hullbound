@@ -1,6 +1,6 @@
 class_name CodexView
 extends Control
-## Lexikon im Hauptmenü: Reiter SCHIFFE und SPEZIES, links die Liste, rechts der gewählte Eintrag
+## Lexikon im Hauptmenü: Reiter SCHIFFE, SPEZIES und GESCHICHTE (Story-Fragmente), links die Liste, rechts der gewählte Eintrag
 ## mit Bild, Werten und Beschreibung. Noch nicht entdeckte Einträge zeigen nur einen Schatten
 ## und einen Hinweis, wie man sie findet.
 
@@ -13,7 +13,7 @@ const LIST_W := 104.0
 const ITEM_H := 16.0
 
 var _tab := Codex.KIND_SHIP
-var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0}
+var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_STORY: 0}
 var _hits: Array[Dictionary] = []
 var _textures := {}  # Pfad -> Texture2D
 var _time := 0.0
@@ -36,7 +36,12 @@ func _process(delta: float) -> void:
 
 
 func _ids() -> Array[String]:
-	return Codex.ship_ids() if _tab == Codex.KIND_SHIP else Codex.species_ids()
+	match _tab:
+		Codex.KIND_SHIP:
+			return Codex.ship_ids()
+		Codex.KIND_STORY:
+			return Codex.story_ids()
+	return Codex.species_ids()
 
 
 func _draw() -> void:
@@ -47,8 +52,8 @@ func _draw() -> void:
 	var found := Loc.t("Entdeckt: %d / %d") % [count.x, count.y]
 	HudStyle.text(self, Vector2(70, 14), found, HudStyle.COLOR_DIM)
 	# Reiter
-	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"]]  # i18n
-	var tx := size.x - 8 - 2 * 62 - 4 - 56
+	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"], [Codex.KIND_STORY, "GESCHICHTE"]]  # i18n
+	var tx := size.x - 8 - tabs.size() * 62 - 4 - 56
 	for t: Array in tabs:
 		var r := Rect2(tx, 4, 60, 16)
 		var active: bool = _tab == t[0]
@@ -62,16 +67,18 @@ func _draw() -> void:
 	var ids := _ids()
 	var sel: int = clampi(_selected[_tab], 0, ids.size() - 1)
 	var y := 26.0
+	# Viele Story-Fragmente: engere Liste, damit alle auf den Bildschirm passen
+	var item_h := minf(ITEM_H, floorf((size.y - 30.0) / maxf(ids.size(), 1)))
 	for i in ids.size():
 		var id := ids[i]
 		var known := Codex.is_known(_tab, id)
-		var r := Rect2(8, y, LIST_W, ITEM_H - 2)
+		var r := Rect2(8, y, LIST_W, item_h - 2)
 		var color := HudStyle.COLOR_OK if i == sel else (HudStyle.COLOR_EDGE if known else HudStyle.COLOR_OFF)
 		HudStyle.box(self, r, color, Color(color, 0.18) if i == sel else HudStyle.COLOR_BG)
 		var label := _name(id) if known else "? ? ?"
-		HudStyle.text(self, r.position + Vector2(5, 10), label, COLOR_NAME if known else HudStyle.COLOR_DIM, r.size.x - 8)
+		HudStyle.text(self, r.position + Vector2(5, roundf(r.size.y / 2.0 + 3.0)), label, COLOR_NAME if known else HudStyle.COLOR_DIM, r.size.x - 8)
 		_hits.append({"rect": r, "index": i})
-		y += ITEM_H
+		y += item_h
 	# Eintrag
 	var panel := Rect2(8 + LIST_W + 6, 26, size.x - (8 + LIST_W + 6) - 8, size.y - 26 - 8)
 	HudStyle.box(self, panel, HudStyle.COLOR_EDGE)
@@ -80,12 +87,36 @@ func _draw() -> void:
 	var id := ids[sel]
 	if _tab == Codex.KIND_SHIP:
 		_draw_ship(panel, id, Codex.is_known(_tab, id))
+	elif _tab == Codex.KIND_STORY:
+		_draw_story(panel, id, Codex.is_known(_tab, id))
 	else:
 		_draw_species(panel, id, Codex.is_known(_tab, id))
 
 
 func _name(id: String) -> String:
-	return Loc.t(str(Codex.ship(id).get("name", id))) if _tab == Codex.KIND_SHIP else Species.display_name(id)
+	match _tab:
+		Codex.KIND_SHIP:
+			return Loc.t(str(Codex.ship(id).get("name", id)))
+		Codex.KIND_STORY:
+			return Loc.t(str(Codex.story(id).get("title", id)))
+	return Species.display_name(id)
+
+
+## Story-Fragment: Kapitel, Titel, Text; unbekannt nur der Hinweis, wie man es findet.
+func _draw_story(panel: Rect2, id: String, known: bool) -> void:
+	var d := Codex.story(id)
+	var x := panel.position.x + 8
+	var w := panel.size.x - 16
+	var y := panel.position.y + 14
+	HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("chapter", ""))).to_upper(), HudStyle.COLOR_GOLD)
+	y += 13
+	if not known:
+		HudStyle.text(self, Vector2(x, y), Loc.t("Noch nicht entdeckt"), HudStyle.COLOR_DIM)
+		HudStyle.paragraph(self, Vector2(x, y + 12), Loc.t(str(d.get("hint", ""))), w, HudStyle.COLOR_DIM)
+		return
+	HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("title", id))), COLOR_TITLE, -1, 11)
+	y += 14
+	HudStyle.paragraph(self, Vector2(x, y), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
 
 
 func _texture(path: String) -> Texture2D:
