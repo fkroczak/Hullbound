@@ -840,7 +840,7 @@ func test_hunter_front_advances_and_attacks() -> void:
 	var next: int = run.node().links[0]
 	run.map.node(next).type = "leer"
 	run.jump_to(next)
-	check(is_equal_approx(run.front, RunState.FRONT_START + RunState.FRONT_STEP), "Front rückt nicht vor")
+	check(is_equal_approx(run.front, RunState.FRONT_START + run.front_step()), "Front rückt nicht vor")
 	check(not run.needs_battle(), "Leeres System vor der Front löst einen Kampf aus")
 	# Hin und her springen, bis die Front die Systeme erreicht
 	var guard := 0
@@ -1760,13 +1760,33 @@ func test_easy_and_normal_soften_hunters() -> void:
 	var normal := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "normal"))
 	var hard := RunState.new(77, RunState.MODE_HUNT, Loadout.default_config("frachter", "schwer"))
 	check(is_equal_approx(easy.front_step(), 0.08) and easy.hunt_jumps() == 13, "Leicht: Front nicht langsamer (%d Sprünge)" % easy.hunt_jumps())
-	check(is_equal_approx(normal.front_step(), RunState.FRONT_STEP) and normal.hunt_jumps() == RunState.HUNT_JUMPS, "Normal: Front verändert")
+	check(is_equal_approx(normal.front_step(), 0.09) and normal.hunt_jumps() == 12, "Normal: Front nicht 10 %% langsamer (%d Sprünge)" % normal.hunt_jumps())
 	for r: RunState in [easy, normal, hard]:
 		check(is_equal_approx(r.hull_damage_factor(), 1.0), "Außerhalb der Jäger-Kämpfe kein Schadensfaktor")
 		r.hunter_battle = true
 	check(is_equal_approx(easy.hull_damage_factor(), 0.5), "Leicht: Jäger-Schaden nicht halbiert")
 	check(is_equal_approx(normal.hull_damage_factor(), 0.75), "Normal: Jäger-Schaden nicht ×0,75")
 	check(is_equal_approx(hard.hull_damage_factor(), 1.0), "Schwer: Jäger-Schaden verändert")
+
+
+## Schwer ist die Mitte (100 %); die Regler für Jäger und Enterer steigen von Leicht bis Wahnsinn gleichmäßig.
+func test_difficulty_scales_hunters_and_boarders_evenly() -> void:
+	var ids := Loadout.difficulty_ids()
+	var fronts := [0.08, 0.09, 0.10, 0.11, 0.12]
+	var damage := [0.5, 0.75, 1.0, 1.5, 2.0]
+	var sabotage_speed := [0.5, 0.75, 1.0, 1.25, 1.5]
+	var waves := [1, 2, 2, 2, 3]
+	for i in ids.size():
+		var r := RunState.new(3, RunState.MODE_HUNT, Loadout.default_config("frachter", ids[i]))
+		check(is_equal_approx(r.front_step(), fronts[i]), "%s: Frontschritt %.3f" % [ids[i], r.front_step()])
+		r.hunter_battle = true
+		check(is_equal_approx(r.hull_damage_factor(), damage[i]), "%s: Jäger-Schaden ×%.2f" % [ids[i], r.hull_damage_factor()])
+		check(absf(1.0 / r.sabotage_time_factor() - sabotage_speed[i]) < 0.001, "%s: Sabotage-Tempo %.3f" % [ids[i], 1.0 / r.sabotage_time_factor()])
+		r.sector = 2
+		check(int(r._boarding_spec("boss_schleier", 0, true, false).waves) == waves[i], "%s: Boss-Enterwellen" % ids[i])
+		if i > 0:
+			var prev := RunState.new(3, RunState.MODE_HUNT, Loadout.default_config("frachter", ids[i - 1]))
+			check(r.hunt_jumps() <= prev.hunt_jumps(), "%s: Front langsamer als auf der Stufe davor" % ids[i])
 
 
 func test_landing_choice_warns_about_front() -> void:
@@ -2371,7 +2391,7 @@ func test_easy_slows_sabotage_and_boss_boarding() -> void:
 	check(state.get_system("waffen").damage == 1, "Sabotage auf Leicht bleibt ganz aus")
 	var easy := RunState.new(7, RunState.MODE_HUNT, Loadout.default_config("frachter", "leicht"))
 	var normal := RunState.new(7, RunState.MODE_HUNT, Loadout.default_config("frachter", "normal"))
-	check(is_equal_approx(easy.sabotage_time_factor(), 2.0) and is_equal_approx(normal.sabotage_time_factor(), 1.0), "Sabotage-Faktor je Schwierigkeit falsch")
+	check(is_equal_approx(easy.sabotage_time_factor(), 2.0) and is_equal_approx(normal.sabotage_time_factor(), 1.3333), "Sabotage-Faktor je Schwierigkeit falsch")
 	for r: RunState in [easy, normal]:
 		r.sector = 2
 	check(int(easy._boarding_spec("boss_schleier", 0, true, false).waves) == 1, "Leicht: Boss entert mit mehr als einer Welle")
@@ -2782,7 +2802,7 @@ func test_distress_costs_front_step_in_hunt() -> void:
 	run.jump_to(next)
 	run.fuel = 0
 	var front := run.front
-	check(run.send_distress() and is_equal_approx(run.front, front + RunState.FRONT_STEP), "Notsignal kostet keinen Frontschritt")
+	check(run.send_distress() and is_equal_approx(run.front, front + run.front_step()), "Notsignal kostet keinen Frontschritt")
 	var endless := RunState.new(21, RunState.MODE_ENDLESS)
 	endless.fuel = 0
 	front = endless.front
@@ -3111,7 +3131,7 @@ func test_planet_landing_costs_front_in_hunt() -> void:
 		var front := run.front
 		run.choose(0)  # Landen
 		if mode == RunState.MODE_HUNT:
-			check(is_equal_approx(run.front, front + RunState.FRONT_STEP), "Landen rückt die Front nicht vor")
+			check(is_equal_approx(run.front, front + run.front_step()), "Landen rückt die Front nicht vor")
 		else:
 			check(run.front == front, "Landen im Endlos-Modus ändert die Front")
 
