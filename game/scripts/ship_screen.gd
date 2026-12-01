@@ -1161,7 +1161,8 @@ func _battle_over(outcome: String, reason: String) -> void:
 		_enter_node()  # Banner „Sektor geschafft“, weiter mit eigenem Sprung
 		return
 	_phase = "ruhe"
-	text += "\n" + Loc.t("Crew repariert · dann SPRUNG")
+	if not run.needs_battle():
+		text += "\n" + Loc.t("Crew repariert · dann SPRUNG")
 	_show_banner_text(text, VICTORY_BANNER)
 	if outcome == "sieg":
 		Sfx.play("victory", 0.0, 1.0, 0.0)
