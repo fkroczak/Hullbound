@@ -2128,3 +2128,17 @@ func test_flight_from_battle_at_cleared_exit_leaves_sector() -> void:
 	var sector := run.sector
 	check(run.leave_sector() and run.sector == sector + 1, "Nach der Flucht kein Sektorsprung")
 	check(not run.fleeing, "Fluchtzustand bleibt im neuen Sektor hängen")
+
+
+## Fehler: Notsignal am geschafften Boss-Ausgang, die Piraten antworten. Gebaut wurde der Gegner nach
+## dem Knotentyp, also kam noch einmal das Boss-Flaggschiff statt eines Piratenkutters.
+func test_distress_battle_at_boss_exit_is_no_boss() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	var boss_name := run.create_enemy().layout.display_name
+	run.finish_battle("sieg")
+	run.fuel = 0
+	check(run.can_send_distress(), "Kein Notsignal am geschafften Ausgang ohne Treibstoff")
+	run.pending_battle[run.current] = {"fuel": 3}  # wie „Piraten antworten“
+	check(run.needs_battle() and not run.is_boss_battle(), "Notsignal-Kampf gilt als Bosskampf")
+	check(run.create_enemy().layout.display_name != boss_name, "Notsignal-Kampf am Ausgang bringt den Boss zurück")

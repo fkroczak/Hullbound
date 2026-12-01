@@ -1153,7 +1153,7 @@ func enemy_spec(id := -1) -> Dictionary:
 			"weapons": hunter.get("weapons", []) if armed else [],
 			"shield_bonus": 0,
 		}
-	if n.type == "boss":
+	if n.type == "boss" and not (id == current and pending_battle.has(id)):  # Ereigniskampf am Ausgang: kein Boss
 		var boss: Dictionary = _enemy_table.get("boss", {})
 		var weapons: Array = []
 		var shield_bonus := 0
