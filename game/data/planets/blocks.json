@@ -1,5 +1,5 @@
 {
-  "_doc": "Bausteine für begehbare Planetenkarten (PlanetState.generate): ein Start links, Mittelstücke, ein Ziel rechts. Alle 12 Zeilen hoch; Zeilen 6 bis 8 sind an beiden Rändern begehbar, damit jede Kombination durchgängig ist. Start 9 breit mit Außenwand links, Ziel mit Außenwand rechts. Zeichen siehe scripts/core/planet_state.gd.",
+  "_doc": "Bausteine für begehbare Planetenkarten (PlanetState.generate): ein Start links, Mittelstücke, ein Ziel rechts. Alle 12 Zeilen hoch; Zeilen 6 bis 8 sind an beiden Rändern begehbar, damit jede Kombination durchgängig ist. Start 9 breit mit Außenwand links, Ziel mit Außenwand rechts. Mittelstücke dürfen breiter sein (Wrackhalle 16). weight: wie oft das Stück gewählt wird (Standard 1; die fordernden Stücke 3). procedural: Baustein wird je Karte erzeugt (labyrinth: PlanetState.maze_rows, 16 breit). Zeichen siehe scripts/core/planet_state.gd.",
   "name": "Unbekannter Planet",
   "start": [
     {
@@ -61,7 +61,7 @@
         "########",
         "........",
         ".====...",
-        ".=..=...",
+        ".=.L=...",
         ".=..+...",
         ".====...",
         "........",
@@ -127,7 +127,7 @@
       "id": "gasspalte",
       "rows": [
         "########",
-        "##~~~~##",
+        "##~~Q~##",
         "#~~~~~~#",
         "..~~L~..",
         "...~~...",
@@ -190,6 +190,61 @@
         "..~~....",
         "########"
       ]
+    },
+    {
+      "id": "brandgang", "weight": 3,
+      "rows": [
+        "########",
+        "#......#",
+        "#.####.#",
+        "#.#..#.#",
+        "#.#.L#.#",
+        "#.##.#.#",
+        "..#..#..",
+        "..****..",
+        "..#..#..",
+        "#.##.#.#",
+        "#......#",
+        "########"
+      ]
+    },
+    {
+      "id": "engpass", "weight": 3,
+      "rows": [
+        "########",
+        "#......#",
+        "#.####.#",
+        "#.#..#.#",
+        "#.#Q.#.#",
+        "#.#~~#.#",
+        "..~~~~..",
+        "..~~~~..",
+        "..~~~~..",
+        "#.####.#",
+        "#......#",
+        "########"
+      ]
+    },
+    {
+      "id": "wrackhalle", "weight": 3,
+      "rows": [
+        "################",
+        "#.=====..=====.#",
+        "#.=L..+..+..H=.#",
+        "#.=====..=====.#",
+        "#..............#",
+        "#..~~......~~..#",
+        "................",
+        "......####......",
+        "................",
+        "#.=====..=====.#",
+        "#.=Q~L+..+.L*=.#",
+        "################"
+      ]
+    },
+    {
+      "id": "labyrinth", "weight": 3,
+      "procedural": "labyrinth"
     }
   ],
   "goal": [

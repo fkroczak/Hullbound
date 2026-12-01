@@ -74,12 +74,18 @@ const OPERATOR_BONUS := 0.1
 const LEVEL_BONUS := 0.05
 const EVASION_PER_ENGINE_BAR := 0.08
 const MAX_EVASION := 0.6
-## Sauerstoff je Sekunde und Raum pro Balken Lebenserhaltung.
-const O2_REFILL_PER_LEVEL := 0.04
+## Sauerstoff je Sekunde und Raum nach Stufe der Lebenserhaltung (Index = Balken mit Energie).
+## Abzüglich O2_DRAIN füllt Stufe 1 einen leeren Raum in 25 s, Stufe 2 in 11 s, Stufe 3 in 7 s.
+## Stufe 3 hält ein Leck gerade so (0,15) und verliert an offener Schleuse nur 0,03 je Sekunde.
+const O2_REFILL_BY_LEVEL := [0.0, 0.05, 0.10, 0.16]
+## Verbrauch je Sekunde und Raum (Atmen, Kleinstlecks): fällt die Lebenserhaltung aus, wird die
+## Luft langsam knapp, 1 % je Sekunde (nach 90 s erstickt die Crew).
+const O2_DRAIN := 0.01
 const O2_LOW := 0.1
 const O2_FIRE_USE := 0.015
 const O2_BREACH_LEAK := 0.15
-const O2_VENT := 0.6
+## Offene Luftschleuse (Vakuum): etwas stärker als ein Leck.
+const O2_VENT := 0.18
 const O2_FLOW := 2.0
 const FIRE_SPREAD := 0.06  # Wahrscheinlichkeit je Feuer und Sekunde
 const FIRE_MIN_O2 := 0.25  # darunter breitet sich Feuer nicht aus
@@ -138,6 +144,9 @@ var repair_speed := 1.0
 ## Jäger; siehe RunState.hull_damage_factor). end_combat setzt ihn zurück.
 var hull_damage_factor := 1.0
 var oxygen: Array[float] = []  # je Raum
+## Reparaturtempo je System im letzten Schritt (Summe der Arbeitstempi, 1 = ein Mensch ohne
+## Erfahrung); für die Sekundenanzeige am Raum.
+var repair_rates := {}
 var fires: Dictionary = {}  # Kachel -> Stärke (0..1)
 var breaches: Dictionary = {}  # Kachel -> Reparaturfortschritt (0..1)
 var door_open: Dictionary = {}  # Türschlüssel -> true, fehlt = zu
@@ -356,6 +365,27 @@ func skill_factor(system: String) -> float:
 		+ (Species.SYSTEM_BONUS if (Species.value(op.species, "bonus", []) as Array).has(system) else 0.0)
 
 
+## Ladetempo der Waffen (1 = ohne Besatzung): Konsole, Erfahrung und Perk.
+func weapon_speed() -> float:
+	return skill_factor("waffen") * (1.0 + perk_value("weapon_speed"))
+
+
+## Sekunden bis zur nächsten Schildschicht beim jetzigen Tempo (0 = alle Schichten stehen).
+func shield_seconds_left() -> float:
+	if shield_layers >= max_shield_layers():
+		return 0.0
+	return (1.0 - shield_progress) * shield_recharge / skill_factor("schilde")
+
+
+## Sekunden, bis am System der nächste Balken repariert ist (INF = niemand repariert).
+func repair_seconds_left(system: String) -> float:
+	var sys: ShipSystem = systems.get(system)
+	var rate: float = repair_rates.get(system, 0.0)
+	if sys == null or sys.damage <= 0 or rate <= 0.0:
+		return INF
+	return (1.0 - sys.repair_progress) * ShipSystem.REPAIR_TIME / rate
+
+
 func operator_of_system(system: String) -> CrewMember:
 	var room := layout.room_of_system(system)
 	return operator_of(room) if room >= 0 else null
@@ -529,6 +559,7 @@ func _crew_work(delta: float) -> void:
 				member.set_activity("reparieren", console if console != null and console != member.tile else layout.rooms[room].pos)
 		if workers <= 0.0 and sys.damage > 0:
 			workers = perk_value("drone_repair")  # Reparaturdrohne arbeitet, wo niemand steht
+		repair_rates[sys.id] = workers * repair_speed if sys.damage > 0 else 0.0
 		if sys.repair(delta, workers * repair_speed):
 			events.append({"type": "repaired", "system": sys.id, "room": room})
 
@@ -546,14 +577,22 @@ func room_needs_work(room: int) -> bool:
 	return sys != null and sys.damage > 0
 
 
+## Nachfüllen je Sekunde und Raum durch die Lebenserhaltung (ohne den Verbrauch O2_DRAIN).
+func oxygen_refill() -> float:
+	var lvl := level("lebenserhaltung")
+	if lvl < O2_REFILL_BY_LEVEL.size():
+		return O2_REFILL_BY_LEVEL[lvl]
+	return float(O2_REFILL_BY_LEVEL.back()) + (lvl - O2_REFILL_BY_LEVEL.size() + 1) * 0.05
+
+
 func _update_oxygen(delta: float) -> void:
 	# Ohne eigenes System (Gegnerschiffe) hängt die Lebenserhaltung am Reaktor: Ist er ganz zerstört,
 	# kommt keine Luft mehr nach.
 	var refill := float(layout.stats.get("oxygen_regen", 0.0)) if level("reaktor") > 0 or not systems.has("reaktor") else 0.0
 	if systems.has("lebenserhaltung"):
-		refill = level("lebenserhaltung") * O2_REFILL_PER_LEVEL
+		refill = oxygen_refill()
 	for r in oxygen.size():
-		oxygen[r] += refill * delta
+		oxygen[r] += (refill - O2_DRAIN) * delta
 	for t: Vector2i in fires:
 		oxygen[layout.room_index_at(t)] -= O2_FIRE_USE * delta
 	for t: Vector2i in breaches:
@@ -829,7 +868,7 @@ func _update_combat(delta: float) -> void:
 			jump_charge = minf(jump_charge + delta * (1 + level("antrieb")) * skill_factor("antrieb") / PEACE_JUMP_TIME, 1.0)
 	elif can_charge_jump():
 		jump_charge = minf(jump_charge + delta * level("antrieb") * skill_factor("antrieb") / JUMP_TIME, 1.0)
-	var speed := skill_factor("waffen") * (1.0 + perk_value("weapon_speed"))
+	var speed := weapon_speed()
 	for weapon in weapons:
 		var was_powered := weapon.powered
 		if not in_combat:

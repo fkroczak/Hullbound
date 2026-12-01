@@ -105,6 +105,11 @@ func ratio() -> float:
 	return clampf(charge / charge_time, 0.0, 1.0)
 
 
+## Sekunden bis zum Schuss bei diesem Ladetempo.
+func seconds_left(speed: float) -> float:
+	return maxf(charge_time - charge, 0.0) / maxf(speed, 0.01)
+
+
 func update(delta: float, speed: float) -> void:
 	if powered:
 		charge = minf(charge + delta * speed, charge_time)

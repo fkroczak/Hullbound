@@ -488,7 +488,7 @@ func test_airlock_vents_room_and_life_support_refills() -> void:
 	var state := _quiet_state()
 	var room := state.layout.room_index_at(state.layout.airlocks[0].tile)
 	state.toggle_airlock(0)
-	_settle(state, 3.0)
+	_settle(state, 8.0)  # Lebenserhaltung Stufe 1 hält nicht gegen das Vakuum
 	check(state.oxygen[room] < 0.05, "Offene Schleuse lässt keinen Sauerstoff ab: %.2f" % state.oxygen[room])
 	state.toggle_airlock(0)
 	_settle(state, 10.0)
@@ -502,9 +502,9 @@ func test_doors_control_airflow() -> void:
 	var neighbor := state.layout.room_index_by_id("antrieb")
 	state.toggle_airlock(0)
 	_settle(state, 3.0)
-	check(state.oxygen[neighbor] > 0.99, "Geschlossene Tür lässt Luft durch")
+	check(state.oxygen[neighbor] > 0.95, "Geschlossene Tür lässt Luft durch")  # nur der Verbrauch O2_DRAIN
 	check(state.toggle_door(Vector2i(1, 1), Vector2i(2, 1)), "Tür lässt sich nicht öffnen")
-	_settle(state, 4.0)
+	_settle(state, 8.0)
 	check(state.oxygen[neighbor] < 0.3, "Offene Tür gleicht nicht aus: %.2f" % state.oxygen[neighbor])
 	check(state.oxygen[vented] < 0.3, "")
 
@@ -514,7 +514,7 @@ func test_fire_dies_without_oxygen() -> void:
 	var tile: Vector2i = state.layout.airlocks[0].tile
 	state.start_fire(tile)
 	state.toggle_airlock(0)
-	_settle(state, 6.0)
+	_settle(state, 15.0)
 	check(state.fires.is_empty(), "Feuer brennt ohne Sauerstoff weiter")
 
 
@@ -587,6 +587,8 @@ func test_hit_hurts_crew_in_room() -> void:
 func test_enemy_crew_wipe_is_victory() -> void:
 	var battle := Battle.new(ShipState.new(_layout()), _enemy_ship(), 9)
 	battle.player.add_crew("Mara", "mensch", Vector2i(10, 3))
+	# Keine Luft kommt nach (Lebenserhaltung des Gegners aus), die Schleuse saugt den Rest ab
+	battle.enemy.layout.stats["oxygen_regen"] = 0.0
 	for i in range(battle.enemy.airlock_open.size()):
 		battle.enemy.toggle_airlock(i)
 	for pair: Array in battle.enemy.layout.door_list():
@@ -2926,7 +2928,7 @@ func test_planet_generated_maps_are_valid() -> void:
 	for seed_value in range(1, 31):
 		var p := PlanetState.generate(seed_value, 2)
 		check(p != null and p.validate().is_empty(), "Erzeugte Karte %d: %s" % [seed_value, ", ".join(p.validate()) if p else "null"])
-		check(p.size.x == 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
+		check(p.size.x >= 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
 	var a := PlanetState.generate(7, 2)
 	var b := PlanetState.generate(7, 2)
 	check(a.terrain == b.terrain, "Gleicher Seed, andere Karte")
@@ -2940,9 +2942,12 @@ func test_every_block_combination_is_walkable() -> void:
 	for goal: Dictionary in data.goal:
 		goal_ids[goal.id] = true
 		for middle: Dictionary in data.middle:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(middle.id + goal.id)
+			var mrows: Array = PlanetState.block_rows(middle, rng)
 			var rows: Array[String] = []
 			for y in start.size():
-				rows.append(str(start[y]) + str(middle.rows[y]) + str(middle.rows[y]) + str(goal.rows[y]))
+				rows.append(str(start[y]) + str(mrows[y]) + str(mrows[y]) + str(goal.rows[y]))
 			var p := PlanetState.new()
 			p.set_rows(rows)
 			check(p.validate().is_empty(), "%s + %s: %s" % [middle.id, goal.id, ", ".join(p.validate())])
@@ -3466,3 +3471,187 @@ func test_endless_has_elite_enemies_instead_of_bosses() -> void:
 	check(a.scrap > b.scrap, "Elite-Sieg bringt nicht mehr Rohstoffe")
 	run.sector = 7
 	check(run.elite_ids().size() == 4, "Sektor 7: höchstens 4 Elite-Gegner erwartet")
+
+
+# --- Luft, sichtbare Tempo-Boni, Posen der Figuren ---
+
+func test_oxygen_runs_low_without_life_support() -> void:
+	var state := _quiet_state()
+	while state.remove_power("lebenserhaltung"):
+		pass
+	_settle(state, 10.0)
+	var air := state.average_oxygen()
+	check(air < 0.95 and air > 0.85, "Ohne Lebenserhaltung sollte die Luft um 1 %%/s sinken: %.2f" % air)
+	_settle(state, 100.0)
+	check(state.average_oxygen() < ShipState.O2_LOW, "Luft wird ohne Lebenserhaltung nicht knapp")
+	state.add_power("lebenserhaltung")
+	_settle(state, 26.0)
+	check(state.average_oxygen() > 0.99, "Stufe 1 füllt das Schiff nicht in 25 s auf: %.2f" % state.average_oxygen())
+
+
+func test_full_life_support_nearly_holds_vacuum() -> void:
+	var state := _quiet_state()
+	var ls := state.get_system("lebenserhaltung")
+	ls.capacity = 3
+	while state.remove_power("schilde"):
+		pass
+	while state.add_power("lebenserhaltung"):
+		pass
+	check(state.level("lebenserhaltung") == 3, "Lebenserhaltung nicht auf Stufe 3")
+	var room := state.layout.room_index_at(state.layout.airlocks[0].tile)
+	state.toggle_airlock(0)
+	_settle(state, 10.0)
+	check(state.oxygen[room] > 0.6 and state.oxygen[room] < 1.0,
+		"Volle Lebenserhaltung sollte die offene Schleuse fast ausgleichen: %.2f" % state.oxygen[room])
+	state.toggle_airlock(0)
+	var medbay := state.layout.room_index_by_id("medbay")
+	state.start_breach(Vector2i(2, 6))
+	_settle(state, 10.0)
+	check(state.oxygen[medbay] > 0.9, "Volle Lebenserhaltung hält ein Leck nicht: %.2f" % state.oxygen[medbay])
+
+
+func test_skill_shows_in_timers() -> void:
+	var state := _quiet_state()
+	var schilde := state.layout.room_index_by_id("schilde")
+	state.shield_layers = 0
+	var alone := state.shield_seconds_left()
+	var op := state.add_crew("Schild", "mensch", state.layout.console_of(schilde))
+	state.update(0.01)
+	check(state.shield_seconds_left() < alone, "Besetzte Schildkonsole verkürzt die Restzeit nicht")
+	var w := state.weapons[0]
+	check(is_equal_approx(w.seconds_left(2.0), w.seconds_left(1.0) / 2.0), "Waffen-Restzeit hängt nicht am Tempo")
+	# Reparatur: erfahrene Crew braucht sichtbar weniger Zeit
+	state.crew.erase(op)
+	state.take_hit(schilde, 1)
+	var rookie := state.add_crew("Neu", "mensch", state.layout.console_of(schilde))
+	state.update(0.1)
+	var slow := state.repair_seconds_left("schilde")
+	check(slow < INF and slow > 0.0, "Keine Reparatur-Restzeit: %s" % slow)
+	rookie.experience[CrewMember.REPAIR_SKILL] = 5.0
+	state.update(0.1)
+	var fast := state.repair_seconds_left("schilde")
+	check(fast < slow * 0.75, "Erfahrung verkürzt die Reparatur nicht sichtbar: %.2f -> %.2f" % [slow, fast])
+
+
+func test_crew_sheets_have_poses() -> void:
+	var member := CrewMember.new("Mara Voss", "mensch", Vector2i(1, 1))
+	var sprite := Sprite2D.new()
+	CrewArt.setup_sprite(sprite, CrewArt.sheet_of(member.species, member.gender, member.look))
+	check(sprite.vframes == 7, "Sheet ohne Posen: %d Zeilen" % sprite.vframes)
+	check(CrewArt.frame_of(sprite, member, 0.0) == 0, "Stehen ist nicht Bild 0")
+	member.activity = "reparieren"
+	check(CrewArt.frame_of(sprite, member, 0.0) / 4 in [CrewArt.POSE_WORK, CrewArt.POSE_WORK + 1], "Keine Arbeitspose")
+	member.activity = "kaempfen"
+	check(CrewArt.frame_of(sprite, member, 0.0) / 4 in [CrewArt.POSE_FIGHT, CrewArt.POSE_FIGHT + 1], "Keine Kampfpose")
+	member.activity = ""
+	member.path = [Vector2i(2, 1)]
+	member.facing = Vector2i.RIGHT
+	var f := CrewArt.frame_of(sprite, member, 0.0)
+	check(f / 4 in [CrewArt.POSE_WALK, CrewArt.POSE_WALK + 1] and f % 4 == 3, "Keine Gehpose nach rechts: %d" % f)
+	sprite.free()
+
+
+# --- Fremde Schiffe als Außenhülle, Landungsshuttle ---
+
+func test_event_ships_show_exterior() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))
+	var with_ship := 0
+	for e: Dictionary in data.events:
+		var ship_id := str(e.get("ship", ""))
+		if ship_id == "":
+			continue
+		with_ship += 1
+		var path := "res://data/ships/%s.json" % ship_id
+		check(FileAccess.file_exists(path), "Ereignis %s: Schiff %s fehlt" % [e.id, ship_id])
+		var layout := ShipLayout.load_json(path)
+		check(ResourceLoader.exists(layout.sprite_path.get_basename() + "_aussen.png"),
+			"Keine Außenhülle für %s (tools/artgen/exteriors.py)" % ship_id)
+	check(with_ship >= 10, "Zu wenige Ereignisse mit fremdem Schiff: %d" % with_ship)
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	run._open_event("piratenzoll")
+	check(run.dialog.get("ship", "") == "piraten_kutter", "Dialog kennt das Schiff nicht")
+	run.choose(0)
+	check(run.dialog.get("ship", "") == "piraten_kutter", "Ergebnis-Dialog verliert das Schiff")
+	check(ResourceLoader.exists("res://assets/ships/shuttle.png"), "Landungsshuttle fehlt")
+
+
+func test_player_ships_have_own_layouts() -> void:
+	for id: String in ["frachter", "korvette", "schlepper"]:
+		var cfg := {"ship": id, "difficulty": "schwer"}
+		var ship := RunState.create_player_ship(cfg)
+		check(ship.layout.validate().is_empty(), "%s: %s" % [id, ship.layout.validate()])
+		check(ship.crew.size() >= 3, "%s: Startcrew fehlt (%d)" % [id, ship.crew.size()])
+		var captain := ship.crew[0]
+		check(ship.layout.room_index_at(captain.tile) == ship.layout.room_of_system("cockpit"), "%s: Captain nicht im Cockpit" % id)
+		check(ship.free_expansion_room() >= 0, "%s: kein Erweiterungsraum" % id)
+		for system in ["cockpit", "waffen", "schilde", "antrieb", "reaktor", "sensoren", "medbay", "lebenserhaltung"]:
+			check(ship.layout.room_of_system(system) >= 0, "%s: Raum %s fehlt" % [id, system])
+		check(ResourceLoader.exists(ship.layout.sprite_path), "%s: Bild fehlt" % id)
+		var run := RunState.new(5, RunState.MODE_HUNT, cfg)
+		check(run.ship.layout.id == ship.layout.id, "%s: Run baut ein anderes Schiff" % id)
+	check(RunState.create_player_ship({"ship": "korvette"}).layout.id == "korvette", "Korvette nutzt nicht ihren Grundriss")
+
+
+func test_gas_drifts_and_vents_fill() -> void:
+	var p := PlanetState.new()
+	p.id = "gastest"
+	p.set_rows([
+		"##########",
+		"#........#",
+		"#...~~...#",
+		"#...~~...#",
+		"#........#",
+		"#Q.......#",
+		"#~~......#",
+		"##########",
+	])
+	var start := {}
+	for t: Vector2i in p.terrain:
+		if p.is_gas(t):
+			start[t] = true
+	check(start.size() == 5 and p.is_gas(Vector2i(1, 5)) and not p.is_gas(Vector2i(1, 6)), "Gas am Start falsch: %s" % [start.keys()])
+	var moved := false
+	var freed := false
+	for i in 30:
+		p._update_gas(0.25)
+		for t: Vector2i in start:
+			if not p.is_gas(t) and t.y < 5:
+				freed = true
+		for t: Vector2i in p._gas:
+			if not start.has(t) and t.y < 5:
+				moved = true
+	check(moved and freed, "Gaswolke treibt nicht und gibt keine Kachel frei")
+	check(p.is_gas(Vector2i(1, 6)) and p.is_gas(Vector2i(2, 6)), "Quelle füllt ihr Feld nicht")
+	for t: Vector2i in p._gas:
+		check(not (p.char_at(t) in PlanetState.BLOCKED), "Gas auf Fels bei %s" % t)
+
+
+func test_labyrinth_blocks_are_solvable() -> void:
+	for seed_value in range(1, 101):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var rows: Array = PlanetState.maze_rows(rng)
+		check(rows.size() == 12 and str(rows[0]).length() == 16, "Labyrinth %d hat falsche Größe" % seed_value)
+		var p := PlanetState.new()
+		p.set_rows(rows)
+		var saved := p.doors.duplicate()
+		p.doors.clear()  # Luken lassen sich öffnen
+		check(not p.find_path(Vector2i(0, 7), Vector2i(15, 7)).is_empty(), "Labyrinth %d nicht durchgängig" % seed_value)
+		for t: Vector2i in p.pickups:
+			check(not p.find_path(Vector2i(0, 7), t).is_empty(), "Labyrinth %d: Fundstück %s nicht erreichbar" % [seed_value, t])
+		check(p.pickups.size() >= 1, "Labyrinth %d ohne Fundstück" % seed_value)
+		p.doors = saved
+
+
+func test_planet_blocks_weighted_and_one_more() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PlanetState.BLOCKS_PATH))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var hard := 0
+	for i in 2000:
+		if int(PlanetState.pick_block(data.middle, rng).get("weight", 1)) > 1:
+			hard += 1
+	check(hard > 800, "Fordernde Stücke zu selten: %d von 2000" % hard)
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	run._start_away({"middle": 2}, "Test")
+	check(int(run.away.middle) == 3, "Kein Stück mehr je Planet: %s" % run.away.middle)

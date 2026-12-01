@@ -266,11 +266,11 @@ static func create_player_ship(cfg := {}, name_seed := 1) -> ShipState:
 	for error in layout.validate():
 		push_error("%s: %s" % [c.ship, error])
 	var s := ShipState.new(layout)
-	var captain := s.add_crew("Mara Voss", "mensch", Vector2i(9, 3), {"cockpit": 3.0, "waffen": 1.0})
+	var captain := s.add_crew("Mara Voss", "mensch", _start_tile(layout, "cockpit", Vector2i(9, 3)), {"cockpit": 3.0, "waffen": 1.0})
 	captain.role = CrewMember.ROLE_CAPTAIN
 	var starters := [
-		["Jonas Reil", Vector2i(6, 6), {"waffen": 3.0, "schilde": 1.0}],
-		["Ilka Brandt", Vector2i(6, 0), {"schilde": 2.0, "antrieb": 2.0}],
+		["Jonas Reil", _start_tile(layout, "waffen", Vector2i(6, 6)), {"waffen": 3.0, "schilde": 1.0}],
+		["Ilka Brandt", _start_tile(layout, "schilde", Vector2i(6, 0)), {"schilde": 2.0, "antrieb": 2.0}],
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([name_seed, "crew"])
@@ -295,6 +295,18 @@ static func create_player_ship(cfg := {}, name_seed := 1) -> ShipState:
 		grant_perk(s, id)
 	s.in_combat = false
 	return s
+
+
+## Startplatz im Raum eines Systems: die gewohnte Kachel des Frachters, sonst die Konsole bzw. die
+## erste Kachel des Raums (andere Schiffe haben andere Grundrisse).
+static func _start_tile(layout: ShipLayout, system: String, frachter_tile: Vector2i) -> Vector2i:
+	var room := layout.room_of_system(system)
+	if room < 0:
+		return frachter_tile
+	if layout.room_index_at(frachter_tile) == room:
+		return frachter_tile
+	var console: Variant = layout.console_of(room)
+	return console if console != null else layout.rooms[room].pos
 
 
 ## Perk einbauen (Kauf oder Startausrüstung); Panzerung erhöht Hülle und Maximum sofort.
@@ -761,7 +773,8 @@ func _open_event(id: String) -> void:
 		var enabled := _can_pay(cost) and ship.crew.size() >= int(req.get("crew_min", 0))
 		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species")})
 		options.append(c)
-	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices}
+	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices,
+		"ship": e.get("ship", ""), "ship_tint": e.get("ship_tint", "")}
 	_ctx = {"kind": "event", "id": id, "options": options}
 
 
@@ -794,7 +807,8 @@ func _choose_event(index: int) -> void:
 	elif result == "geschafft":
 		follow = Loc.t("Ende")
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
-		"choices": [{"text": follow, "enabled": true, "special": false}]}
+		"choices": [{"text": follow, "enabled": true, "special": false}],
+		"ship": dialog.get("ship", ""), "ship_tint": dialog.get("ship_tint", "")}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
 		"next": outcome.get("next", ""), "walk": outcome.get("walk", {}), "title": dialog.title}
 	if not (_ctx.walk as Dictionary).is_empty():
@@ -1776,10 +1790,12 @@ func _place_planets() -> void:
 		used[chain] = true
 
 
-## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate).
+## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate). Jede Karte
+## hat ein Mittelstück mehr, als die Kette nennt (EXTRA_PLANET_BLOCKS).
+const EXTRA_PLANET_BLOCKS := 1
 func _start_away(walk: Dictionary, title: String) -> void:
 	away = {"title": title, "seed": hash([seed_value, sector, current, total_jumps, title]),
-		"middle": clampi(int(walk.get("middle", 2)), 1, 3), "goal": str(walk.get("goal", "")),
+		"middle": clampi(int(walk.get("middle", 2)), 1, 3) + EXTRA_PLANET_BLOCKS, "goal": str(walk.get("goal", "")),
 		"next": str(walk.get("next", "")), "fail": str(walk.get("fail", walk.get("next", "")))}
 
 

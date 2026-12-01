@@ -50,7 +50,8 @@ func setup(p_state: ShipState, ship_texture: Texture2D) -> void:
 			elif room >= 0:
 				var icon := AtlasTexture.new()
 				icon.atlas = ship_texture
-				icon.region = Rect2(state.layout.room_rect(room).position + Vector2(8, 8), Vector2(12, 12))
+				# Symbol sitzt in der Raummitte (auch bei Räumen, die nicht 2 × 2 groß sind)
+				icon.region = Rect2((state.layout.room_rect(room).get_center() - Vector2(6, 6)).floor(), Vector2(12, 12))
 				_icons[id] = icon
 	custom_minimum_size = Vector2(REACTOR_W + 4 + _columns.size() * COL_W, HEIGHT)
 	size = custom_minimum_size

@@ -1329,5 +1329,12 @@
   "%d Protokolle kopiert – jetzt im Chat einfügen": "%d logs copied – paste them into the chat",
   "ALLE PROTOKOLLE KOPIEREN": "COPY ALL LOGS",
   "1 Protokoll kopiert – jetzt im Chat einfügen": "1 log copied – paste it into the chat",
-  "Kopieren fehlgeschlagen": "Copy failed"
+  "Kopieren fehlgeschlagen": "Copy failed",
+
+  "Späherkorvette": "Scout corvette",
+  "Ein schlanker Aufklärer der Grenzflotte: großer Antrieb und gute Sensoren, aber wenig Platz an Bord und nur ein Erweiterungsraum. Wer ausweicht, muss nicht einstecken.": "A slim scout of the border fleet: big engines and good sensors, but little room aboard and only one expansion room. Whoever dodges doesn't have to take hits.",
+  "Bergungsschlepper": "Salvage tug",
+  "Ein bulliger Schlepper der Bergungsgilde mit verstärktem Rumpf und drei Erweiterungsräumen. Langsam und schwer zu verfehlen, aber zäh, mit großer Medbay und Platz für Module.": "A burly tug of the salvage guild with a reinforced hull and three expansion rooms. Slow and hard to miss, but tough, with a large medbay and room for modules.",
+  "Eigener schlanker Rumpf: Antrieb 3 und Sensoren 2, weicht gut aus. Dafür Hülle 24, wenig Platz und nur ein Erweiterungsraum.": "Its own slim hull: engines 3 and sensors 2, dodges well. In return hull 24, little room and only one expansion room.",
+  "Eigener breiter Rumpf: Hülle 36, Medbay 2 und drei Erweiterungsräume für Module. Nur Antrieb 1, also leicht zu treffen.": "Its own wide hull: hull 36, medbay 2 and three expansion rooms for modules. Only engines 1, so easy to hit."
 }

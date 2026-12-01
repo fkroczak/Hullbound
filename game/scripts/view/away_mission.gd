@@ -196,6 +196,7 @@ func _step(delta: float) -> void:
 		return
 	if not got_goal and planet.someone_near(_goal_key()):
 		got_goal = true
+		view.fund_taken = _goal_key() == "fund"
 		Sfx.play("reward")
 		_show_hint(Loc.t("Geborgen! Alle zurück zum Landeplatz (oder ZURÜCK)"), 4.0)
 	if got_goal and planet.all_aboard():

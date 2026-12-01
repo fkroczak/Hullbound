@@ -6,6 +6,7 @@ import pipeline as P
 import crew_human as CH
 import crew_species as CS
 import crew_variants as CV
+import crew_poses as CP
 import ship_human_freighter as FR
 import ship_pirate_cutter as PC
 import ship_enemies as SE
@@ -112,17 +113,22 @@ def build_crew_variants():
                         big = lambda d: CH.build_svg("gross", d)
                         little = CH.build_svg_small
                         frames = _variant_frames(big, little, spec["size"], spec["shadow"])
+                        poses = _pose_frames(CH.build_svg_small)
                     finally:
                         CH.COLORS, CH.SPECS["gross"], CH.SMALL_MAP = saved
                 else:
                     CS.SPECIES["_v"] = CV.species_variant(sp, g, look)
                     frames = _variant_frames(lambda d: CS.build_svg("_v", d), lambda d: CS.build_svg_small("_v", d), CS.SIZE, CS.SHADOW)
+                    poses = _pose_frames(lambda d, pose: CS.build_svg_small("_v", d, pose, sp))
                     del CS.SPECIES["_v"]
                 frames["gross"]["unten"].save(os.path.join(out_dir, f"{key}_gross_unten.png"))
                 w, h = CH.SMALL_SIZE
-                sheet = Image.new("RGBA", (w * 4, h), (0, 0, 0, 0))
+                # Spalten: Richtungen; Zeilen: Posen (crew_poses.POSES, Zeile 0 = Stand)
+                sheet = Image.new("RGBA", (w * 4, h * len(CP.POSES)), (0, 0, 0, 0))
                 for i, d in enumerate(CH.DIRECTIONS):
                     sheet.alpha_composite(frames["klein"][d], (i * w, 0))
+                    for row, pose in enumerate(CP.POSES[1:], 1):
+                        sheet.alpha_composite(poses[pose][d], (i * w, row * h))
                 sheet.save(os.path.join(out_dir, f"{key}_klein_sheet.png"))
                 yield key, frames
 
@@ -134,6 +140,12 @@ def _variant_frames(big, little, big_size, big_shadow):
             out["gross"][d] = P.process(big(d), big_size[0], big_size[1], big_shadow)
         out["klein"][d] = P.process(little(d), CH.SMALL_SIZE[0], CH.SMALL_SIZE[1], CH.SMALL_SHADOW)
     return out
+
+
+def _pose_frames(little):
+    """Kleine Figur je Pose (außer Stand) und Richtung: {pose: {richtung: Bild}}."""
+    return {pose: {d: P.process(little(d, pose), CH.SMALL_SIZE[0], CH.SMALL_SIZE[1], CH.SMALL_SHADOW)
+                   for d in CH.DIRECTIONS} for pose in CP.POSES[1:]}
 
 
 def crew_variants_preview(rows):

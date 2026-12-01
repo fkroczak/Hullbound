@@ -36,6 +36,17 @@ static func factor(x: float) -> String:
 	return str(roundi(x)) if is_equal_approx(x, roundf(x)) else str(snappedf(x, 0.1))
 
 
+## Restzeit kurz: 3.4 -> "3.4s", ab 10 s ganze Sekunden.
+static func seconds(x: float) -> String:
+	return "%ds" % ceili(x) if x >= 10.0 else "%.1fs" % x
+
+
+## Tempo-Bonus als Text: 1.25 -> "+25%", 0.8 -> "-20%", 1 -> "".
+static func bonus(f: float) -> String:
+	var p := roundi((f - 1.0) * 100.0)
+	return "" if p == 0 else ("+%d%%" % p if p > 0 else "%d%%" % p)
+
+
 static func text(ci: CanvasItem, pos: Vector2, value: String, color := COLOR_TEXT, width := -1.0, size := FONT_SIZE) -> void:
 	ci.draw_string(font(), pos, value, HORIZONTAL_ALIGNMENT_LEFT, width, size, color)
 

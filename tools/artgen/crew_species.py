@@ -286,21 +286,21 @@ def _shape(i, kind, cx, cy, rx, ry, tones, r=0.0):
     return grad, el
 
 
-def build_svg_small(species, direction):
-    """Wie crew_human.build_svg_small: Materialkarte drehen, Kanten oben/links hell, unten/rechts dunkel."""
+def build_svg_small(species, direction, pose="stand", limbs=None):
+    """Wie crew_human.build_svg_small: Materialkarte drehen, Kanten oben/links hell, unten/rechts dunkel.
+    `limbs`: Spezies für die Hand- und Fußfelder der Pose (Standard: `species`)."""
     sp = SPECIES[species]
-    rows = CH._rotate(sp["small_map"], CH._ROT90[direction])
+    assert len(sp["small_map"][0]) <= 13 and len(sp["small_map"]) <= 13, species
+    rows, ox, oy, _m = CH.small_rows(sp["small_map"], direction, limbs or species, pose)
     h, w = len(rows), len(rows[0])
-    assert w <= 13 and h <= 13, species
     SW, SH = CH.SMALL_SIZE
-    ox, oy = (SW - 1 - w) // 2, (SH - 1 - h) // 2
     group = dict(sp["group"], **{".": "."})
     at = lambda x, y: group[rows[y][x]] if 0 <= y < h and 0 <= x < w else "."
     rects = []
     for y in range(h):
         for x in range(w):
             ch = rows[y][x]
-            if ch == ".":
+            if ch == "." or not (0 <= ox + x < SW and 0 <= oy + y < SH):
                 continue
             lt, md, dk = sp["colors"][sp["mat"][ch]]
             g = group[ch]

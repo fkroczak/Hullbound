@@ -244,7 +244,7 @@ func _draw_crew(c: Rect2) -> void:
 		var sp: String = crew[i]
 		r = Rect2(x, y, w, ROW_H - 2)
 		HudStyle.box(self, r, HudStyle.COLOR_EDGE)
-		draw_texture_rect_region(CrewArt.sheet(sp), Rect2(r.position + Vector2(2, 0), Vector2(14, 14)), Rect2(0, 0, 16, 16))
+		CrewArt.draw_sheet_figure(self, CrewArt.sheet(sp), Rect2(r.position + Vector2(1, 0), Vector2(16, ROW_H - 2)))
 		var prev := Rect2(r.position.x + 20, r.position.y + 1, 13, 13)
 		var next := Rect2(r.position.x + 92, r.position.y + 1, 13, 13)
 		HudStyle.button(self, prev, "<", HudStyle.COLOR_SHIELD)

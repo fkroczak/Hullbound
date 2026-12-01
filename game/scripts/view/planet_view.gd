@@ -9,9 +9,10 @@ extends Node2D
 signal selection_changed(member: CrewMember)
 
 const TS := PlanetState.TILE
-const FRAME_BY_FACING := {Vector2i.DOWN: 0, Vector2i.UP: 1, Vector2i.LEFT: 2, Vector2i.RIGHT: 3}
 const HIT_RADIUS := 0.8
-const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter.png")
+## Gelandet ist das Landungsshuttle des Frachters (der Frachter bleibt im Orbit), in Originalgröße
+## und so pixelig wie die Figuren (tools/artgen/shuttle.py).
+const SHIP_TEXTURE := preload("res://assets/ships/shuttle.png")
 ## Kachelatlas (14 px): Zeile 0 Kiste, offene Kiste, drei Kristalladern; Zeile 1 Wrackwand und
 ## Zeile 2 Kapselwand je Nachbarmaske (1 oben, 2 rechts, 4 unten, 8 links); Zeilen 3–4 Gas-Frames
 ## (je Frame ein Block aus 2 × 2 Kacheln).
@@ -50,6 +51,8 @@ var last_order: CrewMember
 var person_alive := true
 var person_has_crystal := true
 var person_species := "veyari"
+## Fundstelle (Ziel „fund“) schon geborgen: Kiste steht offen, kein Peilsignal mehr.
+var fund_taken := false
 var _sprites := {}  # CrewMember -> Sprite2D
 ## Kacheln mit Fundstück seit dem Laden: Aufgehobene bleiben als offene Kiste liegen.
 var _crates: Array[Vector2i] = []
@@ -86,8 +89,7 @@ func _sync_crew() -> void:
 	for m in planet.crew:
 		if not _sprites.has(m):
 			var s := Sprite2D.new()
-			s.texture = CrewArt.sheet_of(m.species, m.gender, m.look)
-			s.hframes = 4
+			CrewArt.setup_sprite(s, CrewArt.sheet_of(m.species, m.gender, m.look))
 			add_child(s)
 			_sprites[m] = s
 	for m: CrewMember in _sprites.keys():
@@ -99,11 +101,10 @@ func _sync_crew() -> void:
 				select(null)
 			continue
 		s.position = tile_center(m.tile_position()).round()
-		s.frame = FRAME_BY_FACING.get(m.facing, 0)
+		s.frame = CrewArt.frame_of(s, m, _time)
+		if m.is_moving() and int(floor(m.step_progress * 2.0)) % 2 == 1:
+			s.position.y -= 1.0
 		match m.activity:
-			"flicken", "aufbrechen":
-				if fmod(_time * 6.0, 1.0) < 0.5:
-					s.position += Vector2(m.facing)
 			"loeschen":
 				s.position.x += -1.0 if fmod(_time * 10.0, 1.0) < 0.5 else 0.0
 
@@ -133,6 +134,7 @@ func _draw() -> void:
 	for t: Vector2i in planet.doors:
 		_draw_door(t)
 	_draw_fires()
+	_draw_fund()
 	_draw_person()
 	_draw_gas()
 	# Laufziele und Auswahl
@@ -199,13 +201,37 @@ func _is_pod_wall(t: Vector2i) -> bool:
 
 
 ## Giftgas: nahtlos kachelnder Schleier aus dem Atlas (Muster über 2 × 2 Kacheln), alle Kacheln im
-## selben Takt und mit derselben Dichte, damit die Muster ineinander übergehen.
+## selben Takt. Die Wolken treiben im Wind (PlanetState.cloud_offset) und werden dabei stufenlos
+## verschoben gezeichnet, das Muster wandert mit; wo Fels sie aufhält, bleibt die Kachel frei.
+## Gasquellen: Riss im Boden mit aufsteigenden Blasen.
 func _draw_gas() -> void:
 	var frame := int(_time * 2.5) % GAS_FRAMES
 	var alpha := 0.7 + 0.1 * sin(_time * 1.3)
-	for t: Vector2i in planet.terrain:
-		if planet.is_gas(t):
-			_atlas(t, Vector2i(frame * 2 + posmod(t.x, 2), ATLAS_GAS_ROW + posmod(t.y, 2)), Color(1, 1, 1, alpha))
+	for cloud: Dictionary in planet.clouds:
+		var off: Vector2 = planet.cloud_offset(cloud) * TS
+		var cells: Array = cloud.cells
+		if cloud.vent:
+			_draw_vent(cells[0])
+		for i in int(cloud.filled):
+			var cell: Vector2i = cells[i]
+			if planet.gas_tile(cloud, cell).x < 0:
+				continue
+			var a := alpha
+			if cloud.vent and i == int(cloud.filled) - 1:
+				a *= clampf(float(cloud.timer) / PlanetState.VENT_FILL, 0.2, 1.0)  # neue Kachel blendet ein
+			var cell_art := Vector2i(frame * 2 + posmod(cell.x, 2), ATLAS_GAS_ROW + posmod(cell.y, 2))
+			draw_texture_rect_region(TILES, Rect2((Vector2(cell * TS) + off).round(), Vector2(TS, TS)),
+				Rect2(Vector2(cell_art * TS), Vector2(TS, TS)), Color(1, 1, 1, a))
+
+
+func _draw_vent(t: Vector2i) -> void:
+	var p := Vector2(t * TS)
+	draw_rect(Rect2(p + Vector2(3, 6), Vector2(8, 2)), ROCK_LO)
+	draw_rect(Rect2(p + Vector2(5, 5), Vector2(4, 4)), Color("#07080F"))
+	for k in 3:
+		var phase := fmod(_time * 0.8 + k / 3.0, 1.0)
+		var b := p + Vector2(5 + k * 2, 7 - phase * 8)
+		draw_rect(Rect2(b.round(), Vector2(1, 1)), Color("#97C459", 1.0 - phase))
 
 
 func _draw_air() -> void:
@@ -227,10 +253,9 @@ func _draw_ship() -> void:
 	var area := Rect2(Vector2(lo * TS), Vector2((hi - lo + Vector2i.ONE) * TS))
 	# Landeplatz: dunkler Kreis aus Brandspuren
 	draw_rect(area.grow(-2), Color(GROUND_DARK, 0.6))
-	var s := SHIP_TEXTURE.get_size() * 0.25
+	var s := SHIP_TEXTURE.get_size()
 	var pos := (area.get_center() - s / 2.0).round()
-	draw_rect(Rect2(pos + Vector2(3, s.y - 4), Vector2(s.x - 6, 5)), Color(0, 0, 0, 0.35))  # Schatten
-	draw_texture_rect(SHIP_TEXTURE, Rect2(pos, s), false)
+	draw_texture(SHIP_TEXTURE, pos)
 
 
 func _draw_medkit(t: Vector2i) -> void:
@@ -287,6 +312,25 @@ func _draw_fires() -> void:
 			draw_rect(Rect2(x, base - h, 3, h), FIRE_COLORS[0])
 			draw_rect(Rect2(x + 1, base - roundf(h * 0.7), 1, roundf(h * 0.7)), FIRE_COLORS[1])
 			draw_rect(Rect2(x + 1, base - roundf(h * 0.35), 1, roundf(h * 0.35)), FIRE_COLORS[2])
+
+
+## Fundstelle (Ziel „fund“): große Bergungskiste mit goldenem Rahmen und pulsierendem Peilsignal,
+## damit man sieht, dass im Raum etwas zu holen ist. Nach dem Bergen offen und ohne Signal.
+func _draw_fund() -> void:
+	if not planet.targets.has("fund"):
+		return
+	var t: Vector2i = planet.targets["fund"]
+	var c := tile_center(Vector2(t)).round()
+	var gold := Color("#FAC775")
+	draw_rect(Rect2(c + Vector2(-6, 3), Vector2(13, 3)), Color(0, 0, 0, 0.35))  # Schatten
+	_atlas(t, ATLAS_CRATE_OPEN if fund_taken else ATLAS_CRATE)
+	draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), Color(gold, 0.5 if fund_taken else 0.9), false, 1.0)
+	if fund_taken:
+		return
+	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
+	draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color(gold, 0.12 + 0.18 * pulse))
+	draw_rect(Rect2(c + Vector2(-1, -11), Vector2(2, 2)), Color(gold, 0.6 + 0.4 * pulse))
+	draw_rect(Rect2(c + Vector2(-3, -13), Vector2(6, 1)), Color(gold, 0.25 * pulse))
 
 
 ## Die sterbende Person liegt (Sprite um 90° gedreht); der Kristall pulsiert in ihrer Hand.

@@ -21,6 +21,7 @@ const COLOR_PLAYER_BOLT := Color("#FAC775")
 const COLOR_ENEMY_BOLT := Color("#E24B4A")
 const COLOR_SHIELD := Color("#85B7EB")
 ## Sichtbarer Rumpf im Sprite (ohne transparenten Rand): links/rechts.
+## Rumpf des eigenen Schiffs von links nach rechts im Sprite (Frachter; andere Schiffe: `hull_x` im JSON).
 const PLAYER_HULL_X := Vector2(35, 257)
 ## Sichtbarer Rumpf des Gegners in x (links, rechts); rechts = Breite seiner Grafik.
 const ENEMY_HULL_X := Vector2(2, 116)
@@ -680,7 +681,7 @@ func _warp_out(done: Callable) -> void:
 	tween.tween_property(ship_view, "modulate", Color(1.6, 1.7, 2.0, 1.0), WARP_OUT * 0.5)
 	tween.parallel().tween_property(starfield, "warp", 1.0, WARP_OUT)
 	tween.tween_callback(func() -> void:
-		effects.warp_streaks(Rect2(ship_view.position + Vector2(PLAYER_HULL_X.x, 10), Vector2(PLAYER_HULL_X.y - PLAYER_HULL_X.x, ship_view.get_size().y - 20)), Vector2.RIGHT, Color("#D3E6F8")))
+		effects.warp_streaks(Rect2(ship_view.position + Vector2(_player_hull_x().x, 10), Vector2(_player_hull_x().y - _player_hull_x().x, ship_view.get_size().y - 20)), Vector2.RIGHT, Color("#D3E6F8")))
 	tween.tween_property(ship_view, "position", _ship_base + Vector2(get_viewport_rect().size.x, 0), WARP_OUT * 0.5).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tween.tween_property(warp_flash, "color", Color(0.85, 0.9, 1.0, 0.9), 0.08)
 	tween.tween_callback(done)
@@ -859,6 +860,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## Oben links Hülle und Schilde, Mitte Ressourcen, rechts Sprung, Karte, Pause, Hilfe.
 ## Links die Crew-Liste, daneben das eigene Schiff, rechts der Gegner. Unten Energie, Waffen, Türen.
+func _player_hull_x() -> Vector2:
+	var hx: Array = state.layout.stats.get("hull_x", []) if state else []
+	return Vector2(hx[0], hx[1]) if hx.size() == 2 else PLAYER_HULL_X
+
+
 func _layout() -> void:
 	var view_size := get_viewport_rect().size
 	crew_panel.compact = view_size.x < WIDE_SCREEN
@@ -885,10 +891,10 @@ func _layout() -> void:
 	var left := crew_panel.position.x + crew_panel.slot().x + 2.0
 	var ship_size := ship_view.get_size()
 	var play_h := BOTTOM_PANEL_Y - TOP - 12.0
-	_ship_base = Vector2(left - PLAYER_HULL_X.x, TOP + (play_h - ship_size.y) / 2.0 + 2.0).floor()
+	_ship_base = Vector2(left - _player_hull_x().x, TOP + (play_h - ship_size.y) / 2.0 + 2.0).floor()
 	if _phase != "warp":
 		ship_view.position = _ship_base
-	var player_right := _ship_base.x + PLAYER_HULL_X.y
+	var player_right := _ship_base.x + _player_hull_x().y
 	var enemy_size := enemy_view.get_size()
 	var hull_right := enemy_size.x if enemy_size.x > 0.0 else ENEMY_HULL_X.y
 	var enemy_w := hull_right - ENEMY_HULL_X.x
@@ -988,7 +994,19 @@ func _update_peace(delta: float) -> void:
 		_show_run_over()
 
 
+## Geschieht im Gegnerschiff, ohne dass die Sensoren hineinsehen (Reparatur, Löschen, Tote)?
+func _hidden_inside(e: Dictionary) -> bool:
+	if e.get("own_ship", true) or not enemy_view.state:
+		return false
+	var room: int = e.get("room", -1)
+	if room < 0 and e.has("tile"):
+		room = enemy_view.state.layout.room_index_at(Vector2i(Vector2(e.tile).round()))
+	return not enemy_view.sees_inside(room)
+
+
 func _on_battle_event(e: Dictionary) -> void:
+	if e.type in ["extinguished", "breach_fixed", "crew_died", "repaired"] and _hidden_inside(e):
+		return
 	match e.type:
 		"target":
 			enemy_view.on_target_changed(e.weapon)
