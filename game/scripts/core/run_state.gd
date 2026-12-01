@@ -1785,10 +1785,12 @@ func _place_planets() -> void:
 		used[chain] = true
 
 
-## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate).
+## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate). Jede Karte
+## hat ein Mittelstück mehr, als die Kette nennt (EXTRA_PLANET_BLOCKS).
+const EXTRA_PLANET_BLOCKS := 1
 func _start_away(walk: Dictionary, title: String) -> void:
 	away = {"title": title, "seed": hash([seed_value, sector, current, total_jumps, title]),
-		"middle": clampi(int(walk.get("middle", 2)), 1, 3), "goal": str(walk.get("goal", "")),
+		"middle": clampi(int(walk.get("middle", 2)), 1, 3) + EXTRA_PLANET_BLOCKS, "goal": str(walk.get("goal", "")),
 		"next": str(walk.get("next", "")), "fail": str(walk.get("fail", walk.get("next", "")))}
 
 

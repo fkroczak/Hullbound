@@ -3542,3 +3542,17 @@ func test_labyrinth_blocks_are_solvable() -> void:
 			check(not p.find_path(Vector2i(0, 7), t).is_empty(), "Labyrinth %d: Fundstück %s nicht erreichbar" % [seed_value, t])
 		check(p.pickups.size() >= 1, "Labyrinth %d ohne Fundstück" % seed_value)
 		p.doors = saved
+
+
+func test_planet_blocks_weighted_and_one_more() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PlanetState.BLOCKS_PATH))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var hard := 0
+	for i in 2000:
+		if int(PlanetState.pick_block(data.middle, rng).get("weight", 1)) > 1:
+			hard += 1
+	check(hard > 800, "Fordernde Stücke zu selten: %d von 2000" % hard)
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	run._start_away({"middle": 2}, "Test")
+	check(int(run.away.middle) == 3, "Kein Stück mehr je Planet: %s" % run.away.middle)

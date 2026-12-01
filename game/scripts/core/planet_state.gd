@@ -122,8 +122,7 @@ static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, g
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var pick := func(kind: String) -> Array:
-		var list: Array = (data.get(kind, []) as Array)
-		return block_rows(list[rng.randi() % list.size()], rng)
+		return block_rows(pick_block(data.get(kind, []), rng), rng)
 	var parts: Array = [pick.call("start")]
 	for i in middle:
 		parts.append(pick.call("middle"))
@@ -144,6 +143,19 @@ static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, g
 	p.display_name = str(data.get("name", ""))
 	p.set_rows(rows)
 	return p
+
+
+## Baustein nach Gewicht (`weight`, Standard 1): die fordernden Stücke kommen öfter.
+static func pick_block(list: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var total := 0.0
+	for b: Dictionary in list:
+		total += float(b.get("weight", 1.0))
+	var roll := rng.randf() * total
+	for b: Dictionary in list:
+		roll -= float(b.get("weight", 1.0))
+		if roll < 0.0:
+			return b
+	return list.back()
 
 
 ## Zeilen eines Bausteins; `procedural` erzeugt ihn mit `rng` (labyrinth: maze_rows).

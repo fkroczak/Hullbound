@@ -347,4 +347,5 @@ Prüfen: `run_tests.gd` (214 Tests), alle Rauchtests und der Prolog-Durchlauf oh
 | Labyrinth | Je Karte neu erzeugt (Tiefensuche über 7 × 5 Zellen, 16 × 12), 4 Querwege (einer als Luke), 2 Fundstücke in Sackgassen, vor einem eine Gaswolke. Gibt es keine Sackgasse mehr, liegt das Fundstück an einer festen Zelle | Irrwege und Abkürzungen fordern Planung, ohne je unlösbar zu sein | `PlanetState.maze_rows`, `block_rows`, `"procedural": "labyrinth"`; Test `test_labyrinth_blocks_are_solvable` (100 Seeds) |
 | Kartengröße | Mittelstücke dürfen breiter als 8 sein; die Anzahl je Kette (`walk.middle`) bleibt | Breitere Stücke bringen mehr Inhalt, ohne jede Kette länger zu machen | `PlanetState.generate`, Test `test_planet_generated_maps_are_valid` |
 
-**Offen:** Die älteren, einfachen Mittelstücke kommen gleich oft vor wie die neuen; bei Bedarf Gewichte ergänzen.
+| Häufigkeit (Rückfrage) | Brandgang, Engpass, Wrackhalle und Labyrinth mit Gewicht 3, die übrigen 1: rund 55 % aller Mittelstücke sind fordernd | Wunsch: neue Stücke häufiger | `weight` in `data/planets/blocks.json`, `PlanetState.pick_block`; Test `test_planet_blocks_weighted_and_one_more` |
+| Länge (Rückfrage) | Jede Karte ein Mittelstück mehr als in der Kette (`walk.middle` + 1, also 2–4) | Wunsch: ein Stück mehr je Planet | `RunState.EXTRA_PLANET_BLOCKS` |
