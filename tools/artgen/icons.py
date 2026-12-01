@@ -11,6 +11,8 @@ ROOM_COLORS = {
     "Lebenserhaltung": ("#85B7EB", "#D3E6F8"),
     "Modul": ("#D4537E", "#FBE3EB"),
     "Batterie": ("#D4537E", "#FBE3EB"),
+    "Teleporter": ("#7F77DD", "#CECBF6"),
+    "Droiden": ("#5DCAA5", "#DDF5EC"),
 }
 
 ICONS = {
@@ -140,10 +142,39 @@ ICONS = {
         "..XXXXXXXX..",
         "............",
     ],
+    "Teleporter": [
+        "..XXXXXXXX..",
+        ".X........X.",
+        "..XXXXXXXX..",
+        "....o..o....",
+        "...o.oo.o...",
+        "....o..o....",
+        "...o.oo.o...",
+        "....o..o....",
+        "...o.oo.o...",
+        "..XXXXXXXX..",
+        ".X........X.",
+        "..XXXXXXXX..",
+    ],
+    "Droiden": [
+        "....XXXX....",
+        "...X....X...",
+        "..X.o..o.X..",
+        "..X......X..",
+        "...XXXXXX...",
+        ".XX.XXXX.XX.",
+        "X..X.oo.X..X",
+        "...X.oo.X...",
+        "...XXXXXX...",
+        "...X....X...",
+        "..XX....XX..",
+        "............",
+    ],
 }
 
 # Reihenfolge im Atlas game/assets/ui/system_icons.png (je 14 × 14 px, Symbol + Schattenkante)
-ATLAS = ["Reaktor", "Schilde", "Waffen", "Antrieb", "Cockpit", "Medbay", "Sensoren", "Lebenserhaltung", "Batterie"]
+ATLAS = ["Reaktor", "Schilde", "Waffen", "Antrieb", "Cockpit", "Medbay", "Sensoren", "Lebenserhaltung", "Batterie",
+         "Teleporter", "Droiden"]
 
 
 def atlas_image():

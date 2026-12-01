@@ -13,7 +13,7 @@ const LIST_W := 104.0
 const ITEM_H := 16.0
 
 var _tab := Codex.KIND_SHIP
-var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0}
+var _selected := {Codex.KIND_SHIP: 0, Codex.KIND_SPECIES: 0, Codex.KIND_TECH: 0}
 var _hits: Array[Dictionary] = []
 var _textures := {}  # Pfad -> Texture2D
 var _time := 0.0
@@ -36,7 +36,12 @@ func _process(delta: float) -> void:
 
 
 func _ids() -> Array[String]:
-	return Codex.ship_ids() if _tab == Codex.KIND_SHIP else Codex.species_ids()
+	match _tab:
+		Codex.KIND_SHIP:
+			return Codex.ship_ids()
+		Codex.KIND_TECH:
+			return Codex.tech_ids()
+	return Codex.species_ids()
 
 
 func _draw() -> void:
@@ -47,8 +52,8 @@ func _draw() -> void:
 	var found := Loc.t("Entdeckt: %d / %d") % [count.x, count.y]
 	HudStyle.text(self, Vector2(70, 14), found, HudStyle.COLOR_DIM)
 	# Reiter
-	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"]]  # i18n
-	var tx := size.x - 8 - 2 * 62 - 4 - 56
+	var tabs := [[Codex.KIND_SHIP, "SCHIFFE"], [Codex.KIND_SPECIES, "SPEZIES"], [Codex.KIND_TECH, "TECHNIK"]]  # i18n
+	var tx := size.x - 8 - tabs.size() * 62 - 4 - 56
 	for t: Array in tabs:
 		var r := Rect2(tx, 4, 60, 16)
 		var active: bool = _tab == t[0]
@@ -80,12 +85,34 @@ func _draw() -> void:
 	var id := ids[sel]
 	if _tab == Codex.KIND_SHIP:
 		_draw_ship(panel, id, Codex.is_known(_tab, id))
+	elif _tab == Codex.KIND_TECH:
+		_draw_tech(panel, id, Codex.is_known(_tab, id))
 	else:
 		_draw_species(panel, id, Codex.is_known(_tab, id))
 
 
 func _name(id: String) -> String:
+	if _tab == Codex.KIND_TECH:
+		return Loc.t(str(Codex.tech(id).get("name", id)))
 	return Loc.t(str(Codex.ship(id).get("name", id))) if _tab == Codex.KIND_SHIP else Species.display_name(id)
+
+
+## Spielmechanik: Symbol, Name und Erklärung (unbekannt: nur der Hinweis, wie man sie freischaltet).
+func _draw_tech(panel: Rect2, id: String, known: bool) -> void:
+	var d := Codex.tech(id)
+	var x := panel.position.x + 8
+	var w := panel.size.x - 16
+	var y := panel.position.y + 14
+	var icon := str(d.get("icon", ""))
+	if icon != "" and known:
+		SystemIcons.draw(self, Vector2(x + 6, y - 4), icon)
+	var tx := x + (16 if icon != "" and known else 0)
+	if not known:
+		HudStyle.text(self, Vector2(x, y), Loc.t("Noch nicht entdeckt"), HudStyle.COLOR_DIM)
+		HudStyle.paragraph(self, Vector2(x, y + 12), Loc.t(str(d.get("hint", ""))), w, HudStyle.COLOR_DIM)
+		return
+	HudStyle.text(self, Vector2(tx, y), Loc.t(str(d.get("name", id))), COLOR_TITLE, -1, 11)
+	HudStyle.paragraph(self, Vector2(x, y + 16), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
 
 
 func _texture(path: String) -> Texture2D:

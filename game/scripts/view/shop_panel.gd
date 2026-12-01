@@ -62,7 +62,7 @@ func _draw() -> void:
 	HudStyle.box(self, box, HudStyle.COLOR_EDGE_HI)
 	HudStyle.text(self, box.position + Vector2(6, 15), Loc.t("HÄNDLER"), COLOR_TITLE, -1, 11)
 	var x := box.position.x + 8.0 + HudStyle.text_width(Loc.t("HÄNDLER"), 11) + 6.0
-	for tab: Array in PAGES:
+	for tab: Array in _pages():
 		var label := Loc.t(tab[1])
 		var r := Rect2(x, box.position.y + 5, HudStyle.text_width(label) + 10.0, 14)
 		var active: bool = page == tab[0]
@@ -86,6 +86,8 @@ func _draw() -> void:
 			_draw_perks(content)
 		"crew":
 			_draw_crew(content)
+		"module":
+			_draw_modules(content)
 		_:
 			_draw_supplies(content)
 	var back := Rect2(box.end.x - 6 - 60, box.end.y - 21, 60, 16)
@@ -94,7 +96,42 @@ func _draw() -> void:
 	_hits.append({"rect": back, "action": "close", "arg": ""})
 
 
+## Seite MODULE nur, wenn der Händler Module hat oder Abwehrbots ersetzt werden können.
+func _pages() -> Array:
+	var pages: Array = PAGES.duplicate()
+	if not (run.shop_goods().get("modules", []) as Array).is_empty() or run.ship.systems.has("droiden"):
+		pages.append(["module", "MODULE"])  # i18n
+	return pages
+
+
 # --- Seiten ---
+
+
+## Module für Erweiterungsräume (Teleporter, Droiden-Bay) und Ersatz für Abwehrbots.
+func _draw_modules(area: Rect2) -> void:
+	var goods := run.shop_goods()
+	HudStyle.text(self, Vector2(area.position.x, area.position.y + 8), Loc.t("MODULE FÜR ERWEITERUNGSRÄUME"), HudStyle.COLOR_SHIELD)
+	var y := area.position.y + 12.0
+	for id: String in goods.get("modules", []):
+		var m := Upgrades.module(id)
+		var card := Rect2(area.position.x, y, area.size.x, 38)
+		_card(card)
+		SystemIcons.draw(self, card.position + Vector2(16, 19), id)
+		HudStyle.text(self, card.position + Vector2(34, 13), Loc.t(str(m.get("name", id))), COLOR_TITLE, card.size.x - BTN_W - 40)
+		var problem := run.module_problem(id)
+		var text := Loc.t(str(m.get("text", ""))) if problem == "" else Loc.t("Geht nicht: ") + problem
+		HudStyle.paragraph(self, card.position + Vector2(34, 25), text, card.size.x - BTN_W - 40,
+			HudStyle.COLOR_TEXT if problem == "" else HudStyle.COLOR_WARN, 9.0)
+		_cost_button(Rect2(card.end.x - BTN_W - 3, y + 11, BTN_W, 16), {"scrap": run.module_price(id)}, run.shop_can_buy_module(id), "module", id)
+		y += 41.0
+	if run.ship.systems.has("droiden"):
+		var card := Rect2(area.position.x, y, area.size.x, 26)
+		_card(card)
+		SystemIcons.draw(self, card.position + Vector2(16, 13), "droiden")
+		HudStyle.text(self, card.position + Vector2(34, 16), Loc.t("Abwehrbot ersetzen (an Bord: %d/2)") % run.ship.bot_stock, HudStyle.COLOR_TEXT, card.size.x - BTN_W - 40)
+		_cost_button(Rect2(card.end.x - BTN_W - 3, y + 5, BTN_W, 16), {"scrap": run.bot_price()}, run.shop_can_buy_bot(), "bot", 0)
+	elif (goods.get("modules", []) as Array).is_empty():
+		HudStyle.text(self, Vector2(area.position.x, y + 10), Loc.t("Ausverkauft."), HudStyle.COLOR_DIM)
 
 
 func _draw_supplies(area: Rect2) -> void:
@@ -223,7 +260,7 @@ func _card(rect: Rect2) -> void:
 
 
 ## Knopf mit Preis (Rohstoffe oder Treibstoff); grün, wenn bezahlbar, sonst grau.
-func _cost_button(rect: Rect2, cost: Dictionary, enabled: bool, action: String, arg: int) -> void:
+func _cost_button(rect: Rect2, cost: Dictionary, enabled: bool, action: String, arg: Variant) -> void:
 	var color := HudStyle.COLOR_OK if enabled else HudStyle.COLOR_DIM
 	HudStyle.box(self, rect, color, Color("#161B2B"))
 	var fuel := int(cost.get("fuel", 0))
@@ -268,6 +305,18 @@ func _act(action: String, arg: Variant) -> void:
 			result = run.shop_buy_supply(arg)
 		"battery":
 			result = run.shop_buy_battery()
+		"module":
+			if run.module_problem(arg) != "":
+				_deny(run.module_problem(arg))
+				return
+			result = run.shop_buy_module(arg)
+			if result != "":
+				Codex.discover(Codex.KIND_TECH, arg)
+		"bot":
+			if run.ship.bot_stock >= 2:
+				_deny(Loc.t("Beide Abwehrbots sind an Bord"))
+				return
+			result = run.shop_buy_bot()
 		"weapon":
 			result = run.shop_buy_weapon(arg)
 			if result == "" and not run.weapon_room():

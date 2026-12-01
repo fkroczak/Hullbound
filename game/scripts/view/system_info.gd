@@ -12,6 +12,8 @@ const ENTRIES := [
 	["lebenserhaltung", "Lebenserhaltung", "füllt Sauerstoff in allen Räumen nach"],  # i18n
 	["medbay", "Medbay", "heilt Crew, die im Raum steht"],  # i18n
 	["sensoren", "Sensoren", "1 Balken: Räume des Gegners, 2: seine Crew, 3: seine Energie"],  # i18n
+	["teleporter", "Teleporter", "beamt Crew aufs Gegnerschiff und zurück"],  # i18n
+	["droiden", "Droiden-Bay", "je Balken ein Abwehrbot gegen Enterer"],  # i18n
 	["", "Erweiterung", "freier Platz für spätere Module"],  # i18n
 ]
 

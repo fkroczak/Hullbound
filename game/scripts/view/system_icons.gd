@@ -4,7 +4,8 @@ extends RefCounted
 
 const ATLAS := preload("res://assets/ui/system_icons.png")
 const CELL := 14
-const ORDER := ["reaktor", "schilde", "waffen", "antrieb", "cockpit", "medbay", "sensoren", "lebenserhaltung", "batterie"]
+const ORDER := ["reaktor", "schilde", "waffen", "antrieb", "cockpit", "medbay", "sensoren", "lebenserhaltung", "batterie",
+	"teleporter", "droiden"]
 
 
 static func has(system: String) -> bool:

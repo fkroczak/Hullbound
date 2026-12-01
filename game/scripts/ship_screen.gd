@@ -96,6 +96,10 @@ var ship_panel: ShipPanel
 var shop_panel: ShopPanel
 var settings_panel: SettingsPanel
 var coach: TutorialCoach
+## Teleporter (Entern Schritt 3): Knopf über der Türleiste, nur im Kampf mit Teleporter an Bord.
+var tele_button: HudButton
+## TELEPORTER gedrückt: der nächste Tipp aufs Gegnerschiff wählt den Zielraum.
+var _beam_mode := false
 ## Tutorial: Energie wurde verteilt, Tür oder Schleuse geschaltet, Kampf gewonnen.
 var _tut_power := false
 var _tut_won := false
@@ -194,6 +198,12 @@ func _setup_menu() -> void:
 	pause_button.auto_pause = Settings.get_value("auto_pause")
 	power_panel.system_tapped.connect(func(_system: String, changed: bool) -> void:
 		_tut_power = _tut_power or changed)
+	tele_button = HudButton.new()
+	tele_button.label = "TELEPORTER"
+	tele_button.visible = false
+	hud.add_child(tele_button)
+	hud.move_child(tele_button, map_button.get_index() + 1)  # unter Dialogen und Karte
+	tele_button.pressed.connect(_on_teleporter_pressed)
 
 
 func _open_settings() -> void:
@@ -348,6 +358,7 @@ func _start_battle() -> void:
 	enemy_view.aim_selected = -1
 	weapon_panel.setup(state, enemy)
 	enemy_view.visible = true
+	_beam_mode = false
 	_layout()
 	_discover()
 	var who := Loc.t(enemy.layout.display_name)
@@ -744,6 +755,8 @@ func _layout() -> void:
 	var weapons_x := power_panel.position.x + power_panel.size.x + 3.0
 	weapon_panel.fit_width(door_panel.position.x - 3.0 - weapons_x)
 	weapon_panel.position = Vector2(weapons_x, BOTTOM_PANEL_Y)
+	tele_button.size = Vector2(maxf(HudStyle.text_width(Loc.t("ZURÜCKBEAMEN")) + 10.0, 60.0), 24)
+	tele_button.position = Vector2(view_size.x - tele_button.size.x - 2, BOTTOM_PANEL_Y - tele_button.size.y - 14)
 	info.position = Vector2(left, INFO_Y)
 	info.size.x = view_size.x - left - 4
 	_place_crew_card()
@@ -780,6 +793,7 @@ func _process(delta: float) -> void:
 	_update_info()
 	_place_crew_card()
 	enemy_view.show_jump = battle != null and battle.enemy_fleeing
+	_update_teleporter_button()
 	enemy_view.sensor_level = state.level("sensoren")
 	_update_sound_loops()
 	Music.situation(_music_situation())
@@ -851,6 +865,11 @@ func _on_battle_event(e: Dictionary) -> void:
 			effects.float_text(pos + Vector2(0, -8), Loc.t("%s gefallen") % e.name, Color("#F7C1C1"))
 		"intruder_died":
 			var pos := _tile_pos(e)
+			if not e.own_ship:  # Enterer auf dem Gegnerschiff sind immer eigene Leute
+				Sfx.play("crew_died", -3.0)
+				effects.sparkle(pos, Color("#E24B4A"))
+				effects.float_text(pos + Vector2(0, -8), Loc.t("%s gefallen") % e.name, Color("#F7C1C1"))
+				return
 			Sfx.play("crew_died", _side_db(e.own_ship) - 3.0)
 			effects.sparkle(pos, Color("#97C459"))
 			effects.float_text(pos + Vector2(0, -8), Loc.t("%s besiegt") % e.name, Color("#C0DD97"))
@@ -910,6 +929,121 @@ func _on_battle_event(e: Dictionary) -> void:
 			_show_hint(Loc.t("Gegner lädt den Sprungantrieb! Antrieb oder Cockpit treffen"), 4.0)
 		"enemy_jumped":
 			_on_enemy_jumped()
+		_:
+			_on_boarding_event(e)
+
+
+# --- Entern: Enterkommandos, Teleporter, Kaperung ---
+
+
+## Knopf TELEPORTER: nur im Kampf mit Teleporter. Mit Leuten drüben heißt er ZURÜCKBEAMEN.
+## Darunter der Ladestand bzw. was fehlt.
+func _update_teleporter_button() -> void:
+	var b := battle.boarding if battle and battle.outcome == "" else null
+	tele_button.visible = b != null and state.systems.has("teleporter")
+	if not tele_button.visible:
+		_beam_mode = false
+		return
+	tele_button.label = "ZURÜCKBEAMEN" if not state.away.is_empty() else "TELEPORTER"  # i18n
+	if b.level() <= 0:
+		tele_button.sub = "ohne Energie"  # i18n
+	elif b.charge < 1.0:
+		tele_button.sub = "%d %%" % floori(b.charge * 100.0)
+	else:
+		tele_button.sub = "bereit" if not _beam_mode else "Ziel?"  # i18n
+	tele_button.enabled = b.ready()
+	tele_button.blink = _beam_mode
+	tele_button.accent = HudStyle.COLOR_SHIELD
+
+
+func _on_teleporter_pressed() -> void:
+	if battle == null or battle.outcome != "":
+		return
+	var b := battle.boarding
+	if _beam_mode:
+		_beam_mode = false
+		_show_hint(Loc.t("Teleporter: abgebrochen"))
+		Sfx.play("ui_click")
+		return
+	if not b.ready():
+		tele_button.deny()
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Teleporter braucht Energie") if b.level() <= 0 else Loc.t("Teleporter lädt noch (%d %%)") % floori(b.charge * 100.0))
+		return
+	if not state.away.is_empty():
+		var n := battle.beam_back()
+		Sfx.play("warp_in", -4.0, 1.4)
+		_show_hint(Loc.t("%d zurückgebeamt") % n)
+		return
+	if state.crew_in_teleporter().is_empty():
+		tele_button.deny()
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Erst Crew in den Teleporterraum schicken (bis zu %d)") % b.capacity(), 3.0)
+		return
+	_beam_mode = true
+	Sfx.play("ui_click")
+	_show_hint(Loc.t("Zielraum am Gegnerschiff antippen · TELEPORTER bricht ab"), 3.0)
+	if pause_button.auto_pause and not _manual_pause:
+		_auto_paused = true
+		_apply_pause()
+
+
+func _beam_to(room: int) -> void:
+	_beam_mode = false
+	if _auto_paused:
+		_auto_paused = false
+		_apply_pause()
+	var n := battle.beam_over(room)
+	if n <= 0:
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Teleporter: niemand bereit"))
+		return
+	Sfx.play("warp_out", -4.0, 1.4)
+	_show_hint(Loc.t("%d an Bord des Gegners: kämpfen und sabotieren selbstständig") % n, 3.0)
+
+
+func _on_boarding_event(e: Dictionary) -> void:
+	match e.type:
+		"boarding_warning":
+			ship_view.warn_room(e.room, Boarding.WARNING_TIME)
+			Sfx.play("alarm")
+			_red_flash = maxf(_red_flash, 0.2)
+			var room_name := Loc.t(state.layout.rooms[e.room].name)
+			if Codex.discover(Codex.KIND_TECH, "entern"):
+				_show_hint(Loc.t("Enterkommando auf dem Weg in: %s! Crew hinschicken, Tür zu oder Schleuse auf · Neu im Lexikon") % room_name, 5.0)
+			else:
+				_show_hint(Loc.t("Enterkommando auf dem Weg in: %s!") % room_name, 3.0)
+			if pause_button.auto_pause and not _manual_pause and not _auto_paused:
+				_auto_paused = true
+				_apply_pause()
+		"boarded":
+			var center := ship_view.position + ship_view.room_center(e.room)
+			Sfx.play("warp_in", -4.0, 1.3)
+			effects.sparkle(center, Color("#E24B4A"))
+			effects.float_text(center + Vector2(0, -10), Loc.t("ENTERER"), Color("#F7C1C1"))
+		"sabotage":
+			var view := ship_view if e.own_ship else enemy_view
+			view.flash_room(e.room)
+			Sfx.play("hit_system", _side_db(e.own_ship) - 4.0)
+			effects.float_text(_tile_pos(e) + Vector2(0, -10), Loc.t("SABOTAGE"), Color("#EF9F27"))
+		"beamed":
+			if e.to_enemy:
+				effects.sparkle(enemy_view.position + enemy_view.room_center(e.room), Color("#C7B5F0"))
+		"away_died":
+			_show_hint(Loc.t("%s ist auf dem Gegnerschiff gefallen") % e.name, 3.0)
+		"away_danger":
+			Sfx.play("alarm")
+			_show_hint(Loc.t("Gegnerhülle kritisch: Außenteam zurückbeamen!"), 4.0)
+		"self_destruct":
+			Sfx.play("alarm")
+			_show_hint(Loc.t("Selbstzerstörung in %d s! Außenteam zurückbeamen") % int(e.time), 5.0)
+		"intruders_surrender":
+			_show_hint(Loc.t("Die Enterer an Bord ergeben sich"), 3.0)
+		"away_lost":
+			_show_hint(Loc.t("Verloren auf dem Gegnerschiff: %s") % ", ".join(e.names), 4.0)
+		"bot_destroyed":
+			effects.sparkle(_tile_pos(e), Color("#85B7EB"))
+			effects.float_text(_tile_pos(e) + Vector2(0, -8), Loc.t("BOT ZERSTÖRT"), Color("#85B7EB"))
 
 
 ## Ereignisse am Gegnerschiff etwas leiser als am eigenen.
@@ -999,6 +1133,9 @@ func _ambient_effects(view: ShipView, delta: float) -> void:
 
 func _on_enemy_room(room: int) -> void:
 	if battle == null:
+		return
+	if _beam_mode:
+		_beam_to(room)
 		return
 	if not enemy_view.can_see_rooms():
 		_show_hint(Loc.t("Unbekannter Raum · mit Energie in den Sensoren erkennst du die Systeme"), 3.0)
@@ -1142,8 +1279,9 @@ func _update_explosions(delta: float) -> void:
 func _battle_over(outcome: String, reason: String) -> void:
 	var name := Loc.t(enemy.layout.display_name) if enemy else ""
 	var was_boss := run.is_boss_battle()
-	_tut_won = _tut_won or outcome == "sieg"
-	run.finish_battle(outcome)
+	_tut_won = _tut_won or outcome in ["sieg", "gekapert"]
+	run.finish_battle(outcome, enemy.all_weapon_ids() if enemy else [])
+	_beam_mode = false
 	_end_battle()
 	Game.save()
 	if run.result == "verloren":
@@ -1152,6 +1290,10 @@ func _battle_over(outcome: String, reason: String) -> void:
 	var text := (Loc.t("Sieg – %s zerstört") % name) if reason == "hull" else Loc.t("Sieg – Besatzung ausgeschaltet")
 	if outcome == "gegner_entkommen":
 		text = Loc.t("%s ist entkommen – keine Beute") % name
+	elif outcome == "gekapert":
+		text = Loc.t("Gekapert – %s gehört euch") % name
+		if Codex.discover(Codex.KIND_TECH, "kaperung"):
+			text += "\n" + Loc.t("Neu im Lexikon: ") + Loc.t("Kaperung")
 	if run.result == "geschafft":
 		_show_run_over()
 		return
@@ -1164,7 +1306,7 @@ func _battle_over(outcome: String, reason: String) -> void:
 	if not run.needs_battle():
 		text += "\n" + Loc.t("Crew repariert · dann SPRUNG")
 	_show_banner_text(text, VICTORY_BANNER)
-	if outcome == "sieg":
+	if outcome in ["sieg", "gekapert"]:
 		Sfx.play("victory", 0.0, 1.0, 0.0)
 	if run.last_reward != "":
 		get_tree().create_timer(0.9).timeout.connect(func() -> void: Sfx.play("reward"))
