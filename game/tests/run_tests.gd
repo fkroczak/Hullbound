@@ -3471,3 +3471,54 @@ func test_event_ships_show_exterior() -> void:
 	run.choose(0)
 	check(run.dialog.get("ship", "") == "piraten_kutter", "Ergebnis-Dialog verliert das Schiff")
 	check(ResourceLoader.exists("res://assets/ships/shuttle.png"), "Landungsshuttle fehlt")
+
+
+func test_player_ships_have_own_layouts() -> void:
+	for id: String in ["frachter", "korvette", "schlepper"]:
+		var cfg := {"ship": id, "difficulty": "schwer"}
+		var ship := RunState.create_player_ship(cfg)
+		check(ship.layout.validate().is_empty(), "%s: %s" % [id, ship.layout.validate()])
+		check(ship.crew.size() >= 3, "%s: Startcrew fehlt (%d)" % [id, ship.crew.size()])
+		var captain := ship.crew[0]
+		check(ship.layout.room_index_at(captain.tile) == ship.layout.room_of_system("cockpit"), "%s: Captain nicht im Cockpit" % id)
+		check(ship.free_expansion_room() >= 0, "%s: kein Erweiterungsraum" % id)
+		for system in ["cockpit", "waffen", "schilde", "antrieb", "reaktor", "sensoren", "medbay", "lebenserhaltung"]:
+			check(ship.layout.room_of_system(system) >= 0, "%s: Raum %s fehlt" % [id, system])
+		check(ResourceLoader.exists(ship.layout.sprite_path), "%s: Bild fehlt" % id)
+		var run := RunState.new(5, RunState.MODE_HUNT, cfg)
+		check(run.ship.layout.id == ship.layout.id, "%s: Run baut ein anderes Schiff" % id)
+	check(RunState.create_player_ship({"ship": "korvette"}).layout.id == "korvette", "Korvette nutzt nicht ihren Grundriss")
+
+
+func test_gas_drifts_and_vents_fill() -> void:
+	var p := PlanetState.new()
+	p.id = "gastest"
+	p.set_rows([
+		"##########",
+		"#........#",
+		"#...~~...#",
+		"#...~~...#",
+		"#........#",
+		"#Q.......#",
+		"#~~......#",
+		"##########",
+	])
+	var start := {}
+	for t: Vector2i in p.terrain:
+		if p.is_gas(t):
+			start[t] = true
+	check(start.size() == 5 and p.is_gas(Vector2i(1, 5)) and not p.is_gas(Vector2i(1, 6)), "Gas am Start falsch: %s" % [start.keys()])
+	var moved := false
+	var freed := false
+	for i in 30:
+		p._update_gas(0.25)
+		for t: Vector2i in start:
+			if not p.is_gas(t) and t.y < 5:
+				freed = true
+		for t: Vector2i in p._gas:
+			if not start.has(t) and t.y < 5:
+				moved = true
+	check(moved and freed, "Gaswolke treibt nicht und gibt keine Kachel frei")
+	check(p.is_gas(Vector2i(1, 6)) and p.is_gas(Vector2i(2, 6)), "Quelle füllt ihr Feld nicht")
+	for t: Vector2i in p._gas:
+		check(not (p.char_at(t) in PlanetState.BLOCKED), "Gas auf Fels bei %s" % t)

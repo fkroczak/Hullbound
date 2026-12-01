@@ -1,7 +1,8 @@
 class_name CrewArt
 extends RefCounted
-## Grafiken der Crew je Spezies: Figur an Bord (Sheet mit 4 Richtungen, je 16 × 16) und Porträt
-## (40 × 44, Blick nach unten) aus assets/crew/. Je Person gibt es Varianten nach Geschlecht und
+## Grafiken der Crew je Spezies: Figur an Bord (Sheet mit 4 Richtungen und Posen, je 16 × 16) und
+## Porträt (40 × 44, Blick nach unten) aus assets/crew/. Angezeigt wird überall die Bord-Figur
+## (`draw_board_figure`), damit die Crew einheitlich pixelig ist; die Porträts bleiben als Vorlage. Je Person gibt es Varianten nach Geschlecht und
 ## Farbe (<spezies>_<w|m><0-2>_..., tools/artgen/crew_variants.py). Fehlt eine Datei, gilt die
 ## Grundform der Spezies, dann der Mensch.
 ## Porträts zeigen immer die ganze Figur: `draw_figure` schneidet auf die genutzte Fläche des Bildes
@@ -103,15 +104,20 @@ static func frame_of(sprite: Sprite2D, member: CrewMember, time: float) -> int:
 	return pose * 4 + column
 
 
-## Bord-Figur (Blick nach unten, Standbild aus dem Sheet) in Originalgröße mittig in `box`, also genauso
-## pixelig wie an Bord (Crew-Liste). Ist die Box zu klein, wird ganzzahlig nicht vergrößert, nur zentriert.
-static func draw_board_figure(canvas: CanvasItem, member: CrewMember, box: Rect2, modulate := Color.WHITE) -> void:
-	var tex := sheet_of(member.species, member.gender, member.look)
+## Bord-Figur (Blick nach unten, Standbild aus dem Sheet) mittig in `box`, in Originalgröße oder
+## ganzzahlig vergrößert (`zoom`), also nie feiner als an Bord. Überall, wo Crew gezeigt wird
+## (Crew-Liste, Händler, Startauswahl), statt der großen Porträts.
+static func draw_board_figure(canvas: CanvasItem, member: CrewMember, box: Rect2, modulate := Color.WHITE, zoom := 1) -> void:
+	draw_sheet_figure(canvas, sheet_of(member.species, member.gender, member.look), box, modulate, zoom)
+
+
+static func draw_sheet_figure(canvas: CanvasItem, tex: Texture2D, box: Rect2, modulate := Color.WHITE, zoom := 1) -> void:
 	var key := [tex, "board"]
 	if not _used.has(key):
 		var img := tex.get_image()
 		var used := img.get_region(Rect2i(0, 0, 16, 16)).get_used_rect() if img else Rect2i()
 		_used[key] = Rect2(used) if used.has_area() else Rect2(0, 0, 16, 16)
 	var src: Rect2 = _used[key]
-	var pos := (box.position + (box.size - src.size) / 2.0).round()
-	canvas.draw_texture_rect_region(tex, Rect2(pos, src.size), src, modulate)
+	var dest := src.size * zoom
+	var pos := (box.position + (box.size - dest) / 2.0).round()
+	canvas.draw_texture_rect_region(tex, Rect2(pos, dest), src, modulate)

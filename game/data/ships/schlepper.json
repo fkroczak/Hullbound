@@ -1,0 +1,40 @@
+{
+  "id": "schlepper",
+  "name": "Bergungsschlepper",
+  "role": "Dein Schiff",
+  "description": "Ein bulliger Schlepper der Bergungsgilde mit verstärktem Rumpf und drei Erweiterungsräumen. Langsam und schwer zu verfehlen, aber zäh, mit großer Medbay und Platz für Module.",
+  "sprite": "res://assets/ships/schlepper.png",
+  "tile_size": 14,
+  "grid_origin": [14, 18],
+  "grid_size": [6, 5],
+  "hull": 36,
+  "reactor": 8,
+  "shield_recharge": 2.8,
+  "systems": {"schilde": 2, "waffen": 3, "antrieb": 1, "sensoren": 1, "medbay": 2, "lebenserhaltung": 1, "cockpit": 1},
+  "power": {"lebenserhaltung": 1, "schilde": 2, "antrieb": 1, "sensoren": 1},
+  "weapons": ["bordkanone", "brandkanone"],
+  "weapons_powered": 2,
+  "weapon_slots": 3,
+  "weapon_mount": [82, 10],
+  "engines": [[2, 32], [2, 53], [2, 81]],
+  "engine_dir": -1,
+  "shield_ellipse": [60, 53, 62, 52],
+  "hull_x": [3, 116],
+  "rooms": [
+    {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [5, 1], "size": [1, 3], "console": [5, 2]},
+    {"id": "erweiterung_3", "name": "Erweiterung 3", "system": "", "pos": [5, 4], "size": [1, 1]},
+    {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [3, 0], "size": [2, 1], "console": [4, 0]},
+    {"id": "erweiterung_1", "name": "Erweiterung 1", "system": "", "pos": [1, 0], "size": [2, 1]},
+    {"id": "sensoren", "name": "Sensoren", "system": "sensoren", "pos": [0, 0], "size": [1, 1], "console": [0, 0]},
+    {"id": "schilde", "name": "Schilde", "system": "schilde", "pos": [3, 1], "console": [4, 1]},
+    {"id": "reaktor", "name": "Reaktor", "system": "reaktor", "pos": [2, 1], "size": [1, 2]},
+    {"id": "medbay", "name": "Medbay", "system": "medbay", "pos": [0, 1]},
+    {"id": "lebenserhaltung", "name": "Lebenserhaltung", "system": "lebenserhaltung", "pos": [3, 3]},
+    {"id": "erweiterung_2", "name": "Erweiterung 2", "system": "", "pos": [2, 3], "size": [1, 2]},
+    {"id": "antrieb", "name": "Antrieb", "system": "antrieb", "pos": [0, 3], "console": [0, 3]}
+  ],
+  "airlocks": [[[4, 4], [0, 1]], [[2, 0], [0, -1]]],
+  "doors": [
+    [[5, 1], [4, 1]], [[5, 2], [4, 2]], [[5, 3], [5, 4]], [[5, 4], [4, 4]], [[4, 0], [4, 1]], [[3, 0], [2, 0]], [[1, 0], [0, 0]], [[2, 0], [2, 1]], [[0, 0], [0, 1]], [[3, 1], [2, 1]], [[2, 2], [1, 2]], [[4, 2], [4, 3]], [[2, 2], [2, 3]], [[3, 3], [2, 3]], [[2, 4], [1, 4]], [[1, 2], [1, 3]]
+  ]
+}

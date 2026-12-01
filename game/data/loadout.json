@@ -1,5 +1,5 @@
 {
-  "_doc": "Startausrüstung für einen neuen Run (Bildschirm NEUER RUN). Alles kostet Startpunkte; das Budget hängt am Schwierigkeitsgrad. So lässt sich nicht einfach das Beste wählen: Ein starkes Schiff oder viele Waffen lassen weniger Punkte für Crew und Perks. Übrige Punkte werden zu Rohstoffen (leftover_scrap je Punkt). ships: Varianten des eigenen Schiffs; base = Datei in data/ships, stats überschreibt dort Werte (systems und power werden zusammengeführt), weapons = Startwaffen (vorausgewählt, kosten Punkte), cost = Punkte für das Schiff selbst, start_scrap = Rohstoffe extra, unlock = {sector: n} (in einem Run Sektor n erreicht) oder {species: n} (n Spezies im Lexikon). difficulties: points = Budget, enemy_hull = Hülle aller Gegner +/-, enemy_depth = Gegnerstufe +/- (siehe enemies.json), scrap_gain = Faktor auf Rohstoffe, start_fuel = Treibstoff +/-, enemy_repair_speed = Faktor auf das Reparaturtempo der Gegner-Crew, front_step = Vorrücken der Jägerfront je Sprung (Standard 0.1), price_factor = Faktor auf Preise bei Händler und Reparaturstation, boss_shield_bonus = zusätzliche Schildbalken der Bosse (2 = 1 Schicht), hunter_damage = Faktor auf Hüllenschaden im Kampf gegen die Jäger, own_record = eigener Rekord im Hauptmenü. Die Reihenfolge hier ist die Reihenfolge im Menü. crew_max = Crew ohne Captain, crew_extra = Aufschlag je Person ab der dritten (ohne Captain), perks_max = Perks beim Start. Preise in Punkten: weapons, crew (je Spezies), perks.",
+  "_doc": "Startausrüstung für einen neuen Run (Bildschirm NEUER RUN). Alles kostet Startpunkte; das Budget hängt am Schwierigkeitsgrad. So lässt sich nicht einfach das Beste wählen: Ein starkes Schiff oder viele Waffen lassen weniger Punkte für Crew und Perks. Übrige Punkte werden zu Rohstoffen (leftover_scrap je Punkt). ships: eigene Schiffe; base = Datei in data/ships (eigener Rumpf und Grundriss: mensch_frachter, korvette, schlepper; tools/artgen/ship_player.py), stats überschreibt dort Werte (systems und power werden zusammengeführt), weapons = Startwaffen (vorausgewählt, kosten Punkte), cost = Punkte für das Schiff selbst, start_scrap = Rohstoffe extra, unlock = {sector: n} (in einem Run Sektor n erreicht) oder {species: n} (n Spezies im Lexikon). difficulties: points = Budget, enemy_hull = Hülle aller Gegner +/-, enemy_depth = Gegnerstufe +/- (siehe enemies.json), scrap_gain = Faktor auf Rohstoffe, start_fuel = Treibstoff +/-, enemy_repair_speed = Faktor auf das Reparaturtempo der Gegner-Crew, front_step = Vorrücken der Jägerfront je Sprung (Standard 0.1), price_factor = Faktor auf Preise bei Händler und Reparaturstation, boss_shield_bonus = zusätzliche Schildbalken der Bosse (2 = 1 Schicht), hunter_damage = Faktor auf Hüllenschaden im Kampf gegen die Jäger, own_record = eigener Rekord im Hauptmenü. Die Reihenfolge hier ist die Reihenfolge im Menü. crew_max = Crew ohne Captain, crew_extra = Aufschlag je Person ab der dritten (ohne Captain), perks_max = Perks beim Start. Preise in Punkten: weapons, crew (je Spezies), perks.",
   "leftover_scrap": 5,
   "crew_max": 4,
   "crew_extra": 1,
@@ -30,6 +30,16 @@
       "unlock": {"species": 3},
       "stats": {"hull": 24, "shield_recharge": 2.3, "systems": {"antrieb": 3}, "power": {"lebenserhaltung": 1, "schilde": 2, "antrieb": 2}},
       "weapons": ["pulslaser", "bordkanone"]
+    },
+    "korvette": {
+      "name": "Späherkorvette", "base": "korvette", "cost": 1,
+      "text": "Eigener schlanker Rumpf: Antrieb 3 und Sensoren 2, weicht gut aus. Dafür Hülle 24, wenig Platz und nur ein Erweiterungsraum.",
+      "weapons": ["pulslaser", "bordkanone"]
+    },
+    "schlepper": {
+      "name": "Bergungsschlepper", "base": "schlepper", "cost": 2,
+      "text": "Eigener breiter Rumpf: Hülle 36, Medbay 2 und drei Erweiterungsräume für Module. Nur Antrieb 1, also leicht zu treffen.",
+      "weapons": ["bordkanone", "brandkanone"]
     },
     "kanone": {
       "name": "Kanonenfrachter", "base": "mensch_frachter", "cost": 3, "tint": "#f0b8a8",

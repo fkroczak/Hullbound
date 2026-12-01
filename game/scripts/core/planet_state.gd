@@ -13,7 +13,9 @@ extends RefCounted
 ##
 ## Zeichen im Raster:
 ##   .  ,  Boden (Komma = Geröll, nur Optik)    #  Fels (blockiert)
-##   ~     Giftgas (begehbar, Atmende verlieren Lebenspunkte)
+##   ~     Giftgas (begehbar, Atmende verlieren Lebenspunkte); zusammenhängende Felder sind Wolken,
+##         die im leichten Wind hin und her treiben (GAS_SWAY Kacheln, Felsen halten sie auf)
+##   Q     Gasquelle (Boden mit Riss): Die Wolke um sie füllt sich langsam von hier aus
 ##   =     Wrackwand (blockiert)                 +  verriegelte Luke (blockiert, bis geöffnet)
 ##   *     Brand auf begehbarem Boden            S  Landeplatz mit Schiff (begehbar)
 ##   K     Kristalle (blockiert, nur Optik)      @  Startplatz einer Figur (Boden)
@@ -28,6 +30,12 @@ const BLOCKS_PATH := "res://data/planets/blocks.json"
 const BLOCKED := ["#", "=", "K", "V"]
 ## Atmende Figuren im Gas verlieren so viele Lebenspunkte je Sekunde.
 const GAS_DPS := 8.0
+## Wind: Wolken treiben so viele Kacheln in Windrichtung und zurück, ein Hin und Her dauert
+## GAS_PERIOD Sekunden. Wolken an einer Quelle treiben nicht, sie wachsen alle VENT_FILL Sekunden
+## um eine Kachel (die nächste zur Quelle), bis das ganze Feld voll ist.
+const GAS_SWAY := 2.0
+const GAS_PERIOD := 12.0
+const VENT_FILL := 1.2
 ## Wie an Bord: Feuer auf der Kachel, Löschen, Flicken, Ersticken, Heilen, Tür aufbrechen.
 const FIRE_DPS := ShipState.HP_FIRE_TILE
 const EXTINGUISH_RATE := ShipState.EXTINGUISH
@@ -76,6 +84,13 @@ var doors_opened := 0
 var fires_out := 0
 ## Gestorbene Figuren (ohne `protected`).
 var lost: Array[CrewMember] = []
+## Gaswolken: {cells: Array[Vector2i] (bei Quellen nach Abstand zur Quelle sortiert), vent: bool,
+## filled: Anzahl gefüllter Kacheln, timer, phase}. Wo gerade Gas ist, steht in _gas.
+var clouds: Array[Dictionary] = []
+## Windrichtung der Karte (aus der Kennung, also fest je Planet).
+var wind := Vector2i.RIGHT
+var gas_time := 0.0
+var _gas := {}
 
 
 ## Lädt eine feste Karte aus JSON ({"id", "name", "rows": [...]}).
@@ -132,6 +147,8 @@ static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, g
 
 
 func set_rows(rows: Array, pickup_ids: Array = []) -> void:
+	var gas_cells := {}
+	var vents: Array[Vector2i] = []
 	terrain.clear()
 	breaches.clear()
 	medkits.clear()
@@ -172,7 +189,14 @@ func set_rows(rows: Array, pickup_ids: Array = []) -> void:
 				"L":
 					pickups[t] = str(pickup_ids[pickups.size()]) if pickups.size() < pickup_ids.size() else "fund_%d" % pickups.size()
 					c = "."
+				"~":
+					gas_cells[t] = true
+					c = "."
+				"Q":
+					gas_cells[t] = true
+					vents.append(t)
 			terrain[t] = c
+	_build_clouds(gas_cells, vents)
 
 
 ## Außenteam an die Startplätze stellen (der Reihe nach; ohne Startplätze neben das Schiff).
@@ -200,7 +224,75 @@ func is_walkable(t: Vector2i) -> bool:
 
 
 func is_gas(t: Vector2i) -> bool:
-	return char_at(t) == "~"
+	return _gas.has(t)
+
+
+## Wolken aus zusammenhängenden Gasfeldern; eine Wolke mit Quelle beginnt mit einer Kachel.
+func _build_clouds(cells: Dictionary, vents: Array[Vector2i]) -> void:
+	clouds.clear()
+	gas_time = 0.0
+	var dirs := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+	wind = dirs[absi(hash(id + str(size))) % 2 if size.x > size.y else absi(hash(id + str(size))) % 4]
+	var seen := {}
+	var starts_at: Array[Vector2i] = vents.duplicate()
+	for t: Vector2i in cells:
+		starts_at.append(t)
+	for start: Vector2i in starts_at:
+		if seen.has(start):
+			continue
+		var order: Array[Vector2i] = []
+		var queue: Array[Vector2i] = [start]
+		seen[start] = true
+		while not queue.is_empty():  # Breitensuche: bei Quellen die Füllreihenfolge
+			var cur: Vector2i = queue.pop_front()
+			order.append(cur)
+			for d in ShipLayout.DIRECTIONS:
+				var n: Vector2i = cur + d
+				if cells.has(n) and not seen.has(n):
+					seen[n] = true
+					queue.append(n)
+		var vent := vents.has(start)
+		clouds.append({"cells": order, "vent": vent, "filled": 1 if vent else order.size(), "timer": 0.0,
+			"phase": clouds.size() * 1.9})
+	_rebuild_gas()
+
+
+## Versatz einer Wolke im Wind (Kacheln, nicht gerundet).
+func cloud_offset(cloud: Dictionary) -> Vector2:
+	if cloud.vent:
+		return Vector2.ZERO
+	return Vector2(wind) * GAS_SWAY * sin(TAU * gas_time / GAS_PERIOD + float(cloud.phase))
+
+
+## Kachel, auf der eine Wolkenzelle gerade liegt, oder (-1, -1), wenn Fels oder Wand sie aufhält.
+func gas_tile(cloud: Dictionary, cell: Vector2i) -> Vector2i:
+	var t := cell + Vector2i(cloud_offset(cloud).round())
+	if not in_bounds(t) or char_at(t) in BLOCKED or doors.has(t):
+		return Vector2i(-1, -1)
+	return t
+
+
+func _update_gas(delta: float) -> void:
+	if clouds.is_empty():
+		return
+	gas_time += delta
+	for cloud in clouds:
+		if cloud.vent and cloud.filled < (cloud.cells as Array).size():
+			cloud.timer += delta
+			while cloud.timer >= VENT_FILL and cloud.filled < (cloud.cells as Array).size():
+				cloud.timer -= VENT_FILL
+				cloud.filled += 1
+	_rebuild_gas()
+
+
+func _rebuild_gas() -> void:
+	_gas.clear()
+	for cloud in clouds:
+		var cells: Array = cloud.cells
+		for i in int(cloud.filled):
+			var t := gas_tile(cloud, cells[i])
+			if t.x >= 0:
+				_gas[t] = true
 
 
 func neighbors(t: Vector2i) -> Array[Vector2i]:
@@ -366,6 +458,7 @@ func update(delta: float) -> void:
 	if alarm > 0.0:
 		alarm = maxf(alarm - delta, 0.0)
 	_update_air(delta)
+	_update_gas(delta)
 	for m in crew:
 		m.update(delta)
 		m.activity = ""

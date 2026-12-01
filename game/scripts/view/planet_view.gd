@@ -201,13 +201,37 @@ func _is_pod_wall(t: Vector2i) -> bool:
 
 
 ## Giftgas: nahtlos kachelnder Schleier aus dem Atlas (Muster über 2 × 2 Kacheln), alle Kacheln im
-## selben Takt und mit derselben Dichte, damit die Muster ineinander übergehen.
+## selben Takt. Die Wolken treiben im Wind (PlanetState.cloud_offset) und werden dabei stufenlos
+## verschoben gezeichnet, das Muster wandert mit; wo Fels sie aufhält, bleibt die Kachel frei.
+## Gasquellen: Riss im Boden mit aufsteigenden Blasen.
 func _draw_gas() -> void:
 	var frame := int(_time * 2.5) % GAS_FRAMES
 	var alpha := 0.7 + 0.1 * sin(_time * 1.3)
-	for t: Vector2i in planet.terrain:
-		if planet.is_gas(t):
-			_atlas(t, Vector2i(frame * 2 + posmod(t.x, 2), ATLAS_GAS_ROW + posmod(t.y, 2)), Color(1, 1, 1, alpha))
+	for cloud: Dictionary in planet.clouds:
+		var off: Vector2 = planet.cloud_offset(cloud) * TS
+		var cells: Array = cloud.cells
+		if cloud.vent:
+			_draw_vent(cells[0])
+		for i in int(cloud.filled):
+			var cell: Vector2i = cells[i]
+			if planet.gas_tile(cloud, cell).x < 0:
+				continue
+			var a := alpha
+			if cloud.vent and i == int(cloud.filled) - 1:
+				a *= clampf(float(cloud.timer) / PlanetState.VENT_FILL, 0.2, 1.0)  # neue Kachel blendet ein
+			var cell_art := Vector2i(frame * 2 + posmod(cell.x, 2), ATLAS_GAS_ROW + posmod(cell.y, 2))
+			draw_texture_rect_region(TILES, Rect2((Vector2(cell * TS) + off).round(), Vector2(TS, TS)),
+				Rect2(Vector2(cell_art * TS), Vector2(TS, TS)), Color(1, 1, 1, a))
+
+
+func _draw_vent(t: Vector2i) -> void:
+	var p := Vector2(t * TS)
+	draw_rect(Rect2(p + Vector2(3, 6), Vector2(8, 2)), ROCK_LO)
+	draw_rect(Rect2(p + Vector2(5, 5), Vector2(4, 4)), Color("#07080F"))
+	for k in 3:
+		var phase := fmod(_time * 0.8 + k / 3.0, 1.0)
+		var b := p + Vector2(5 + k * 2, 7 - phase * 8)
+		draw_rect(Rect2(b.round(), Vector2(1, 1)), Color("#97C459", 1.0 - phase))
 
 
 func _draw_air() -> void:

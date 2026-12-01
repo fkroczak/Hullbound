@@ -14,7 +14,7 @@ const STORY_PATH := "res://data/story.json"
 ## Spielmechaniken (Entern, Teleporter …), Texte in data/codex_tech.json.
 const KIND_TECH := "tech"
 const TECH_PATH := "res://data/codex_tech.json"
-const STARTERS := {KIND_SHIP: ["mensch_frachter"], KIND_SPECIES: ["mensch"]}
+const STARTERS := {KIND_SHIP: ["mensch_frachter", "korvette", "schlepper"], KIND_SPECIES: ["mensch"]}
 
 static var _known: Dictionary = {}
 static var _ships: Dictionary = {}  # id -> JSON-Daten
@@ -54,7 +54,7 @@ static func discover(kind: String, id: String) -> bool:
 	return true
 
 
-## Alle Schiffe aus data/ships, das eigene zuerst, dann nach Hülle.
+## Alle Schiffe aus data/ships, die eigenen zuerst (Frachter vorn), dann nach Hülle.
 static func ship_ids() -> Array[String]:
 	if _ships.is_empty():
 		for file in DirAccess.get_files_at(SHIPS_DIR):
@@ -69,6 +69,8 @@ static func ship_ids() -> Array[String]:
 		var sb: bool = b in STARTERS[KIND_SHIP]
 		if sa != sb:
 			return sa
+		if sa:  # eigene Schiffe in der Reihenfolge von STARTERS (Frachter zuerst)
+			return STARTERS[KIND_SHIP].find(a) < STARTERS[KIND_SHIP].find(b)
 		return int(_ships[a].get("hull", 0)) < int(_ships[b].get("hull", 0)) or (int(_ships[a].get("hull", 0)) == int(_ships[b].get("hull", 0)) and a < b))
 	return ids
 
