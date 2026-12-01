@@ -453,6 +453,8 @@ func _close_map() -> void:
 
 func _map_hint() -> String:
 	if run.can_send_distress():
+		if run.is_hunt():
+			return Loc.t("Kein Treibstoff mehr: Notsignal senden (Front +1) und hoffen, dass Freunde antworten")
 		return Loc.t("Kein Treibstoff mehr: Notsignal senden und hoffen, dass Freunde antworten")
 	if run.sector_cleared:
 		return Loc.t("Sektor geschafft: SPRUNG führt in den nächsten Sektor · ZURÜCK zum Schiff")
@@ -641,7 +643,11 @@ func _on_distress() -> void:
 		Sfx.play("distress")
 		Game.save()
 		_close_map()
-		_show_run_dialog()
+		if run.dialog.is_empty():
+			_show_hint(Loc.t("Die Jäger haben das Notsignal gehört!"), 3.0)
+			_enter_node()  # hinter der Front: die Jäger antworten
+		else:
+			_show_run_dialog()
 
 
 # --- Pause ---
@@ -694,6 +700,9 @@ func _apply_pause() -> void:
 	pause_overlay.visible = paused
 	pause_label.visible = paused
 	pause_label.text = Loc.t("PAUSE") if _manual_pause else Loc.t("AUTO-PAUSE")
+	if paused and not _manual_pause and not _beam_mode and ship_view.selected == null and weapon_panel.selected < 0:
+		# Auto-Pause ohne Auswahl (Enterkommando-Warnung): Antippen einer freien Stelle läuft weiter
+		pause_label.text = Loc.t("AUTO-PAUSE · Tippen: weiter")
 	effects.set_process(not paused)
 	starfield.set_process(not paused)
 
@@ -800,6 +809,7 @@ func _process(delta: float) -> void:
 	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" \
 			or settings_panel.visible or ship_panel.visible or shop_panel.visible or coach.wants_pause():
 		return  # Spiel steht, Befehle gehen trotzdem
+	run.run_log.play_time += delta
 	delta *= Settings.speed()
 	if battle:
 		battle.update(delta)
@@ -1342,11 +1352,24 @@ func _show_run_over() -> void:
 	else:
 		text = Loc.t("Schiff verloren") if state.is_destroyed() else Loc.t("Die ganze Crew ist tot")
 		text += "\n" + Loc.t("Sektor %d, %d Sprünge insgesamt") % [run.sector, run.total_jumps]
+	text += _run_log_summary()
 	banner.text = text + "\n" + Loc.t("Tippen: Hauptmenü")
 	banner.visible = true
 	banner.modulate = Color(1, 1, 1, 0)
 	create_tween().tween_property(banner, "modulate", Color.WHITE, 0.4)
 	_can_leave_at = _time + 0.8
+
+
+## Run-Protokoll abschließen und die größten Verluste für das Ende-Banner zusammenfassen.
+func _run_log_summary() -> String:
+	var file := run.finish_log(not Game.tutorial)
+	var lines := run.run_log.biggest_losses(3)
+	var text := ""
+	if not lines.is_empty():
+		text += "\n" + Loc.t("Größte Verluste: ") + " · ".join(lines)
+	if file != "":
+		text += "\n" + Loc.t("Protokoll: %s") % file.get_file()
+	return text
 
 
 func _on_banner_input(event: InputEvent) -> void:

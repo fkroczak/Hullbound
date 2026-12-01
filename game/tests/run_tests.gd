@@ -2427,3 +2427,125 @@ func test_modules_survive_save_and_load() -> void:
 		check(loaded.ship.get_system("teleporter").capacity == 2, "Teleporterstufe falsch")
 		check(loaded.ship.systems.has("droiden") and loaded.ship.bot_stock == 1, "Droiden-Bay oder Bots falsch")
 	SaveGame.clear()
+
+
+
+# --- Run-Protokoll und Kleinentscheidungen ---
+
+
+func test_run_log_records_station_deltas() -> void:
+	var run := RunState.new(21)
+	check(run.run_log.entries.size() == 1 and run.run_log.entries[0].kind == "start", "Protokoll beginnt nicht mit dem Start")
+	var next: int = run.node().links[0]
+	run.map.node(next).type = "leer"
+	run.jump_to(next)
+	run.ship.hull -= 5
+	run.scrap += 7
+	var lost: CrewMember = run.ship.crew.back()
+	run.ship.crew.erase(lost)
+	var after: int = run.node().links[0]
+	run.map.node(after).type = "leer"
+	run.jump_to(after)
+	check(run.run_log.entries.size() == 3, "Je Sprung ein Eintrag erwartet, %d gefunden" % run.run_log.entries.size())
+	var e: Dictionary = run.run_log.entries[1]
+	check(e.kind == "sprung" and e.node == next and e.type == "leer", "Sprungeintrag ohne Ziel")
+	check(e.fuel <= 0, "Treibstoff des Sprungs fehlt: %d" % e.fuel)
+	check(e.hull == -5 and e.scrap == 7, "Hülle/Rohstoffe falsch: %d / %d" % [e.hull, e.scrap])
+	check((e.crew_lost as Array).has(lost.display_name), "Crew-Verlust fehlt")
+	var losses := run.run_log.biggest_losses(3)
+	check(losses.size() == 2 and losses[0].contains(lost.display_name), "Auswertung falsch: %s" % [losses])
+
+
+func test_run_log_notes_events_and_battles() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	run.create_enemy()
+	run.finish_battle("sieg")
+	var battles: Array = run.run_log.entries.back().battles
+	check(battles.size() == 1 and battles[0].kind == "boss" and battles[0].outcome == "sieg" \
+		and str(battles[0].enemy) != "", "Bosskampf nicht protokolliert: %s" % [battles])
+	var ev := _event_run("wrack_frachter")
+	check((ev.run_log.entries.back().events as Array).has("wrack_frachter"), "Ereignis nicht protokolliert")
+
+
+func test_run_log_saved_with_run_and_written_on_end() -> void:
+	_save_paths()
+	var run := _played_run()
+	run.run_log.play_time = 42.0
+	check(SaveGame.save(run), "Speichern scheitert")
+	var loaded := SaveGame.load_run()
+	check(loaded != null and loaded.run_log.entries.size() == run.run_log.entries.size() \
+		and is_equal_approx(loaded.run_log.play_time, 42.0) and not loaded.run_log.partial, "Protokoll nicht im Spielstand")
+	loaded.ship.hull = 0
+	loaded.result = "verloren"
+	RunLog.dir = "user://test_runlogs"
+	DirAccess.make_dir_recursive_absolute(RunLog.dir)
+	for f in DirAccess.get_files_at(RunLog.dir):
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	var file := loaded.finish_log()
+	check(file != "" and FileAccess.file_exists(file), "Protokoll nicht geschrieben")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	check(data is Dictionary and data.result == "verloren" and str(data.cause).begins_with("Hülle zerstört") \
+		and (data.entries as Array).size() == run.run_log.entries.size(), "Protokolldatei unvollständig")
+	check(loaded.finish_log() == file, "Protokoll doppelt geschrieben")
+	for i in RunLog.KEEP + 3:
+		var extra := FileAccess.open(RunLog.dir.path_join("run-2000-01-01T00-00-%02d.json" % i), FileAccess.WRITE)
+		extra.store_string("{}")
+		extra.close()
+	RunLog.prune()
+	var left := DirAccess.get_files_at(RunLog.dir)
+	check(left.size() == RunLog.KEEP and Array(left).has(file.get_file()), "Aufräumen behält nicht die neuesten %d" % RunLog.KEEP)
+	for f in left:
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	RunLog.dir = RunLog.DIR
+	SaveGame.clear()
+
+
+func test_old_save_gets_partial_run_log() -> void:
+	var run := _played_run()
+	var data := SaveGame.to_dict(run)
+	data.version = 7
+	(data.run as Dictionary).erase("log")
+	var loaded := SaveGame.from_dict(SaveGame._migrate(data))
+	check(loaded != null and loaded.run_log.partial and loaded.run_log.entries.size() == 1, "Alter Stand ohne Teilprotokoll")
+
+
+func test_distress_costs_front_step_in_hunt() -> void:
+	var run := RunState.new(21)
+	var next: int = run.node().links[0]
+	run.map.node(next).type = "leer"
+	run.jump_to(next)
+	run.fuel = 0
+	var front := run.front
+	check(run.send_distress() and is_equal_approx(run.front, front + RunState.FRONT_STEP), "Notsignal kostet keinen Frontschritt")
+	var endless := RunState.new(21, RunState.MODE_ENDLESS)
+	endless.fuel = 0
+	front = endless.front
+	check(endless.send_distress() and endless.front == front, "Notsignal im Endlos-Modus verschiebt die Front")
+	var late := RunState.new(21)  # hinter der Front antworten die Jäger
+	late.fuel = 0
+	late.front = 5.0
+	check(late.send_distress() and late.hunter_battle and late.dialog.is_empty() and late.needs_battle(), \
+		"Notsignal hinter der Front bringt keine Jäger")
+
+
+func test_last_weapon_stays_installed() -> void:
+	var ship := RunState.create_player_ship()
+	while ship.weapons.size() > 1:
+		check(ship.store_weapon(0), "Ausbau ins Lager klappt nicht")
+	check(ship.weapons.size() == 1 and not ship.store_weapon(0), "Letzte Waffe lässt sich einlagern")
+
+
+func test_last_fuel_trade_is_marked() -> void:
+	var run := RunState.new(12)
+	run.ship.hull -= 10
+	run.fuel = 1
+	var trade: Array = run.shop_supplies().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(trade.size() == 1 and trade[0].get("last_fuel", false) and str(trade[0].text).contains("letzter Treibstoff"), "Tausch des letzten Treibstoffs ohne Warnung")
+	check(trade[0].enabled, "Tausch des letzten Treibstoffs gesperrt")
+	run.fuel = 5
+	trade = run.shop_supplies().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(not trade[0].get("last_fuel", false), "Warnung trotz genug Treibstoff")
+	run.fuel = 1
+	var repair: Array = run._repair_offers().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(repair.size() == 1 and repair[0].get("last_fuel", false), "Reparaturstation warnt nicht vor dem letzten Treibstoff")

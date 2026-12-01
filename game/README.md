@@ -66,6 +66,7 @@ Prototyp Phase 2 (siehe [GDD](../docs/GDD.md#technik-und-roadmap)): ganze Runs i
 - **Jägerfront:** Sie rückt mit jedem Sprung um 0,1 Kartenbreite von links vor (rote Fläche, gestrichelt die Lage nach dem nächsten Sprung). Nach 10 Sprüngen hat sie den Ausgang erreicht. Einen Sprungzähler gibt es nicht mehr, die Front auf der Karte zeigt die Lage.
 - **Springen kann man trotzdem, solange Treibstoff da ist.** Jedes System hinter der Front ist von den Jägern besetzt: Wer dort ankommt (auch zurück in besuchte Systeme), kämpft gegen eine **Jäger-Fregatte** (Hülle 22, Reaktor 9, Pulslaser, Schwerlaser und Bordkanone). Ab Sprung 11 kommen je Sprung 2 Hülle dazu. Händler und Ereignisse hinter der Front sind weg. Der Sieg bringt wenig Beute (4–8 Rohstoffe); die Flucht ist der Notausgang.
 - **Vorwarnung:** Das Infofeld auf der Karte zeigt „Jäger in 1/2 Sprüngen hier“.
+- **Notsignal kostet Zeit:** In der Jagd rückt die Front beim Notsignal einen Schritt vor (Kartenhinweis „Front +1“). Steht das Schiff danach hinter der Front, antworten die Jäger („Die Jäger haben das Notsignal gehört!“) statt eines Ereignisses.
 
 ### Endloses Universum
 
@@ -110,7 +111,7 @@ Prototyp Phase 2 (siehe [GDD](../docs/GDD.md#technik-und-roadmap)): ganze Runs i
   | Medbay, Lebenserhaltung | 1 | 3 | 15, 25 |
 
   Neue Reaktorleistung ist sofort frei, Energie verteilt man selbst. Mehr als 5 Balken (Reaktor: 8) zeigt die Energieleiste enger, ab 13 Reaktorbalken in zwei schmalen Spalten. Der Reaktor reicht jetzt bis 20, damit auch Antrieb, Medbay und Lebenserhaltung neben Schilden und Waffen Energie bekommen.
-- **Seite WAFFEN & PERKS**, links: die **Waffenplätze** (Frachter: 3, `weapon_slots` in `data/ships/*.json`) und das **Lager** (2 Plätze). LAGER baut eine Waffe aus, EINBAUEN wieder ein (ausgeschaltet; Energie über die Waffenkarte). Kaufen und verkaufen nur beim Händler. Bei drei Waffen werden die Karten unten schmaler.
+- **Seite WAFFEN & PERKS**, links: die **Waffenplätze** (Frachter: 3, `weapon_slots` in `data/ships/*.json`) und das **Lager** (2 Plätze). LAGER baut eine Waffe aus, EINBAUEN wieder ein (ausgeschaltet; Energie über die Waffenkarte). Eine Waffe bleibt immer eingebaut. Kaufen und verkaufen nur beim Händler. Bei drei Waffen werden die Karten unten schmaler.
 - **Rechts die Perks an Bord.** Gekauft werden Perks nur beim Händler (je Händler 2 zufällige aus denen, die noch nicht an Bord sind), je einmal:
 
   | Perk | Wirkung | Preis |
@@ -131,8 +132,16 @@ Prototyp Phase 2 (siehe [GDD](../docs/GDD.md#technik-und-roadmap)): ganze Runs i
 - **Je Modus ein Slot:** `user://savegame.json` (Jagd) und `user://savegame_endlos.json` (Endlos). Das Hauptmenü zeigt „WEITER · Sektor n, Sprung m“; „NEUER RUN“ überschreibt einen gespeicherten Run erst nach einem zweiten Antippen.
 - **Automatisch:** gespeichert nach jedem Sprung, jeder Entscheidung, jedem Kampfende, jedem Sektorwechsel und wenn die App in den Hintergrund geht (außer mitten im Kampf oder Sprung). Wird die App mitten im Kampf beendet, beginnt dieser Kampf neu, mit dem Schiff, wie es vorher war.
 - **Run vorbei** (Niederlage oder letzter Boss): Der Spielstand des Modus wird gelöscht, der Rekord bleibt.
-- **Updates überschreiben nichts:** Android behält die Daten der App bei einem Update (gleicher Schlüssel, siehe unten). Die Datei trägt eine Formatversion (jetzt 6; Version 3 bringt Perks, Waffenlager und Händlerwaren, Version 4 offene Aufträge, Version 5 Batterie und Perks im Händlerangebot, ältere Stände starten damit leer; Version 6 die Startauswahl, ältere Stände gelten als Frachter auf Normal). Ältere Stände werden angehoben: Ein Stand der Version 1 (alte Spaltenkarte) wird zum Jagd-Run in Sektor 1, die Sprünge kommen aus der Spalte, die Front wird daraus berechnet, Verbindungen gelten danach in beide Richtungen, Mara Voss wird Captain. Fehlende Felder bekommen Standardwerte, und was es nicht mehr gibt (Waffe, System, Ereignis), wird übersprungen. Die Karte des laufenden Sektors ist mitgespeichert. Eine unlesbare Datei oder ein Stand aus einem neueren Build wird nie überschrieben, sondern als `savegame-<Zeit>.json` beiseitegelegt. Die vorige Fassung bleibt als `.bak.json` zum Rückfall.
+- **Updates überschreiben nichts:** Android behält die Daten der App bei einem Update (gleicher Schlüssel, siehe unten). Die Datei trägt eine Formatversion (jetzt 8; Version 3 bringt Perks, Waffenlager und Händlerwaren, Version 4 offene Aufträge, Version 5 Batterie und Perks im Händlerangebot, ältere Stände starten damit leer; Version 6 die Startauswahl, ältere Stände gelten als Frachter auf Normal). Ältere Stände werden angehoben: Ein Stand der Version 1 (alte Spaltenkarte) wird zum Jagd-Run in Sektor 1, die Sprünge kommen aus der Spalte, die Front wird daraus berechnet, Verbindungen gelten danach in beide Richtungen, Mara Voss wird Captain. Fehlende Felder bekommen Standardwerte, und was es nicht mehr gibt (Waffe, System, Ereignis), wird übersprungen. Die Karte des laufenden Sektors ist mitgespeichert. Eine unlesbare Datei oder ein Stand aus einem neueren Build wird nie überschrieben, sondern als `savegame-<Zeit>.json` beiseitegelegt. Die vorige Fassung bleibt als `.bak.json` zum Rückfall.
+- **Version 8:** Run-Protokoll (`log`); ältere Stände beginnen ein neues, als `partial` markiertes Protokoll.
 - **Beim Entwickeln:** Wer das Format ändert, erhöht `SaveGame.VERSION` und ergänzt in `_migrate` (`scripts/core/save_game.gd`) einen Schritt. Tests dazu stehen am Ende von `tests/run_tests.gd`.
+
+### Run-Protokoll (Balancing)
+
+- **Je Run ein Protokoll** (`scripts/core/run_log.gd`): ein Eintrag je Station (Start, jeder Sprung, jeder Sektorsprung) mit Ziel, Ereignissen, Auftrag, Notsignal, Kämpfen (Gegner, Art, Ausgang) und den Änderungen an Hülle, Treibstoff, Rohstoffen und Crew (Namen der Verlorenen und Neuen). Am Ende Ergebnis, Ursache (z. B. „Hülle zerstört (Plünderer)“) und gespielte Zeit ohne Pausen.
+- **Datei:** `user://runlogs/run-<Zeit>.json` (lesbares JSON), nur die letzten 20 bleiben. Läuft im Spielstand mit; Prolog/Tutorial schreiben keins. Kein Netzwerk.
+- **Run-Ende-Banner:** „Größte Verluste“ (gestorbene Crew, dann Stationen mit dem meisten Hüllenverlust) und der Dateiname.
+- **Händler und Reparaturstation** markieren ein Angebot mit „· letzter Treibstoff!“, wenn danach kein Sprung mehr bezahlbar ist (erlaubt bleibt es).
 
 ### Crew
 
@@ -266,6 +275,7 @@ Logik und Darstellung sind getrennt, damit Spielregeln testbar bleiben und Einga
 | `scenes/ship.tscn` | Schiff: Ruhe, Kampf, Ereignisse, Karte und Sprung (`scripts/ship_screen.gd`) |
 | `assets/` | Kopien aus `art/export/1x`; `assets/fonts/`: Schrift „Hullbound VT“ = VT323 (SIL Open Font License, `OFL.txt`), um 25 % vergrößert (unitsPerEm 1000 → 800, damit sie bei den bisherigen Schriftgrößen gleich groß wirkt), und `hud_font.tres` |
 | `tests/run_tests.gd` | Logiktests |
+| `tests/smoke_autopause.gd` | Rauchtest im Schiffsbildschirm: Auto-Pause nach der Enterkommando-Warnung, Run-Ende mit Protokoll |
 
 **Grafik aktualisieren:** Nach `python3 tools/artgen/build.py` die benötigten PNGs aus `art/export/1x/` nach `game/assets/` kopieren. Nur die Crew der Spezies (ohne Mensch, Schiffe, Palette): `python3 tools/artgen/build.py spezies`, dann `<id>_klein_sheet.png` und `<id>_gross_unten.png` kopieren.
 

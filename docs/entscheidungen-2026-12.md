@@ -53,9 +53,9 @@ Durchgesehen: `run_state.gd`, `ship_state.gd`, `ship_system.gd`, `battle.gd`, `w
 
 ### Unklar, Entscheidung nötig
 
-- **Notsignal ohne Zeitkosten:** Ein Notsignal kostet nichts und rückt die Front nicht vor; wer bei „Um Treibstoff bitten“ (+1) landet, kann beliebig oft funken. Vorschlag: In der Jagd kostet ein Notsignal einen Frontschritt (passt zu „Zeit als Preis“ im GDD).
-- **Alle Waffen ins Lager:** Im Schiffsausbau lassen sich alle Waffen einlagern; der nächste Kampf ist dann nur durch Flucht zu überstehen. Vorschlag: mindestens eine Waffe muss eingebaut bleiben.
-- **Treibstoff gegen Hülle beim letzten Treibstoff:** Händler und Reparaturstation tauschen auch den letzten Treibstoff gegen Hülle. Das ist erlaubt (Notsignal bleibt), könnte aber eine Warnung vertragen.
+- **Entschieden (siehe „Run-Protokoll und Kleinentscheidungen“):** ~~Notsignal ohne Zeitkosten~~ – Ein Notsignal kostet nichts und rückt die Front nicht vor; wer bei „Um Treibstoff bitten“ (+1) landet, kann beliebig oft funken. Vorschlag: In der Jagd kostet ein Notsignal einen Frontschritt (passt zu „Zeit als Preis“ im GDD).
+- **Entschieden:** ~~Alle Waffen ins Lager~~ – Im Schiffsausbau lassen sich alle Waffen einlagern; der nächste Kampf ist dann nur durch Flucht zu überstehen. Vorschlag: mindestens eine Waffe muss eingebaut bleiben.
+- **Entschieden:** ~~Treibstoff gegen Hülle beim letzten Treibstoff~~ – Händler und Reparaturstation tauschen auch den letzten Treibstoff gegen Hülle. Das ist erlaubt (Notsignal bleibt), könnte aber eine Warnung vertragen.
 - **Crew anheuern ohne freie Kachel:** Händler zieht die Rohstoffe vor dem Einsteigen ab; scheitert das Einsteigen, wären sie weg. Mit höchstens 8 Personen und mehr freien Kacheln derzeit nicht erreichbar, nur zur Kenntnis.
 - **Für Entern Schritt 2:** Enterer (`ShipState.intruders`) werden nicht gespeichert und bleiben nach Kampfende an Bord; beim Kampfende bzw. Sprung sollte festgelegt werden, was mit ihnen passiert.
 
@@ -93,3 +93,27 @@ Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`
 | Spielstand | Version 7 (`module_rooms`, `bot_stock`, Händlermodule) | Neue Daten | `save_game.gd` |
 
 **Offen:** Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben; Gegner-Teleporter als eigener Raum im Sprite (artgen).
+
+## Run-Protokoll und Kleinentscheidungen
+
+### Run-Protokoll (`game/scripts/core/run_log.gd`)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Einheit | Ein Eintrag je Station: Start, jeder Sprung (`sprung`), jeder Sektorsprung (`sektor`). Er enthält Ziel-Knoten und Typ, Ereignis-IDs, Auftrag, Notsignal, Kämpfe (Gegnername, Art jaeger/boss/ereignis/kampf, Ausgang) und die Änderungen an Hülle, Treibstoff, Rohstoffen sowie verlorene/gewonnene Crew (Namen) | Zeigt direkt, an welcher Station was verloren ging; Kampf und Reparatur danach landen in derselben Station | `RunLog.begin/note/close`, Aufrufe in `RunState.jump_to`, `leave_sector`, `_open_event`, `finish_battle`, `send_distress` |
+| Sprungkosten | Gehören zur neuen Station (Eintrag beginnt vor dem Bezahlen) | Treibstoff je Station = Sprung + was dort passiert | `RunState.jump_to` |
+| Ende | Ergebnis, Ursache („Hülle zerstört (Gegner)“, „Crew tot“, „alle Sektoren geschafft“), Start-/Endzeit, gespielte Sekunden (nur laufendes Spiel, ohne Pausen, Dialoge, Karte) | GDD: „woran der Run endete“ | `RunState.finish_log` |
+| Speicherort | `user://runlogs/run-<Zeit>.json`, lesbares JSON mit Einrückung; nur die letzten 20 bleiben | Kein Netzwerk; auf Android über `adb pull` bzw. den App-Datenordner erreichbar | `RunLog.DIR`, `RunLog.KEEP` |
+| Spielstand | Das Protokoll läuft im Spielstand mit (Version 8). Ältere Stände beginnen ein neues Protokoll ab dem geladenen Stand, markiert mit `partial: true` | Unterbrochene Runs sollen vollständig protokolliert werden | `SaveGame.VERSION`, `from_dict` |
+| Prolog/Tutorial | Wird abgeschlossen, aber nicht geschrieben | Kein Balancing-Wert, keine Fremddateien | `_run_log_summary` in `ship_screen.gd` (`Game.tutorial`) |
+| Anzeige | Run-Ende-Banner: „Größte Verluste:“ mit bis zu 3 Zeilen (zuerst gestorbene Crew, dann die Stationen mit dem meisten Hüllenverlust) und „Protokoll: <Datei>“ | Kurz genug fürs Banner; Details stehen in der Datei | `RunLog.biggest_losses`, `ship_screen.gd` |
+| Abgebrochene Runs | Wer einen gespeicherten Run durch einen neuen ersetzt, bekommt kein Protokoll für den alten | Seltener Fall, hielte den Code einfach | offen |
+
+### Kleinentscheidungen aus der Logikfehler-Prüfung
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Notsignal | Kostet in der Jagd einen Frontschritt (wie ein Sprung). Steht das Schiff danach hinter der Front, antworten die Jäger: Kampf statt Ereignis, Hinweis „Die Jäger haben das Notsignal gehört!“. Im Endlos-Modus unverändert; Kartenhinweis nennt „(Front +1)“ | Kein endloses Funken ohne Preis; passt zu „Zeit als Preis“ | `RunState.send_distress`, `_on_distress` in `ship_screen.gd` |
+| Letzte Waffe | Im Schiffsausbau bleibt mindestens eine Waffe eingebaut (LAGER-Knopf ausgegraut, Hinweis „Eine Waffe muss eingebaut bleiben“) | Ohne Waffe bliebe im nächsten Kampf nur die Flucht | `ShipState.store_weapon`, `ship_panel.gd` |
+| Letzter Treibstoff gegen Hülle | Bleibt erlaubt, das Angebot bekommt den Zusatz „· letzter Treibstoff!“ (beim Händler in Warnfarbe), sobald danach kein Sprung mehr bezahlbar ist; gilt für Händler und Reparaturstation | Spieler soll sich bewusst stranden können (Notsignal), aber nicht aus Versehen | `RunState._warn_last_fuel` |
+| Auto-Pause nach der Enterkommando-Warnung | Geprüft: Sie verhält sich wie jede Auto-Pause. Antippen einer freien Stelle, Pause-Knopf/Leertaste oder ein Befehl an gewählte Crew läuft weiter; Crew oder Waffe wählen hält an; Türen und Schleusen umschalten lässt die Pause stehen (so lassen sich in Ruhe mehrere Türen schließen). Neu ist nur der Hinweis „AUTO-PAUSE · Tippen: weiter“, solange nichts gewählt ist | Der Fehlerbericht stammte aus dem Rauchtest, der nicht tippt; im Spiel fehlte nur der Hinweis | `_apply_pause` in `ship_screen.gd`; Rauchtest `game/tests/smoke_autopause.gd` |

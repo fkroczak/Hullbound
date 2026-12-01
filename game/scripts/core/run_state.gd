@@ -112,6 +112,10 @@ var quest_note := ""
 var loadout: Dictionary = {}
 
 var rules: Dictionary = {}
+## Run-Protokoll für das Balancing (RunLog): Stationen mit Änderungen, Ergebnis, Ursache.
+var run_log: RunLog
+## Name des zuletzt erzeugten Gegners (für das Protokoll).
+var _last_enemy := ""
 var _enemy_table: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 ## Was der offene Dialog ist: {kind: "event"|"result"|"shop"|"repair", ...}
@@ -133,6 +137,7 @@ func _init(p_seed := 0, p_mode := MODE_HUNT, p_loadout := {}) -> void:
 	if not p_loadout.is_empty():
 		scrap += Loadout.leftover_scrap(loadout)  # nicht ausgegebene Startpunkte
 	_setup_sector()
+	run_log = RunLog.for_run(self)
 
 
 ## Werte des gewählten Schwierigkeitsgrads (data/loadout.json: difficulties).
@@ -179,6 +184,7 @@ func can_leave_sector(flight := false) -> bool:
 func leave_sector() -> bool:
 	if not can_leave_sector():
 		return false
+	run_log.begin(self, "sektor")
 	_pay_jump()
 	total_jumps += 1
 	next_sector()
@@ -320,6 +326,7 @@ func can_jump_to(id: int, flight := false) -> bool:
 func jump_to(id: int) -> bool:
 	if not can_jump_to(id):
 		return false
+	run_log.begin(self, "sprung", id)
 	_pay_jump()
 	fleeing = false
 	ship.end_combat()
@@ -345,6 +352,7 @@ func jump_to(id: int) -> bool:
 	if quests.has(id):
 		var quest: Dictionary = quests[id]
 		quests.erase(id)
+		run_log.note("quest", str(quest.event))
 		_open_event(quest.event)
 		return true
 	if first_visit or node().type in ["haendler", "reparatur"]:
@@ -458,9 +466,18 @@ func can_send_distress() -> bool:
 		and (node().type != "boss" or cleared.has(current))
 
 
+## In der Jagd kostet das Warten auf Antwort Zeit: Die Front rückt einen Schritt vor. Steht das Schiff
+## danach hinter der Front, antworten die Jäger (Kampf statt Ereignis).
 func send_distress() -> bool:
 	if not can_send_distress():
 		return false
+	run_log.note("distress", true)
+	if mode == MODE_HUNT:
+		front += FRONT_STEP
+		_drop_overrun_quests()
+		if is_overrun(current):
+			hunter_battle = true
+			return true
 	_open_event(events.pick("notsignal", _rng))
 	return true
 
@@ -490,6 +507,8 @@ func is_boss_battle() -> bool:
 ## Waffen des Gegners (`enemy_weapons`, IDs).
 func finish_battle(outcome: String, enemy_weapons: Array = []) -> void:
 	last_reward = ""
+	var kind := "jaeger" if hunter_battle else ("boss" if is_boss_battle() else ("ereignis" if pending_battle.has(current) else "kampf"))
+	run_log.note("battles", {"enemy": _last_enemy, "kind": kind, "outcome": outcome})
 	var captured := outcome == "gekapert"
 	if captured:
 		outcome = "sieg"
@@ -592,6 +611,7 @@ func _open_event(id: String) -> void:
 	if e.is_empty():
 		dialog = {}
 		return
+	run_log.note("events", id)
 	var choices: Array[Dictionary] = []
 	var options: Array[Dictionary] = []
 	for c: Dictionary in e.choices:
@@ -676,13 +696,24 @@ func _shop_offers() -> Array[Dictionary]:
 	var missing := ship.max_hull - ship.hull
 	if missing <= 0:
 		missing = 99  # volle Hülle: zeigt die normale Menge (Kauf ist dann gesperrt)
-	return [
+	return _warn_last_fuel([
 		{"text": Loc.t("1 Treibstoff kaufen"), "cost": {"scrap": _price(int(s.get("fuel_price", 3)))}, "fuel": 1},
 		{"text": Loc.t("Hülle +%d reparieren") % mini(amount, missing), "cost": {"scrap": _price(int(s.get("hull_price", 8)))},
 			"hull": amount, "needs_damage": true},
 		{"text": Loc.t("Hülle +%d gegen Treibstoff") % mini(int(s.get("hull_for_fuel", 3)), missing), "cost": {"fuel": 1},
 			"hull": int(s.get("hull_for_fuel", 3)), "needs_damage": true},
-	]
+	])
+
+
+## Kostet ein Angebot so viel Treibstoff, dass danach keiner mehr für einen Sprung bleibt, steht das
+## im Text (Tausch bleibt erlaubt; ohne Treibstoff hilft nur das Notsignal).
+func _warn_last_fuel(offers: Array[Dictionary]) -> Array[Dictionary]:
+	for o in offers:
+		var cost := int(o.get("cost", {}).get("fuel", 0))
+		if cost > 0 and fuel >= cost and fuel - cost < jump_cost():
+			o.text = str(o.text) + " · " + Loc.t("letzter Treibstoff!")
+			o["last_fuel"] = true
+	return offers
 
 
 ## Händler: Hauptseite (Vorräte, Hülle), Seite „Waffen“ (kaufen, verkaufen) und Seite „Crew“ (anheuern).
@@ -1063,7 +1094,7 @@ func _repair_offers() -> Array[Dictionary]:
 		"hull": int(r.get("patch_amount", 5)), "useful": missing > 0})
 	offers.append({"text": Loc.t("Hülle +%d gegen Treibstoff") % mini(int(r.get("hull_per_fuel", 4)), missing), "cost": {"fuel": 1},
 		"hull": int(r.get("hull_per_fuel", 4)), "useful": missing > 0})
-	return offers
+	return _warn_last_fuel(offers)
 
 
 func _open_repair() -> void:
@@ -1296,6 +1327,7 @@ func create_enemy(id := -1) -> ShipState:
 		push_error("%s: %s" % [spec.ship, error])
 	if spec.name != "":
 		layout.display_name = spec.name
+	_last_enemy = layout.display_name
 	var enemy := ShipState.new(layout)
 	enemy.max_hull += spec.hull_bonus
 	enemy.hull = enemy.max_hull
@@ -1446,3 +1478,21 @@ func buy_perk(id: String) -> bool:
 		return false
 	scrap -= perk_price(id)
 	return grant_perk(ship, id)
+
+
+## Run vorbei: Protokoll abschließen und (außer im Tutorial) nach user://runlogs/ schreiben.
+## Gibt den Dateipfad zurück ("" = nicht geschrieben).
+func finish_log(write := true) -> String:
+	var why := ""
+	if result == "geschafft":
+		why = "alle Sektoren geschafft"
+	elif ship.is_crew_dead():
+		why = "Crew tot"
+	elif ship.is_destroyed():
+		var last: Dictionary = run_log.entries.back() if not run_log.entries.is_empty() else {}
+		var battles: Array = last.get("battles", [])
+		why = "Hülle zerstört" + (" (%s)" % str(battles.back().enemy) if not battles.is_empty() else "")
+	else:
+		why = result
+	run_log.finish(self, why)
+	return run_log.write() if write else ""
