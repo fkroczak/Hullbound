@@ -27,10 +27,14 @@ extends RefCounted
 ## beim nächsten Besuch des Händlers nachgewürfelt.
 ## Version 6: Startausrüstung (`loadout`: Schiffsvariante, Schwierigkeit …); ältere Stände sind
 ## der Standardstart (Frachter, Normal).
-## Version 7: fünf Schwierigkeitsgrade. Das alte Normal heißt jetzt Schwer, das alte Schwer Sehr schwer;
+## Version 7: Module in Erweiterungsräumen (`module_rooms`: Teleporter, Droiden-Bay), Abwehrbots
+## (`bot_stock`) und Module im Händlerangebot; ältere Stände haben keine Module.
+## Version 8: Run-Protokoll (`log`, siehe RunLog); ältere Stände beginnen ein neues, als `partial`
+## markiertes Protokoll ab dem geladenen Stand.
+## Version 9: fünf Schwierigkeitsgrade. Das alte Normal heißt jetzt Schwer, das alte Schwer Sehr schwer;
 ## ältere Stände werden umbenannt, damit sich ein laufender Run nicht ändert.
 
-const VERSION := 7
+const VERSION := 9
 const PATH := "user://savegame.json"
 const BACKUP := "user://savegame.bak.json"
 const TEMP := "user://savegame.tmp"
@@ -143,8 +147,10 @@ static func _migrate(data: Dictionary) -> Dictionary:
 	# v3 -> v4: nichts umzurechnen; quests fehlt und startet leer.
 	# v4 -> v5: nichts umzurechnen; ohne battery_room keine Batterie, Händlerperks werden nachgetragen.
 	# v5 -> v6: nichts umzurechnen; loadout fehlt und gilt als Standardstart.
-	if v < 7:
-		# v6 -> v7: alte Stufen auf die neuen Namen (ohne loadout war es der Standardstart, also das alte Normal).
+	# v6 -> v7: nichts umzurechnen; ohne module_rooms keine Module, Händlermodule werden nachgetragen.
+	# v7 -> v8: nichts umzurechnen; ohne log beginnt in from_dict ein neues Protokoll (partial).
+	if v < 9:
+		# v8 -> v9: alte Stufen auf die neuen Namen (ohne loadout war es der Standardstart, also das alte Normal).
 		var cfg: Dictionary = r.get("loadout", {}) if r.get("loadout") is Dictionary else {}
 		var old := str(cfg.get("difficulty", "normal"))
 		cfg["difficulty"] = {"normal": "schwer", "schwer": "sehr_schwer"}.get(old, old)
@@ -183,6 +189,7 @@ static func to_dict(run: RunState) -> Dictionary:
 			"result": run.result,
 			"dialog": run.dialog,
 			"ctx": run._ctx,
+			"away": run.away,
 			"shop_note": run._shop_note,
 			"last_reward": run.last_reward,
 			"shop_stock": run.shop_stock,
@@ -190,6 +197,7 @@ static func to_dict(run: RunState) -> Dictionary:
 			"quest_note": run.quest_note,
 			"loadout": run.loadout,
 			"rng": run._rng.state,
+			"log": run.run_log.to_dict(),
 		},
 		"ship": _ship_to_dict(run.ship),
 	}
@@ -227,6 +235,7 @@ static func from_dict(data: Dictionary, mode := RunState.MODE_HUNT) -> RunState:
 	run.result = r.get("result", "")
 	run.dialog = r.get("dialog", {})
 	run._ctx = r.get("ctx", {})
+	run.away = r.get("away", {}) if r.get("away") is Dictionary else {}
 	run._shop_note = r.get("shop_note", "")
 	run.last_reward = r.get("last_reward", "")
 	run.shop_stock = {}
@@ -238,6 +247,8 @@ static func from_dict(data: Dictionary, mode := RunState.MODE_HUNT) -> RunState:
 		if entry.has("perks"):
 			run.shop_stock[int(key)]["perks"] = (entry.perks as Array).filter(func(id: Variant) -> bool: return not Upgrades.perk(str(id)).is_empty())
 			run.shop_stock[int(key)]["battery"] = bool(entry.get("battery", false))
+		if entry.has("modules"):
+			run.shop_stock[int(key)]["modules"] = (entry.modules as Array).filter(func(id: Variant) -> bool: return not Upgrades.module(str(id)).is_empty())
 	run.quests = {}
 	var quests: Dictionary = r.get("quests", {})
 	for key: Variant in quests:
@@ -251,6 +262,11 @@ static func from_dict(data: Dictionary, mode := RunState.MODE_HUNT) -> RunState:
 		run.dialog = {}
 		run._ctx = {}
 	_ship_from_dict(run.ship, data.ship)
+	if r.get("log") is Dictionary:
+		run.run_log = RunLog.from_dict(r.log)
+	else:
+		run.run_log = RunLog.for_run(run)  # älterer Stand: Protokoll ab hier
+		run.run_log.partial = true
 	return run
 
 
@@ -277,6 +293,8 @@ static func _ship_to_dict(ship: ShipState) -> Dictionary:
 		"stored_weapons": ship.stored_weapons,
 		"perks": ship.perks,
 		"battery_room": ship.battery_room_id(),
+		"module_rooms": {"teleporter": ship.module_room_id("teleporter"), "droiden": ship.module_room_id("droiden")},
+		"bot_stock": ship.bot_stock,
 		"crew": crew,
 		"shield_layers": ship.shield_layers,
 		"shield_progress": ship.shield_progress,
@@ -300,6 +318,11 @@ static func _ship_from_dict(ship: ShipState, s: Dictionary) -> void:
 	var systems: Dictionary = s.get("systems", {})
 	if systems.has("batterie"):
 		ship.install_battery(int(systems.batterie.get("capacity", 2)), str(s.get("battery_room", "")))
+	var module_rooms: Dictionary = s.get("module_rooms", {})
+	for id: String in ["teleporter", "droiden"]:
+		if systems.has(id) and str(module_rooms.get(id, "")) != "":
+			ship.install_module(id, int(systems[id].get("capacity", 1)), str(module_rooms[id]))
+	ship.bot_stock = clampi(int(s.get("bot_stock", ship.bot_stock)), 0, 2)
 	for id: String in systems:
 		if not ship.systems.has(id):
 			continue

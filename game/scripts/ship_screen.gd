@@ -96,6 +96,12 @@ var ship_panel: ShipPanel
 var shop_panel: ShopPanel
 var settings_panel: SettingsPanel
 var coach: TutorialCoach
+## Teleporter (Entern Schritt 3): Knopf über der Türleiste, nur im Kampf mit Teleporter an Bord.
+var tele_button: HudButton
+## TELEPORTER gedrückt: der nächste Tipp aufs Gegnerschiff wählt den Zielraum.
+var _beam_mode := false
+## Laufender Außeneinsatz auf einer Planetenkarte (sonst null).
+var _away: AwayMission
 ## Tutorial: Energie wurde verteilt, Tür oder Schleuse geschaltet, Kampf gewonnen.
 var _tut_power := false
 var _tut_won := false
@@ -170,7 +176,10 @@ func _setup_menu() -> void:
 	coach.visible = Game.tutorial
 	coach.check = _tutorial_done
 	coach.focus = _tutorial_focus
+	coach.step_started.connect(_on_coach_step)
 	hud.add_child(coach)
+	if Game.tutorial:
+		coach.start()
 	ship_panel = ShipPanel.new()
 	hud.add_child(ship_panel)
 	ship_panel.changed.connect(_on_refit)
@@ -194,6 +203,12 @@ func _setup_menu() -> void:
 	pause_button.auto_pause = Settings.get_value("auto_pause")
 	power_panel.system_tapped.connect(func(_system: String, changed: bool) -> void:
 		_tut_power = _tut_power or changed)
+	tele_button = HudButton.new()
+	tele_button.label = "TELEPORTER"
+	tele_button.visible = false
+	hud.add_child(tele_button)
+	hud.move_child(tele_button, map_button.get_index() + 1)  # unter Dialogen und Karte
+	tele_button.pressed.connect(_on_teleporter_pressed)
 
 
 func _open_settings() -> void:
@@ -251,6 +266,11 @@ func _discover() -> void:
 			fresh.append(Species.display_name(member.species))
 	if enemy and Codex.discover(Codex.KIND_SHIP, enemy.layout.id):
 		fresh.append(Loc.t(enemy.layout.display_name))
+	# Story: Fragmente zum erreichten Sektor der Jagd (data/story.json, "sector")
+	if run.is_hunt() and not Game.tutorial:
+		for id in Codex.story_for_sector(run.sector):
+			if Codex.discover(Codex.KIND_STORY, id):
+				fresh.append(Loc.t(str(Codex.story(id).get("title", id))))
 	if not fresh.is_empty():
 		_show_hint(Loc.t("Neu im Lexikon: ") + ", ".join(fresh), 3.0)
 
@@ -270,8 +290,10 @@ func _tutorial_done(id: String) -> bool:
 		"jump":
 			return map_view.visible or _phase != "ruhe"
 		"map":
-			return _phase == "kampf"
+			return run.total_jumps > 0 and _phase == "ruhe"
 		"target":
+			if battle == null:
+				_on_coach_step("scout")  # Späher kam noch nicht (Schiff war beim Schrittwechsel im Anflug)
 			return battle != null and battle.player_has_target()
 		"win":
 			return _tut_won or (battle == null and _phase == "ruhe" and run.total_jumps > 0)
@@ -290,14 +312,21 @@ func _tutorial_focus(id: String) -> Rect2:
 			return Rect2(pause_button.position, pause_button.size)
 		"jump":
 			return Rect2(jump_button.position, jump_button.size)
-		"battle":
+		"scout":
 			return Rect2(weapon_panel.position, weapon_panel.size)
 		"target":
 			if enemy_view.visible:
 				return Rect2(enemy_view.position, enemy_view.get_size())
-		"intro":
+		"aboard":
 			return Rect2(status_bar.position, Vector2(resource_bar.position.x + resource_bar.size.x - status_bar.position.x, 24))
 	return Rect2()
+
+
+## Prolog an Bord: Beim Schritt „scout“ stößt der Jäger-Späher herab (Kampf am Startknoten).
+func _on_coach_step(id: String) -> void:
+	if id == "scout" and battle == null and _phase == "ruhe":
+		run.pending_battle[run.current] = {}
+		_start_battle()
 
 
 # --- Ablauf ---
@@ -308,6 +337,10 @@ func _enter_node() -> void:
 	Game.can_save = true
 	if run.result != "":
 		_show_run_over()
+		return
+	if not run.away.is_empty():
+		_phase = "ruhe"
+		_open_away()
 		return
 	if not run.dialog.is_empty():
 		_phase = "ruhe"
@@ -324,9 +357,8 @@ func _enter_node() -> void:
 		if _cleared_announced:
 			return
 		_cleared_announced = true
-		var text := Loc.t("Flaggschiff vernichtet – Sektor %d geschafft") % run.sector if run.is_hunt() \
-			else Loc.t("Ausgang erreicht – Sektor %d geschafft") % run.sector
-		if run.last_reward != "" and run.is_hunt():
+		var text := _sector_cleared_text()
+		if run.last_reward != "":
 			text += "\n" + Loc.t("Beute: ") + run.last_reward
 		_show_banner_text(text + "\n" + Loc.t("SPRUNG führt in den nächsten Sektor"), VICTORY_BANNER)
 		Sfx.play("sector_clear")
@@ -343,12 +375,14 @@ func _start_battle() -> void:
 	battle = Battle.new(state, enemy)
 	state.hull_damage_factor = run.hull_damage_factor()
 	battle.enemy_may_flee = not run.hunter_battle and not run.is_boss_battle()
+	var boss_intro := _setup_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
 	enemy_view.aim_weapons = state.weapons
 	enemy_view.aim_selected = -1
 	weapon_panel.setup(state, enemy)
 	enemy_view.visible = true
+	_beam_mode = false
 	_layout()
 	_discover()
 	var who := Loc.t(enemy.layout.display_name)
@@ -360,6 +394,12 @@ func _start_battle() -> void:
 			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s! Hüllenschaden ×%s") % [who, HudStyle.factor(state.hull_damage_factor)], 4.0)
 		else:
 			_show_hint(Loc.t("Die Jäger haben euch eingeholt: %s!") % who, 3.0)
+	elif boss_intro != "":
+		Sfx.play("alarm")
+		_show_hint(boss_intro, 6.0)
+	elif run.is_elite(run.current) and not run.pending_battle.has(run.current):
+		Sfx.play("alarm")
+		_show_hint(Loc.t("Elite-Gegner: %s · stärker, mehr Beute") % who, 4.0)
 	else:
 		_show_hint(Loc.t("Feindkontakt: %s") % who, 3.0)
 	# Gegner springt herein: Blase fällt zusammen, Schiff gleitet von rechts an seinen Platz
@@ -386,8 +426,12 @@ func _end_battle() -> void:
 func _on_jump_requested() -> void:
 	if _phase in ["warp", "ende"]:
 		return
+	if _battle_decided():
+		jump_button.deny()  # Gegner zerstört oder weg: erst das Kampfende abwarten
+		Sfx.play("ui_deny")
+		return
 	var why := jump_button.reason()
-	if why == "" and run.can_leave_sector():
+	if why == "" and run.can_leave_sector(_in_flight()):
 		_sector_jump()
 		return
 	if why != "" and why != "kein Treibstoff":
@@ -395,7 +439,7 @@ func _on_jump_requested() -> void:
 		Sfx.play("ui_deny")
 		match why:
 			"Pilot?":
-				_show_hint(Loc.t("Sprung: Jemand muss ins Cockpit"))
+				_show_hint(_pilot_hint())
 			"Antrieb?":
 				_show_hint(Loc.t("Sprung: Der Antrieb braucht Energie"))
 			_:
@@ -409,11 +453,30 @@ func _open_map() -> void:
 		return
 	Sfx.play("map_open")
 	map_view.refresh()
-	map_view.can_jump = state.jump_ready()
+	map_view.can_jump = state.jump_ready() and not _battle_decided()
+	map_view.in_flight = _in_flight()
 	map_view.hint = _map_hint()
 	map_view.visible = true
 	ship_view.select(null)
 	weapon_panel.select(-1)
+
+
+## Laufender, noch nicht entschiedener Kampf: Ein Sprung jetzt ist eine Flucht.
+func _in_flight() -> bool:
+	return battle != null and _phase == "kampf" and battle.outcome == ""
+
+
+## Kampf entschieden (Gegner zerstört, entkommen oder eigene Niederlage), die Auflösung läuft noch.
+## Ein Sprung in dieser Zeit hätte den Sieg als Flucht verbucht und das Ergebnis danach doppelt.
+func _battle_decided() -> bool:
+	return battle != null and battle.outcome != ""
+
+
+## Warum das Cockpit nicht reicht: niemand an der Konsole oder Cockpit zerstört.
+func _pilot_hint() -> String:
+	if state.operator_of_system("cockpit") != null and state.level("cockpit") <= 0:
+		return Loc.t("Sprung: Das Cockpit ist zerstört, erst reparieren")
+	return Loc.t("Sprung: Jemand muss ins Cockpit")
 
 
 func _close_map() -> void:
@@ -423,16 +486,22 @@ func _close_map() -> void:
 
 func _map_hint() -> String:
 	if run.can_send_distress():
+		if run.is_hunt():
+			return Loc.t("Kein Treibstoff mehr: Notsignal senden (Front +1) und hoffen, dass Freunde antworten")
 		return Loc.t("Kein Treibstoff mehr: Notsignal senden und hoffen, dass Freunde antworten")
 	if run.sector_cleared:
 		return Loc.t("Sektor geschafft: SPRUNG führt in den nächsten Sektor · ZURÜCK zum Schiff")
 	if not state.jump_ready():
 		match jump_button.reason():
 			"Pilot?":
+				if state.operator_of_system("cockpit") != null:
+					return Loc.t("Cockpit zerstört: Karte nur ansehen · ZURÜCK zum Schiff")
 				return Loc.t("Cockpit nicht besetzt: Karte nur ansehen · ZURÜCK zum Schiff")
 			"Antrieb?":
 				return Loc.t("Antrieb ohne Energie: Karte nur ansehen · ZURÜCK zum Schiff")
 		return Loc.t("Antrieb lädt noch: Karte nur ansehen · ZURÜCK zum Schiff")
+	if _phase == "kampf" and run.fuel < run.jump_cost():
+		return Loc.t("Kein Treibstoff: Flucht unmöglich · ZURÜCK zum Schiff")
 	if _phase == "kampf":
 		return Loc.t("Flucht: Ziel antippen, nochmal antippen springt")
 	if run.is_hunt() and run.jumps_done() == 0:
@@ -454,13 +523,14 @@ func _on_map_node(id: int) -> void:
 		elif not state.jump_ready():
 			match jump_button.reason():
 				"Pilot?":
-					map_view.hint = Loc.t("Sprung: Jemand muss ins Cockpit")
+					map_view.hint = _pilot_hint()
 				"Antrieb?":
 					map_view.hint = Loc.t("Sprung: Der Antrieb braucht Energie")
 				_:
 					map_view.hint = Loc.t("Antrieb lädt noch (%d %%)") % floori(state.jump_charge * 100.0)
 		elif run.fuel < run.jump_cost():
-			map_view.hint = Loc.t("Kein Treibstoff für den Sprung: Notsignal senden")
+			map_view.hint = Loc.t("Kein Treibstoff: Flucht unmöglich") if map_view.in_flight \
+				else Loc.t("Kein Treibstoff für den Sprung: Notsignal senden")
 		return
 	if map_view.selected != id:
 		map_view.selected = id
@@ -506,11 +576,20 @@ func _arrive() -> void:
 
 
 func _sector_jump() -> void:
-	if not run.can_leave_sector():
+	var flight := _in_flight()
+	if not run.can_leave_sector(flight):
 		return
 	_phase = "warp"
 	Game.can_save = false
 	_cleared_announced = false
+	_manual_pause = false
+	_auto_paused = false
+	_apply_pause()
+	if flight:
+		# Kampf am geschafften Ausgang (z. B. nach einem Notsignal): Flucht in den nächsten Sektor.
+		battle.player_jump()
+		battle.take_events()
+		run.finish_battle("entkommen")
 	_warp_out(func() -> void:
 		run.leave_sector()
 		Game.save()
@@ -582,6 +661,10 @@ func _on_choice(index: int) -> void:
 	call_deferred("_discover")
 	run.choose(index)
 	Game.save()
+	if not run.away.is_empty():
+		dialog.show_dialog({})
+		_open_away()
+		return
 	if not run.dialog.is_empty():
 		_show_run_dialog()
 		return
@@ -592,12 +675,45 @@ func _on_choice(index: int) -> void:
 		_start_battle()
 
 
+## Außeneinsatz (Planeten-Ereigniskette): die begehbare Karte über allem, das Schiff steht so lange.
+func _open_away() -> void:
+	if _away:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	_away = AwayMission.new()
+	layer.add_child(_away)
+	_away.setup(run)
+	_away.finished.connect(_on_away_finished)
+	Sfx.play("dialog_open")
+
+
+func _on_away_finished(success: bool, hp: Dictionary, found: int) -> void:
+	run.finish_away(success, hp, found)
+	_away.get_parent().queue_free()
+	_away = null
+	call_deferred("_discover")
+	Game.save()
+	if run.result != "":
+		_show_run_over()
+	elif not run.dialog.is_empty():
+		_show_run_dialog()
+		Sfx.play("dialog_open")
+	elif run.needs_battle():
+		_start_battle()
+
+
 func _on_distress() -> void:
 	if run.send_distress():
 		Sfx.play("distress")
 		Game.save()
 		_close_map()
-		_show_run_dialog()
+		if run.dialog.is_empty():
+			_show_hint(Loc.t("Die Jäger haben das Notsignal gehört!"), 3.0)
+			_enter_node()  # hinter der Front: die Jäger antworten
+		else:
+			_show_run_dialog()
 
 
 # --- Pause ---
@@ -650,6 +766,9 @@ func _apply_pause() -> void:
 	pause_overlay.visible = paused
 	pause_label.visible = paused
 	pause_label.text = Loc.t("PAUSE") if _manual_pause else Loc.t("AUTO-PAUSE")
+	if paused and not _manual_pause and not _beam_mode and ship_view.selected == null and weapon_panel.selected < 0:
+		# Auto-Pause ohne Auswahl (Enterkommando-Warnung): Antippen einer freien Stelle läuft weiter
+		pause_label.text = Loc.t("AUTO-PAUSE · Tippen: weiter")
 	effects.set_process(not paused)
 	starfield.set_process(not paused)
 
@@ -711,6 +830,8 @@ func _layout() -> void:
 	var weapons_x := power_panel.position.x + power_panel.size.x + 3.0
 	weapon_panel.fit_width(door_panel.position.x - 3.0 - weapons_x)
 	weapon_panel.position = Vector2(weapons_x, BOTTOM_PANEL_Y)
+	tele_button.size = Vector2(maxf(HudStyle.text_width(Loc.t("ZURÜCKBEAMEN")) + 10.0, 60.0), 24)
+	tele_button.position = Vector2(view_size.x - tele_button.size.x - 2, BOTTOM_PANEL_Y - tele_button.size.y - 14)
 	info.position = Vector2(left, INFO_Y)
 	info.size.x = view_size.x - left - 4
 	_place_crew_card()
@@ -747,12 +868,15 @@ func _process(delta: float) -> void:
 	_update_info()
 	_place_crew_card()
 	enemy_view.show_jump = battle != null and battle.enemy_fleeing
+	_update_boss_view()
+	_update_teleporter_button()
 	enemy_view.sensor_level = state.level("sensoren")
 	_update_sound_loops()
 	Music.situation(_music_situation())
-	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" \
+	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" or _away != null \
 			or settings_panel.visible or ship_panel.visible or shop_panel.visible or coach.wants_pause():
 		return  # Spiel steht, Befehle gehen trotzdem
+	run.run_log.play_time += delta
 	delta *= Settings.speed()
 	if battle:
 		battle.update(delta)
@@ -818,6 +942,11 @@ func _on_battle_event(e: Dictionary) -> void:
 			effects.float_text(pos + Vector2(0, -8), Loc.t("%s gefallen") % e.name, Color("#F7C1C1"))
 		"intruder_died":
 			var pos := _tile_pos(e)
+			if not e.own_ship:  # Enterer auf dem Gegnerschiff sind immer eigene Leute
+				Sfx.play("crew_died", -3.0)
+				effects.sparkle(pos, Color("#E24B4A"))
+				effects.float_text(pos + Vector2(0, -8), Loc.t("%s gefallen") % e.name, Color("#F7C1C1"))
+				return
 			Sfx.play("crew_died", _side_db(e.own_ship) - 3.0)
 			effects.sparkle(pos, Color("#97C459"))
 			effects.float_text(pos + Vector2(0, -8), Loc.t("%s besiegt") % e.name, Color("#C0DD97"))
@@ -877,6 +1006,122 @@ func _on_battle_event(e: Dictionary) -> void:
 			_show_hint(Loc.t("Gegner lädt den Sprungantrieb! Antrieb oder Cockpit treffen"), 4.0)
 		"enemy_jumped":
 			_on_enemy_jumped()
+		_:
+			if not _on_boss_event(e):
+				_on_boarding_event(e)
+
+
+# --- Entern: Enterkommandos, Teleporter, Kaperung ---
+
+
+## Knopf TELEPORTER: nur im Kampf mit Teleporter. Mit Leuten drüben heißt er ZURÜCKBEAMEN.
+## Darunter der Ladestand bzw. was fehlt.
+func _update_teleporter_button() -> void:
+	var b := battle.boarding if battle and battle.outcome == "" else null
+	tele_button.visible = b != null and state.systems.has("teleporter")
+	if not tele_button.visible:
+		_beam_mode = false
+		return
+	tele_button.label = "ZURÜCKBEAMEN" if not state.away.is_empty() else "TELEPORTER"  # i18n
+	if b.level() <= 0:
+		tele_button.sub = "ohne Energie"  # i18n
+	elif b.charge < 1.0:
+		tele_button.sub = "%d %%" % floori(b.charge * 100.0)
+	else:
+		tele_button.sub = "bereit" if not _beam_mode else "Ziel?"  # i18n
+	tele_button.enabled = b.ready()
+	tele_button.blink = _beam_mode
+	tele_button.accent = HudStyle.COLOR_SHIELD
+
+
+func _on_teleporter_pressed() -> void:
+	if battle == null or battle.outcome != "":
+		return
+	var b := battle.boarding
+	if _beam_mode:
+		_beam_mode = false
+		_show_hint(Loc.t("Teleporter: abgebrochen"))
+		Sfx.play("ui_click")
+		return
+	if not b.ready():
+		tele_button.deny()
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Teleporter braucht Energie") if b.level() <= 0 else Loc.t("Teleporter lädt noch (%d %%)") % floori(b.charge * 100.0))
+		return
+	if not state.away.is_empty():
+		var n := battle.beam_back()
+		Sfx.play("warp_in", -4.0, 1.4)
+		_show_hint(Loc.t("%d zurückgebeamt") % n)
+		return
+	if state.crew_in_teleporter().is_empty():
+		tele_button.deny()
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Erst Crew in den Teleporterraum schicken (bis zu %d)") % b.capacity(), 3.0)
+		return
+	_beam_mode = true
+	Sfx.play("ui_click")
+	_show_hint(Loc.t("Zielraum am Gegnerschiff antippen · TELEPORTER bricht ab"), 3.0)
+	if pause_button.auto_pause and not _manual_pause:
+		_auto_paused = true
+		_apply_pause()
+
+
+func _beam_to(room: int) -> void:
+	_beam_mode = false
+	if _auto_paused:
+		_auto_paused = false
+		_apply_pause()
+	var n := battle.beam_over(room)
+	if n <= 0:
+		Sfx.play("ui_deny")
+		_show_hint(Loc.t("Teleporter: Ziel getarnt") if battle.target_cloaked() else Loc.t("Teleporter: niemand bereit"))
+		return
+	Sfx.play("warp_out", -4.0, 1.4)
+	_show_hint(Loc.t("%d an Bord des Gegners: kämpfen und sabotieren selbstständig") % n, 3.0)
+
+
+func _on_boarding_event(e: Dictionary) -> void:
+	match e.type:
+		"boarding_warning":
+			ship_view.warn_room(e.room, Boarding.WARNING_TIME)
+			Sfx.play("alarm")
+			_red_flash = maxf(_red_flash, 0.2)
+			var room_name := Loc.t(state.layout.rooms[e.room].name)
+			if Codex.discover(Codex.KIND_TECH, "entern"):
+				_show_hint(Loc.t("Enterkommando auf dem Weg in: %s! Crew hinschicken, Tür zu oder Schleuse auf · Neu im Lexikon") % room_name, 5.0)
+			else:
+				_show_hint(Loc.t("Enterkommando auf dem Weg in: %s!") % room_name, 3.0)
+			if pause_button.auto_pause and not _manual_pause and not _auto_paused:
+				_auto_paused = true
+				_apply_pause()
+		"boarded":
+			var center := ship_view.position + ship_view.room_center(e.room)
+			Sfx.play("warp_in", -4.0, 1.3)
+			effects.sparkle(center, Color("#E24B4A"))
+			effects.float_text(center + Vector2(0, -10), Loc.t("ENTERER"), Color("#F7C1C1"))
+		"sabotage":
+			var view := ship_view if e.own_ship else enemy_view
+			view.flash_room(e.room)
+			Sfx.play("hit_system", _side_db(e.own_ship) - 4.0)
+			effects.float_text(_tile_pos(e) + Vector2(0, -10), Loc.t("SABOTAGE"), Color("#EF9F27"))
+		"beamed":
+			if e.to_enemy:
+				effects.sparkle(enemy_view.position + enemy_view.room_center(e.room), Color("#C7B5F0"))
+		"away_died":
+			_show_hint(Loc.t("%s ist auf dem Gegnerschiff gefallen") % e.name, 3.0)
+		"away_danger":
+			Sfx.play("alarm")
+			_show_hint(Loc.t("Gegnerhülle kritisch: Außenteam zurückbeamen!"), 4.0)
+		"self_destruct":
+			Sfx.play("alarm")
+			_show_hint(Loc.t("Selbstzerstörung in %d s! Außenteam zurückbeamen") % int(e.time), 5.0)
+		"intruders_surrender":
+			_show_hint(Loc.t("Die Enterer an Bord ergeben sich"), 3.0)
+		"away_lost":
+			_show_hint(Loc.t("Verloren auf dem Gegnerschiff: %s") % ", ".join(e.names), 4.0)
+		"bot_destroyed":
+			effects.sparkle(_tile_pos(e), Color("#85B7EB"))
+			effects.float_text(_tile_pos(e) + Vector2(0, -8), Loc.t("BOT ZERSTÖRT"), Color("#85B7EB"))
 
 
 ## Ereignisse am Gegnerschiff etwas leiser als am eigenen.
@@ -967,6 +1212,9 @@ func _ambient_effects(view: ShipView, delta: float) -> void:
 func _on_enemy_room(room: int) -> void:
 	if battle == null:
 		return
+	if _beam_mode:
+		_beam_to(room)
+		return
 	if not enemy_view.can_see_rooms():
 		_show_hint(Loc.t("Unbekannter Raum · mit Energie in den Sensoren erkennst du die Systeme"), 3.0)
 	else:
@@ -1017,17 +1265,19 @@ func _on_fire(e: Dictionary) -> void:
 	var attacker := ship_view if e.from_player else enemy_view
 	var defender := enemy_view if e.from_player else ship_view
 	var ship := state if e.from_player else enemy
-	var weapon := ship.weapons[e.weapon]
+	var weapon: Weapon = ship.weapons[e.weapon] if e.weapon >= 0 and e.weapon < ship.weapons.size() else null
 	var from := attacker.position + attacker.mount_point()
+	if weapon == null:  # Jäger-Drohne der Hornisse oder Waffe nach einem Phasenwechsel weg
+		from = attacker.position + attacker.mount_point() + Vector2(-18, -26 + 52 * (e.projectile % 2))
 	var jitter := Vector2(randf_range(-5, 5), randf_range(-5, 5))
 	var to := defender.position + defender.room_center(e.room) + jitter
 	var ellipse := defender.shield_ellipse()
 	var edge := _ellipse_entry(from, to, defender.position + ellipse[0], ellipse[1])
 	var color := COLOR_PLAYER_BOLT if e.from_player else COLOR_ENEMY_BOLT
-	var width := 1.0 + float(weapon.damage - 1)
+	var width := 1.0 + float((weapon.damage if weapon else 1) - 1)
 	effects.add_bolt(e.projectile, from, edge, to, color, width)
 	effects.muzzle(from, (edge - from).normalized(), color)
-	var sound: String = WEAPON_SOUNDS.get(weapon.id, "laser_pulse")
+	var sound: String = WEAPON_SOUNDS.get(weapon.id if weapon else "", "laser_pulse")
 	if e.from_player:
 		Sfx.play(sound)
 	else:
@@ -1109,8 +1359,9 @@ func _update_explosions(delta: float) -> void:
 func _battle_over(outcome: String, reason: String) -> void:
 	var name := Loc.t(enemy.layout.display_name) if enemy else ""
 	var was_boss := run.is_boss_battle()
-	_tut_won = _tut_won or outcome == "sieg"
-	run.finish_battle(outcome)
+	_tut_won = _tut_won or outcome in ["sieg", "gekapert"]
+	run.finish_battle(outcome, enemy.all_weapon_ids() if enemy else [])
+	_beam_mode = false
 	_end_battle()
 	Game.save()
 	if run.result == "verloren":
@@ -1119,8 +1370,19 @@ func _battle_over(outcome: String, reason: String) -> void:
 	var text := (Loc.t("Sieg – %s zerstört") % name) if reason == "hull" else Loc.t("Sieg – Besatzung ausgeschaltet")
 	if outcome == "gegner_entkommen":
 		text = Loc.t("%s ist entkommen – keine Beute") % name
+	elif outcome == "gekapert":
+		text = Loc.t("Gekapert – %s gehört euch") % name
+		if Codex.discover(Codex.KIND_TECH, "kaperung"):
+			text += "\n" + Loc.t("Neu im Lexikon: ") + Loc.t("Kaperung")
+	if was_boss and outcome in ["sieg", "gekapert"]:
+		_boss_defeated()
 	if run.result == "geschafft":
 		_show_run_over()
+		return
+	if not run.dialog.is_empty():  # Finale an Haven Prime
+		_phase = "ruhe"
+		_show_run_dialog()
+		Sfx.play("dialog_open")
 		return
 	if run.last_reward != "":
 		text += "\n" + Loc.t("Beute: ") + run.last_reward
@@ -1128,12 +1390,15 @@ func _battle_over(outcome: String, reason: String) -> void:
 		_enter_node()  # Banner „Sektor geschafft“, weiter mit eigenem Sprung
 		return
 	_phase = "ruhe"
-	text += "\n" + Loc.t("Crew repariert · dann SPRUNG")
+	if not run.needs_battle():
+		text += "\n" + Loc.t("Crew repariert · dann SPRUNG")
 	_show_banner_text(text, VICTORY_BANNER)
-	if outcome == "sieg":
+	if outcome in ["sieg", "gekapert"]:
 		Sfx.play("victory", 0.0, 1.0, 0.0)
 	if run.last_reward != "":
 		get_tree().create_timer(0.9).timeout.connect(func() -> void: Sfx.play("reward"))
+	if run.needs_battle():
+		_start_battle()  # z. B. die Jäger am Boss-Ausgang besiegt: jetzt wartet der Boss
 
 
 ## Banner, das von selbst wieder ausblendet (Antippen schließt es früher).
@@ -1160,15 +1425,28 @@ func _show_run_over() -> void:
 	Sfx.loop("fire_loop", 0.0)
 	Sfx.play("run_complete" if run.result == "geschafft" else "defeat", 0.0, 1.0, 0.0)
 	if run.result == "geschafft":
-		text = Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
+		text = _ending_text()
 	else:
 		text = Loc.t("Schiff verloren") if state.is_destroyed() else Loc.t("Die ganze Crew ist tot")
 		text += "\n" + Loc.t("Sektor %d, %d Sprünge insgesamt") % [run.sector, run.total_jumps]
+	text += _run_log_summary()
 	banner.text = text + "\n" + Loc.t("Tippen: Hauptmenü")
 	banner.visible = true
 	banner.modulate = Color(1, 1, 1, 0)
 	create_tween().tween_property(banner, "modulate", Color.WHITE, 0.4)
 	_can_leave_at = _time + 0.8
+
+
+## Run-Protokoll abschließen und die größten Verluste für das Ende-Banner zusammenfassen.
+func _run_log_summary() -> String:
+	var file := run.finish_log(not Game.tutorial)
+	var lines := run.run_log.biggest_losses(3)
+	var text := ""
+	if not lines.is_empty():
+		text += "\n" + Loc.t("Größte Verluste: ") + " · ".join(lines)
+	if file != "":
+		text += "\n" + Loc.t("Protokoll: %s") % file.get_file()
+	return text
 
 
 func _on_banner_input(event: InputEvent) -> void:
@@ -1252,6 +1530,8 @@ func _update_info() -> void:
 				info.text = Loc.t("Antrieb ohne Energie · kein Sprung möglich")
 			elif state.operator_of_system("cockpit") == null:
 				info.text = Loc.t("Cockpit leer · kein Sprung möglich")
+			elif state.level("cockpit") <= 0:
+				info.text = Loc.t("Cockpit zerstört · erst reparieren, dann Sprung")
 			else:
 				info.text = Loc.t("Antrieb lädt · mehr Energie im Antrieb lädt schneller")
 		else:
@@ -1286,3 +1566,92 @@ func _traits_text(member: CrewMember) -> String:
 	if pages.is_empty():
 		return member.display_name
 	return Species.display_name(member.species) + ": " + pages[int(_time / 3.0) % pages.size()]
+
+
+# --- Bosse: eigener Kniff je Sektor (BossMechanic), Finale ---
+
+
+## Bosskampf: Kniff einrichten. Liefert den Funkspruch des Bosses ("" bei anderen Kämpfen).
+func _setup_boss_battle() -> String:
+	enemy_view.modulate = Color.WHITE  # falls der letzte Kampf getarnt endete
+	if not run.is_boss_battle():
+		return ""
+	var b := run.boss_def()
+	battle.setup_boss(b.get("mechanic", {}))
+	var intro := str(b.get("intro", ""))
+	return Loc.t(intro) if intro != "" else ""
+
+
+## Banner nach dem Boss: Name des Bosses statt eines festen Texts.
+func _sector_cleared_text() -> String:
+	var name := Loc.t(str(Codex.ship(str(run.boss_def().get("ship", ""))).get("name", "")))
+	if name == "":
+		return Loc.t("Ausgang erreicht – Sektor %d geschafft") % run.sector
+	return Loc.t("%s besiegt – Sektor %d geschafft") % [name, run.sector]
+
+
+## Boss besiegt: Story-Fragment fürs Lexikon (data/story.json).
+func _boss_defeated() -> void:
+	var story := str(run.boss_def().get("story", ""))
+	if story != "" and Codex.discover(Codex.KIND_STORY, story):
+		_show_hint(Loc.t("Neu im Lexikon: ") + Loc.t(str(Codex.story(story).get("title", ""))), 4.0)
+
+
+## Text am Run-Ende nach dem Finale (je Ende) bzw. ohne Finale.
+func _ending_text() -> String:
+	match run.ending:
+		"konkordat":
+			Codex.discover(Codex.KIND_STORY, "ende_konkordat")
+			return Loc.t("Ende: Alle Stimmen\nDer Kristall gehört jetzt allen. Ssael Varen hätte es so gewollt.")
+		"zerstoert":
+			Codex.discover(Codex.KIND_STORY, "ende_zerstoert")
+			return Loc.t("Ende: Niemandes Kern\nDer Kristall ist zerstört. Kein Faltkern wird nachgebaut.")
+	return Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
+
+
+## Tarnung: Schleier flimmert halb durchsichtig.
+func _update_boss_view() -> void:
+	if battle == null or battle.boss == null or _phase != "kampf":
+		return
+	if battle.boss.cloaked:
+		enemy_view.modulate = Color(0.75, 0.8, 1.0, 0.25 + 0.12 * sin(_time * 23.0))
+	elif enemy_view.modulate.a < 1.0:
+		enemy_view.modulate = Color.WHITE
+
+
+## Ereignisse der Boss-Kniffe; falsch, wenn es keins ist.
+func _on_boss_event(e: Dictionary) -> bool:
+	match e.type:
+		"boss_phase":
+			Sfx.play("alarm")
+			enemy_view.flash_shield()
+			if str(e.text) != "":
+				_show_hint(Loc.t(str(e.text)), 4.0)
+		"cloak":
+			Sfx.play("warp_out" if e.on else "warp_in", -6.0, 1.5)
+			if e.on:
+				_show_hint(Loc.t("Schleier tarnt sich: Waffen halten das Feuer"), 3.0)
+		"drone_launched":
+			Sfx.play("alarm", -4.0)
+			var pos := enemy_view.position + (enemy_view.room_center(e.room) if e.room >= 0 else enemy_view.mount_point())
+			effects.sparkle(pos, Color("#FAC775"))
+			effects.float_text(pos + Vector2(0, -10), Loc.t("JÄGER-DROHNE"), Color("#FAC775"))
+			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar treffen, dann kommen keine mehr"), 3.0)
+		"drone_gone":
+			pass
+		"hangar_down":
+			var pos := enemy_view.position + enemy_view.room_center(e.room)
+			effects.explosion(pos, 2)
+			effects.float_text(pos + Vector2(0, -10), Loc.t("HANGAR ZERSTÖRT"), Color("#C0DD97"))
+			_show_hint(Loc.t("Hangar zerstört: keine neuen Drohnen"), 3.0)
+		"fold":
+			Sfx.play("warp_in", -2.0, 0.6)
+			enemy_view.flash_shield()
+			effects.warp_bubble(enemy_view, enemy_view.shield_ellipse()[0], enemy_view.shield_ellipse()[1], 0.6, false)
+			if e.first:
+				_show_hint(Loc.t("Der Faltkern zündet: Schilde voll, die Systeme liegen jetzt in anderen Räumen!"), 5.0)
+			else:
+				_show_hint(Loc.t("Das Flaggschiff faltet sich erneut: Ziele prüfen"), 3.0)
+		_:
+			return false
+	return true

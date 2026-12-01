@@ -41,6 +41,8 @@ const COLOR_SHOP := Color("#EF9F27")
 const COLOR_REPAIR := Color("#85B7EB")
 const COLOR_EXIT := Color("#85B7EB")
 const COLOR_QUEST := Color("#A6A0EA")
+const COLOR_PLANET := Color("#639922")
+const COLOR_PLANET_HI := Color("#C0DD97")
 const COLOR_WARN := Color("#FAC775")
 const COLOR_BOX := Color("#0A0B16", 0.9)
 const COLOR_SHIP := Color("#E6EAF0")
@@ -54,6 +56,8 @@ var selected := -1
 var hint := ""
 ## Antrieb geladen: Ziele sind wählbar. Sonst zeigt die Karte nur, wohin es gehen kann.
 var can_jump := true
+## Kartenaufruf aus einem laufenden Kampf: Ziele gelten als Flucht (Kampf wartet sonst am Knoten).
+var in_flight := false
 ## Schiffssymbol: fliegt von ship_from nach ship_to, ship_t von 0 bis 1.
 var ship_from := 0
 var ship_to := 0
@@ -121,7 +125,7 @@ func node_at(pos: Vector2) -> int:
 
 
 func reachable(id: int) -> bool:
-	return can_jump and run.can_jump_to(id)
+	return can_jump and run.can_jump_to(id, in_flight)
 
 
 func _process(delta: float) -> void:
@@ -258,6 +262,11 @@ func _draw_node(n: Dictionary) -> void:
 		draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), COLOR_OUTLINE)
 		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), c if not run.visited.has(n.id) else c.darkened(0.3))
 		return
+	if n.type == "planet" and not overrun:
+		_draw_planet(p, run.visited.has(n.id))
+		return
+	if run.is_elite(n.id) and not run.cleared.has(n.id) and not overrun:
+		_draw_elite_marker(p)
 	if run.is_quest_target(n.id) and not overrun:
 		_draw_quest_marker(p, pulse)
 	elif _beacon_visible(n.id):
@@ -274,6 +283,25 @@ func _draw_node(n: Dictionary) -> void:
 		radius = 3.0
 	draw_circle(p, radius + 1.0, COLOR_OUTLINE)
 	draw_circle(p, radius, color)
+
+
+## Elite-Gegner (Endlos): roter Ring mit drei Zacken, gut von Auftrag und Notruf zu unterscheiden.
+func _draw_elite_marker(p: Vector2) -> void:
+	draw_arc(p, 5.5, 0.0, TAU, 18, COLOR_OUTLINE, 3.0)
+	draw_arc(p, 5.5, 0.0, TAU, 18, COLOR_BOSS, 1.0)
+	for i in 3:
+		var dir := Vector2.UP.rotated(TAU * i / 3.0)
+		draw_line(p + dir * 6.5, p + dir * 9.5, COLOR_BOSS, 1.0)
+
+
+## Planet: kleine Kugel mit Ring (besucht: dunkler).
+func _draw_planet(p: Vector2, visited: bool) -> void:
+	var c := COLOR_PLANET.darkened(0.35) if visited else COLOR_PLANET
+	draw_circle(p, 5.0, COLOR_OUTLINE)
+	draw_circle(p, 4.0, c)
+	draw_circle(p + Vector2(-1, -1), 1.5, COLOR_PLANET_HI if not visited else c.lightened(0.2))
+	draw_line(p + Vector2(-7, 2), p + Vector2(7, -2), COLOR_OUTLINE, 2.0)
+	draw_line(p + Vector2(-6, 2), p + Vector2(6, -2), COLOR_PLANET_HI if not visited else c, 1.0)
 
 
 ## Auftragsziel: pulsierender Ring und ein Fähnchen mit „!“ über dem System.
@@ -328,6 +356,8 @@ func _draw_labels() -> void:
 			_draw_tag(below, Loc.t("HÄNDLER"), COLOR_SHOP, true)
 		elif n.type == "reparatur" and not run.visited.has(n.id):
 			_draw_tag(below, Loc.t("REPARATUR"), COLOR_REPAIR, true)
+		elif n.type == "planet" and not run.visited.has(n.id):
+			_draw_tag(below + Vector2(0, 1), Loc.t("PLANET"), COLOR_PLANET_HI, true)
 		elif _beacon_visible(n.id):
 			_draw_tag(below, Loc.t("NOTRUF"), COLOR_BOSS, true)
 
@@ -367,13 +397,17 @@ func _draw_info_box(id: int) -> void:
 	var title := Loc.t("Unerforschtes System") if not run.visited.has(id) else Loc.t("Besuchtes System")
 	match n.type:
 		"boss":
-			title = Loc.t("Flaggschiff der Piraten · Ausgang") if not run.cleared.has(id) else Loc.t("Ausgang")
+			title = (Loc.t("Boss: %s · Ausgang") % Loc.t(str(Codex.ship(str(run.boss_def().get("ship", ""))).get("name", "Boss")))) if not run.cleared.has(id) else Loc.t("Ausgang")
 		"ausgang":
 			title = Loc.t("Ausgang: nächster Sektor")
 		"haendler":
 			title = Loc.t("Händler: Treibstoff, Reparatur")
 		"reparatur":
 			title = Loc.t("Reparaturstation")
+		"planet":
+			title = Loc.t("Planet: Landen kostet Zeit (Jäger +1)") if run.is_hunt() else Loc.t("Planet: Außenteam möglich")
+	if n.type == "kampf" and run.is_elite(id) and not run.cleared.has(id):
+		title = Loc.t("Elite-Gegner: stärker, mehr Beute")
 	if _beacon_visible(id):
 		title = Loc.t("Notruf empfangen")
 	if run.is_quest_target(id):

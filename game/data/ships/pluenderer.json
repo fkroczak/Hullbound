@@ -22,11 +22,12 @@
     {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [0, 1], "size": [1, 2], "console": [0, 1]},
     {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [1, 0], "size": [2, 1], "console": [1, 0]},
     {"id": "schilde", "name": "Schilde", "system": "schilde", "pos": [1, 1], "console": [2, 2]},
-    {"id": "reaktor", "name": "Reaktor", "system": "reaktor", "pos": [3, 0], "size": [1, 3]},
+    {"id": "teleporter", "name": "Lager", "system": "", "pos": [3, 0], "size": [1, 1], "wall": true},
+    {"id": "reaktor", "name": "Reaktor", "system": "reaktor", "pos": [3, 1], "size": [1, 2], "wall": true},
     {"id": "antrieb", "name": "Antrieb", "system": "antrieb", "pos": [4, 0], "size": [2, 3], "console": [5, 1]}
   ],
   "airlocks": [[[5, 2], [0, 1]]],
   "doors": [
-    [[0, 1], [1, 1]], [[1, 0], [1, 1]], [[2, 0], [3, 0]], [[2, 1], [3, 1]], [[3, 1], [4, 1]], [[3, 2], [4, 2]]
+    [[0, 1], [1, 1]], [[1, 0], [1, 1]], [[2, 0], [3, 0]], [[2, 1], [3, 1]], [[3, 1], [4, 1]], [[3, 2], [4, 2]], [[3, 0], [3, 1]]
   ]
 }

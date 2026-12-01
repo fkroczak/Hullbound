@@ -6,7 +6,8 @@ Schlüssel sind die deutschen Texte. Gesammelt werden:
 - `label = "…"` von HudButtons in game/scenes,
 - Texte in Konstanten, deren Zeilen mit `# i18n` markiert sind (ohne IDs: erstes Element
   einer Liste `["id", …]`, Farben und Dictionary-Schlüssel `"key": …`),
-- Texte aus den Spieldaten (Schiffe, Räume, Spezies, Waffen, Gegner, Ereignisse, Startauswahl).
+- Texte aus den Spieldaten (Schiffe, Räume, Spezies, Waffen, Gegner, Ereignisse, Startauswahl,
+  Story-Fragmente, Planetennamen).
 
 Aufruf:  python3 tools/i18n_check.py [sprache]          (Standard: en)
          python3 tools/i18n_check.py en --missing-json  (fehlende Schlüssel als JSON-Vorlage)
@@ -77,9 +78,16 @@ def keys_from_data() -> dict:
         if not wid.startswith("_"):
             add(d.get("name"), "data/weapons.json")
             add(d.get("text"), "data/weapons.json")
-    for pid, d in json.loads((data / "upgrades.json").read_text(encoding="utf-8")).get("perks", {}).items():
-        add(d.get("name"), "data/upgrades.json")
-        add(d.get("text"), "data/upgrades.json")
+    upgrades = json.loads((data / "upgrades.json").read_text(encoding="utf-8"))
+    for section in ("perks", "modules"):
+        for pid, d in upgrades.get(section, {}).items():
+            if not pid.startswith("_"):
+                add(d.get("name"), "data/upgrades.json")
+                add(d.get("text"), "data/upgrades.json")
+    for tid, d in json.loads((data / "codex_tech.json").read_text(encoding="utf-8")).items():
+        if not tid.startswith("_"):
+            for key in ("name", "hint", "text"):
+                add(d.get(key), "data/codex_tech.json")
     loadout = json.loads((data / "loadout.json").read_text(encoding="utf-8"))
     for section in ("ships", "difficulties"):
         for d in loadout.get(section, {}).values():
@@ -88,8 +96,14 @@ def keys_from_data() -> dict:
     enemies = json.loads((data / "enemies.json").read_text(encoding="utf-8"))
     for key in ("hunter", "boss"):
         add(enemies.get(key, {}).get("name"), "data/enemies.json")
-    for e in json.loads((data / "events.json").read_text(encoding="utf-8"))["events"]:
-        where = f"data/events.json#{e['id']}"
+    for b in enemies.get("boss", {}).get("list", []):
+        add(b.get("intro"), "data/enemies.json#" + b.get("id", ""))
+        for ph in b.get("mechanic", {}).get("phases", []):
+            add(ph.get("text"), "data/enemies.json#" + b.get("id", ""))
+    event_files = ["events.json", "planet_events.json"]
+    for e, name in [(e, name) for name in event_files if (data / name).exists()
+                    for e in json.loads((data / name).read_text(encoding="utf-8"))["events"]]:
+        where = f"data/{name}#{e['id']}"
         add(e.get("title"), where)
         add(e.get("text"), where)
         add(e.get("quest"), where)
@@ -97,6 +111,11 @@ def keys_from_data() -> dict:
             add(c.get("text"), where)
             for o in c.get("outcomes", []):
                 add(o.get("text"), where)
+    for f in json.loads((data / "story.json").read_text(encoding="utf-8"))["fragments"]:
+        for key in ("chapter", "title", "text", "hint"):
+            add(f.get(key), f"data/story.json#{f['id']}")
+    for path in sorted((data / "planets").glob("*.json")):
+        add(json.loads(path.read_text(encoding="utf-8")).get("name"), f"data/planets/{path.name}")
     return found
 
 

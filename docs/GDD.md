@@ -131,10 +131,10 @@ Teleporter und Kaperung gehören zum ausgebauten Schiff, nicht zum Start: Am Anf
 **Umsetzung in Schritten**
 
 1. `melee` je Spezies, Raumkampf und Tür-Aufbrechen auf dem eigenen Schiff (umgesetzt; Charakterzüge folgen, sobald es individuelle Züge im Spiel gibt)
-2. Gegner-Enterkommandos mit Vorwarnung, Lebenserhaltung und Crew für Gegnerschiffe
-3. Eigener Teleporter als Modul (Händler ab Sektor 2, Reaktor ≥ 10), Zurückbeamen, Warnung bei niedriger Gegnerhülle
-4. Kaperung mit Beute, Selbstzerstörung bei Jägern und Bossen
-5. Tutorial-Hinweis und Lexikon-Eintrag; danach Abwehrbots (Droiden-Bay)
+2. Gegner-Enterkommandos mit Vorwarnung, Lebenserhaltung und Crew für Gegnerschiffe (umgesetzt; Lebenserhaltung der Gegner hängt am Reaktor, siehe `docs/entscheidungen-2026-12.md`)
+3. Eigener Teleporter als Modul (Händler ab Sektor 2, Reaktor ≥ 10), Zurückbeamen, Warnung bei niedriger Gegnerhülle (umgesetzt; das Kith’ra-Kaperschiff gibt es im Spiel noch nicht, sein Rabatt fehlt darum)
+4. Kaperung mit Beute, Selbstzerstörung bei Jägern und Bossen (umgesetzt)
+5. Tutorial-Hinweis und Lexikon-Eintrag; danach Abwehrbots (Droiden-Bay) (umgesetzt: Infozeile beim ersten Enterkommando statt Tutorial-Schritt, Lexikon-Reiter TECHNIK, Droiden-Bay mit bis zu 2 Abwehrbots)
 
 **Munition (Vorschlag):** Raketen und Drohnenteile als zusätzliche Verbrauchsgüter für starke Waffen und Drohnen; sie werden wie Treibstoff bei Händlern und aus Wracks erworben.
 
@@ -274,7 +274,7 @@ Pro Universum gibt es 20–25 Sprungziele, aber nur 10 Sprünge, bevor die Jäge
 - Springen kann man, solange Treibstoff da ist; jedes System hinter der Front ist von Jägern besetzt und bedeutet einen harten Kampf (Händler und Ereignisse dort sind weg)
 - Nach Sprung 10 kein sofortiges Game Over: Jeder weitere Sprung landet hinter der Front, die Jäger werden je Sprung stärker
 - Am Ausgang wartet der Endboss des Universums; nach dem Sieg folgt der FTL-Sprung ins nächste Universum
-- Jedes Universum ist schwerer und hat einen eigenen Boss und eine eigene Gegnerfraktion
+- Jedes Universum ist schwerer und hat einen eigenen Boss und eine eigene Gegnerfraktion (Bosse umgesetzt, siehe „Eigene Bosse“)
 - Ziel: 4–5 Universen bis zum finalen Boss (Prototyp: 4)
 
 ### Endloses Universum
@@ -284,6 +284,60 @@ Sektoren ohne Ende, die mit jeder Stufe schwerer werden; ohne Verfolger, aber mi
 - Hilfst du einer Fraktion, wird sie Verbündeter: bessere Preise, Hilfe im Kampf, sichere Systeme
 - Greifst du sie an, wird sie feindlich und schickt Kopfgeldjäger
 - Motivation: Highscore (erreichter Sektor, Punkte) und Story-Fragmente, die nach und nach die Welt erklären
+
+## Eigene Bosse (umgesetzt Dezember 2026)
+
+Jeder Sektor der Jagd hat einen eigenen Boss mit eigenem Kniff (`boss.list` in `data/enemies.json`, Logik in `scripts/core/boss_mechanic.gd`, Schiffe `data/ships/boss_*.json`). Beim Erscheinen funkt er einen kurzen Satz mit Bezug zum Kristall; nach dem Sieg schaltet er sein Story-Fragment frei.
+
+| Sektor | Boss | Schiff | Kniff | Gegenmittel |
+| --- | --- | --- | --- | --- |
+| 1 | Piratenkönigin **Rotzahn** | rotes Kanonenboot, 26 Hülle | Phasen: bei 66 % Hülle Brandkanonen, bei 33 % Torpedo und Salvenlaser (Ansage in der Infozeile) | Waffenraum treffen, Brände schnell löschen, vor Phase 3 Schilde voll haben |
+| 2 | Schmugglerkreuzer **Schleier** | violetter Schwerer Kutter, 26 Hülle, Teleporter | Tarnung alle 25 s für 6 s: halb durchsichtig, eigene Waffen halten das Feuer, +60 % Ausweichen; entert | Salven auf die Zeit zwischen den Tarnphasen legen, Enterer abwehren |
+| 3 | Jäger-Träger **Hornisse** | gelbe Fregatte mit Hangar, 28 Hülle, 2 Schildschichten | alle 30 s (zuerst nach 12 s) eine Jäger-Drohne, die 4 Schüsse abgibt; höchstens 2 zugleich | 3 Treffer in den Hangar: keine neuen Drohnen |
+| 4 | **Flaggschiff der Jägerflotte** | Fregatte, 32 Hülle, 2 Schildschichten, Torpedo | Faltkern: bei 50 % Hülle Schilde sofort voll, Systeme liegen danach in anderen Räumen (Crew läuft um), alle 20 s erneut; Selbstzerstörung, wenn die Crew fällt | nach jeder Faltung die Ziele neu wählen; die Crew ist auf dem Weg zu den neuen Konsolen verwundbar |
+
+**Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit zwei Enden (Kristall dem Konkordat übergeben oder zerstören), siehe Story-Bogen. Erst die Wahl beendet den Run.
+
+**Endlos-Modus:** keine Bosse (Entscheidung Spielleiter, 1.12.2026). Stattdessen zwischendurch **Elite-Gegner**: je Sektor 2 markierte Kampfknoten (alle 3 Sektoren einer mehr, höchstens 4) mit stärkerem Gegner (Stufe +4, Hülle +6 plus 1 je Sektor, +1 Schildschicht) und besserer Beute (Rohstoffe ×1,6, +1 Treibstoff). Am Ausgang ist der Sektor wie bisher geschafft, weiter mit eigenem Sprung.
+
+## Prolog und Story-Bogen (Stand 1.12.2026)
+
+### Prolog (umgesetzt, ersetzt das Tutorial)
+
+Der Prolog erzählt den Anfang der Geschichte und lehrt dabei die Steuerung. Er wird beim ersten Start angeboten, steht im Hauptmenü unter PROLOG und speichert nie.
+
+1. **Keth-4, begehbare Planetenkarte:** Ein Notsignal führt das Außenteam (Mara Voss, Jonas Reil, Ilka Brandt) zu einer Rettungskapsel. Gelernt wird mit denselben Regeln wie an Bord: Figur wählen und laufen lassen, Pause, Giftgas umgehen (kostet Lebenspunkte), Brand löschen, verklemmte Luke aufbrechen, Leck flicken (danach strömt Luft nach), Heilen an der Medkit-Station. Erst wenn Brand und Luke erledigt sind, erreicht man die Überlebende.
+2. **Ssael Varen**, eine sterbende Veyari-Xenophysikerin, übergibt den Datenkristall: Der **Faltkern** der Jäger springt nicht durch den Raum, er faltet Welten übereinander, und bei jedem Sprung stirbt eine. Die Daten sollen nach **Haven Prime** zum **Konkordat der Spezies**, niemand darf sie allein besitzen.
+3. **Näherungsalarm:** abgefangener Funk der Jäger („Keine Zeugen“), 75 Sekunden Countdown zurück zum Schiff.
+4. **An Bord:** Energie, Türen, Kampf gegen einen Jäger-Späher, Flucht per Sprung, Sternenkarte. Danach „Kurs auf Haven Prime“.
+
+Drei Logbuch-Fundstücke von Ssael Varen liegen auf der Karte, eines davon abseits auf dem Umweg am Gas vorbei.
+
+### Story-Bogen der Jagd (Entwurf)
+
+Die Geschichte wird in Fragmenten erzählt, die im Lexikon (Reiter GESCHICHTE) über alle Runs hinweg bleiben (`data/story.json`). Ein Run muss nicht gewonnen werden, um weiterzukommen; jeder Sektor und jeder Boss schaltet ein Stück frei.
+
+| Abschnitt | Fragment | Enthüllung |
+| --- | --- | --- |
+| Prolog | Datenkristall, Ssael Varen, Faltkern, Konkordat, Logbücher 1–3, abgefangener Funk | Der Faltkern tötet Welten; auf dem Kristall stehen auch Namen aus dem Konkordat |
+| Sektor 2 | „Echos“ | Doppelte Sternsignaturen hinter den Jägern bestätigen Varens Messungen |
+| Sektor 3 | „Die Namen“ | Eine Werft des Konkordats beliefert die Jägerflotte |
+| Sektor 4 | „Haven Prime in Sicht“ | Haven Prime sendet dieselbe Kennung wie die Lieferlisten |
+| Boss S1 Rotzahn | Kopfgeld | Die Piraten jagen für Geld; Auftraggeber sitzt auf Haven Prime |
+| Boss S2 Schleier | Tarnung | Faltkern-Bauteile mit Konkordatsstempel |
+| Boss S3 Hornisse | Befehl | Der Kristall soll geborgen, nicht zerstört werden: Jemand will die Daten |
+| Boss S4 Flaggschiff | Finale | Das Flaggschiff fordert den Kristall persönlich; Entscheidung des Spielers |
+
+**Rolle der Bosse:** Jeder Boss trägt ein Stück der Verschwörung (Dialog vor dem Kampf, Fragment nach dem Sieg). Die Bosse selbst sind im Abschnitt „Eigene Bosse“ beschrieben (Phasen, Tarnung, Drohnen, Faltkern-Phase).
+
+**Zwei Enden im Finale** (nach dem Sieg über das Flaggschiff, an Haven Prime):
+
+- **Alle Stimmen:** Den Kristall dem Konkordat übergeben. Die Namen werden öffentlich, der Faltkern gehört niemandem allein. Varens Wunsch.
+- **Niemandes Kern:** Den Kristall zerstören. Keine Namen, kein Nachbau, aber auch keine Wahrheit.
+
+Beide Enden schalten ihr Fragment frei; welches „richtig“ ist, bleibt offen. Spätere Ideen: ein drittes Ende für Spieler, die alle Logbücher und Boss-Fragmente kennen (Hal-Imre stellen), und kurze Funksprüche der Jägerfront je Sektor als Ereignisse.
+
+**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss-Fragmente kommen mit dem Sieg über den Boss (`story` im Bosseintrag), End-Fragmente mit dem gewählten Ende.
 
 ## Planeten erkunden
 
@@ -296,7 +350,9 @@ Planeten sind kleine Roguelike-Quests in Textform: Ein Außenteam aus 1–3 Crew
 
 - **Planetentypen (Entwurf):** Wüstenwelt mit Schmugglern, Dschungel mit Ruinen, Eiswelt mit Forschungsstation, Gasriese mit Schürfplattform, Anomalie-Welt
 - **Roguelike-Element:** Szenen werden zufällig aus Bausteinen zusammengesetzt; Folgen wirken über mehrere Sprünge nach, z. B. taucht ein geretteter Gefangener später als Verbündeter auf
-- **Im Jagd-Modus (Vorschlag):** Eine Landung kostet keinen Treibstoff, aber Zeit; jede zweite Landung rückt die Jäger um einen Sprung vor
+- **Begehbare Karte (seit dem Prolog):** `PlanetState` setzt Karten per Seed aus Bausteinen zusammen (Landeplatz, Gas, Höhle, Wrack, Kristalle, Glutfeld, Trümmer, Gasspalte; Ziele Fundstelle, Wrack, Überlebende, Ruine)
+- **Im Spiel umgesetzt (Dezember 2026):** 2 Planeten je Sektor, auf der Karte sichtbar. 6 Ketten mit 4–5 Stufen und Spezies-Optionen (`game/data/planet_events.json`); je Kette eine Stufe als begehbare Karte mit einem Außenteam aus bis zu 3 Leuten. Auf dem Planeten kann man sterben; Verletzungen kommen an Bord. Drei Ketten tragen die Story weiter (Faltecho, Jäger-Depot mit Konkordats-Etiketten, Bote des Konkordats). Details im Entscheidungsprotokoll
+- **Im Jagd-Modus:** Eine Landung kostet keinen Treibstoff, aber einen Frontschritt (umgesetzt)
 
 ## Meta-Fortschritt, Fraktionen und Ereignisse
 
@@ -385,7 +441,7 @@ Durchsicht von GDD und Prototyp: Der Kern trägt (Jägerfront, bleibender Schade
 
 - **Planeten als längere Ereigniskette:** Mit dem vorhandenen Ereignis- und Auftragssystem statt einer eigenen Mechanik. Landen kostet in der Jagd einen Frontschritt (ersetzt die Regel „jede zweite Landung“), danach 3–5 Stufen mit Spezies-Optionen.
 - **Grund für die Jagd:** Ein Datenkern an Bord, hinter dem die Jägerflotte her ist (siehe Offene Fragen). Daraus folgen Ereignisse, Bossdialoge und das Finale.
-- **Run-Protokoll für das Balancing:** Die Bot-Simulation ist seit dem bleibenden Schaden nicht mehr aussagekräftig. Stattdessen pro Run ein Log: wo Hülle, Treibstoff und Crew verloren gingen und woran der Run endete. So wird nach echten Testspielen balanciert.
+- **Run-Protokoll für das Balancing (umgesetzt Dez. 2026, `game/scripts/core/run_log.gd`):** Die Bot-Simulation ist seit dem bleibenden Schaden nicht mehr aussagekräftig. Stattdessen pro Run ein Log: wo Hülle, Treibstoff und Crew verloren gingen und woran der Run endete. So wird nach echten Testspielen balanciert.
 
 ### Weglassen oder zusammenlegen
 
@@ -399,7 +455,7 @@ Durchsicht von GDD und Prototyp: Der Kern trägt (Jägerfront, bleibender Schade
 
 1. Entern (Kampfwerte, Teleporter, Gegner-Enterkommandos)
 2. Planeten als Ereignisketten
-3. Eigene Bosse je Sektor
+3. Eigene Bosse je Sektor (umgesetzt, siehe „Eigene Bosse“)
 4. Run-Protokoll und Balancing mit Testspielern
 
 ## Offene Fragen

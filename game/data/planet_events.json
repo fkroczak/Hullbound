@@ -1,0 +1,308 @@
+{
+  "_doc": "Planeten-Ereignisketten (Format wie data/events.json). pool planet: Anfang einer Kette, steht auf einem Planeten-Knoten der Karte (RunState._place_planets). pool planet_stufe: Folgestufen, nur über next oder walk erreichbar. Zusätzliche Effekte: land (Landen: in der Jagd rückt die Front einen Sprung vor), story (Story-Fragment aus data/story.json fürs Lexikon). Zusätzlich im Outcome: walk {middle (1–3 Mittelstücke), goal (id eines Zielstücks aus data/planets/blocks.json, leer = zufällig), next (Ereignis nach Erfolg), fail (Ereignis nach Abbruch oder Tod des Teams)}: Das Außenteam (bis zu 3 Crew) läuft über eine begehbare Karte; Verletzungen und Tote kommen an Bord.",
+  "events": [
+    {
+      "id": "p_kristallwelt", "pool": "planet", "scene": "planet",
+      "title": "Singende Kristallwelt",
+      "text": "Ein kleiner Planet, ganz von Kristallen überzogen. Die Sensoren fangen ein leises, gleichmäßiges Summen auf, als würde der Boden atmen.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle setzt zwischen mannshohen Kristallsäulen auf. Das Summen ist hier unten lauter, fast wie ein Chor.", "effects": {"land": true}, "next": "p_kristall_feld"}
+        ]},
+        {"text": "Aus dem Orbit scannen", "outcomes": [
+          {"text": "Die Kristalle streuen die Scanstrahlen. Ein paar Splitter im Orbit lassen sich einsammeln.", "effects": {"scrap": 4}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Das Summen verklingt hinter euch.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_kristall_feld", "pool": "planet_stufe", "scene": "planet",
+      "title": "Das Kristallfeld",
+      "text": "Zwischen den Säulen glimmt eine Ader aus reinem Kristallgitter, wertvoll für jeden Reaktor. Aber das Summen wird lauter, je näher man kommt.",
+      "choices": [
+        {"text": "Außenteam zur Ader schicken", "outcomes": [
+          {"text": "Das Team schultert die Schneidwerkzeuge und macht sich auf den Weg.", "walk": {"middle": 2, "goal": "kristallfeld", "next": "p_kristall_fund", "fail": "p_kristall_leer"}}
+        ]},
+        {"text": "Mit den Kristallen sprechen", "requires": {"species": "petrani"}, "outcomes": [
+          {"text": "Euer Petrani legt die Hand auf eine Säule und schweigt lange. Dann zerfällt die Säule zu sauber geschnittenen Barren. »Sie geben gern«, sagt er. »Sie wollen nur gefragt werden.«", "effects": {"scrap": 22}}
+        ]},
+        {"text": "Die Resonanz vermessen", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Die Veyari findet die Grundfrequenz und stimmt den Schildgenerator darauf ab. Der Rumpf summt mit und schließt Haarrisse von selbst.", "effects": {"hull": 6, "scrap": 6}}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Niemand will herausfinden, was das Summen bedeutet.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_kristall_fund", "pool": "planet_stufe", "scene": "planet",
+      "title": "Kristallgitter",
+      "text": "Das Team schneidet einen Brocken reines Kristallgitter aus der Ader. Kaum ist er an Bord, verstummt das Summen auf dem ganzen Planeten.",
+      "choices": [
+        {"text": "Zerlegen und einlagern", "outcomes": [
+          {"text": "Das Gitter liefert Ersatzteile für Wochen.", "effects": {"scrap": 18}}
+        ]},
+        {"text": "In den Reaktor speisen", "outcomes": [
+          {"weight": 0.7, "text": "Der Reaktor schluckt das Gitter und spuckt Brennstoff aus. Die Techniker staunen.", "effects": {"fuel": 3}},
+          {"weight": 0.3, "text": "Ein Funkenregen im Maschinenraum. Der Reaktor beruhigt sich, aber eine Wartungsluke ist weggesprengt.", "effects": {"fuel": 2, "hull": -3}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_kristall_leer", "pool": "planet_stufe", "scene": "planet",
+      "title": "Ohne Beute",
+      "text": "Das Außenteam kehrt ohne Kristall zum Shuttle zurück. Das Summen klingt jetzt fast spöttisch.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Das Shuttle hebt ab.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_echowelt", "pool": "planet", "scene": "planet",
+      "title": "Die doppelte Welt",
+      "text": "Die Sensoren zeigen diesen Planeten zweimal, leicht versetzt. Das zweite Bild flackert. Hier ist ein Jäger gesprungen, vor nicht allzu langer Zeit.",
+      "choices": [
+        {"text": "Landen und nachsehen", "outcomes": [
+          {"text": "Unten stehen Ruinen, die halb in den Fels ragen, als wären zwei Städte ineinandergeschoben worden.", "effects": {"land": true}, "next": "p_echo_ruinen"}
+        ]},
+        {"text": "Das Flackern deuten", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "»Ein Faltecho«, sagt eure Veyari leise. »Wie in Ssael Varens Messungen. Die zweite Welt ist noch nicht ganz fort.« Sie zeichnet die Daten auf.", "effects": {"story": "planet_echo"}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Das zweite Bild verblasst auf den Schirmen, noch bevor ihr außer Reichweite seid.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_echo_ruinen", "pool": "planet_stufe", "scene": "planet",
+      "title": "Ruinen aus zwei Welten",
+      "text": "Mauern aus fremdem Gestein, Türen, die in festen Fels führen. In einem halb versunkenen Saal blinkt etwas: ein Datenspeicher der anderen Welt.",
+      "choices": [
+        {"text": "Außenteam in die Ruine schicken", "outcomes": [
+          {"text": "Das Team schaltet die Helmlampen ein.", "walk": {"middle": 2, "goal": "ruine", "next": "p_echo_speicher", "fail": "p_echo_flucht"}}
+        ]},
+        {"text": "Den Speicher aus der Ferne auslesen", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide verbindet sich über Funk mit dem Speicher. Er schweigt danach eine Weile. »Sie wussten nicht, dass sie verschwinden«, sagt er schließlich.", "effects": {"story": "planet_echo", "scrap": 5}}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Manche Türen bleibt man besser fern.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_echo_speicher", "pool": "planet_stufe", "scene": "planet",
+      "title": "Der Speicher",
+      "text": "Der Speicher zeigt eine Stadt unter einem grünen Himmel, Kinder auf einem Platz, dann ein Flackern, dann nichts mehr. Die letzte Aufnahme ist einen Tag alt.",
+      "choices": [
+        {"text": "Aufnahmen sichern", "outcomes": [
+          {"text": "Der Kristall an Bord pulsiert, als die Aufnahmen gespeichert werden. Ssael Varen hatte recht.", "effects": {"story": "planet_echo", "scrap": 8}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_echo_flucht", "pool": "planet_stufe", "scene": "planet",
+      "title": "Rückzug",
+      "text": "Das Team verlässt die Ruinen ohne den Speicher. Hinter ihnen flackert eine Mauer und ist plötzlich nicht mehr da.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Niemand redet auf dem Rückflug.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_jaegerdepot", "pool": "planet", "scene": "planet",
+      "title": "Depot der Jäger",
+      "text": "Auf einem Wüstenmond steht ein Versorgungsdepot mit dem Zeichen der Jägerflotte. Keine Schiffe in der Nähe, nur eine Wachdrohne zieht ihre Kreise.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle landet im Windschatten einer Düne. Die Wachdrohne hat es nicht bemerkt. Noch nicht.", "effects": {"land": true}, "next": "p_depot_drohne"}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Mit den Jägern legt man sich nicht freiwillig an.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_depot_drohne", "pool": "planet_stufe", "scene": "planet",
+      "title": "Die Wachdrohne",
+      "text": "Die Drohne schwebt über dem Tor des Depots. Fällt sie aus, merkt es die Flotte irgendwann. Bleibt sie, merkt sie euch sofort.",
+      "choices": [
+        {"text": "Drohne umprogrammieren", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide spricht ein paar Sekunden lang in Datenpaketen mit der Drohne. Sie schwebt davon und meldet: alles ruhig.", "next": "p_depot_innen"}
+        ]},
+        {"text": "Drohne vom Himmel holen", "requires": {"species": "kithra"}, "outcomes": [
+          {"text": "Eure Kith’ra klettert lautlos auf den Torbogen und reißt die Drohne mit bloßen Klauen herunter.", "effects": {"scrap": 4}, "next": "p_depot_innen"}
+        ]},
+        {"text": "An der Drohne vorbeischleichen", "outcomes": [
+          {"weight": 0.6, "text": "Die Drohne dreht genau im richtigen Moment ab.", "next": "p_depot_innen"},
+          {"weight": 0.4, "text": "Die Drohne schlägt Alarm. Ein Wachschiff fällt aus dem Orbit!", "battle": true, "victory": {"scrap": 10}}
+        ]},
+        {"text": "Abbrechen", "outcomes": [{"text": "Das Shuttle hebt so leise ab, wie es gekommen ist.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_depot_innen", "pool": "planet_stufe", "scene": "planet",
+      "title": "Im Depot",
+      "text": "Hinter dem Tor liegt ein Wrack, halb ausgeschlachtet, und dahinter das eigentliche Lager. Der Boden ist mit Kabeln und Brandresten übersät.",
+      "choices": [
+        {"text": "Außenteam ins Lager schicken", "outcomes": [
+          {"text": "Das Team schlüpft durch das Tor.", "walk": {"middle": 2, "goal": "wrack_fund", "next": "p_depot_kisten", "fail": "p_depot_alarm"}}
+        ]},
+        {"text": "Nur den Treibstoff abpumpen", "outcomes": [
+          {"text": "Die Tanks am Tor sind halb voll. Das reicht für ein paar Sprünge.", "effects": {"fuel": 2}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_depot_kisten", "pool": "planet_stufe", "scene": "planet",
+      "title": "Die Kisten",
+      "text": "Im Lager stehen Kisten mit Ersatzteilen, Kühlmittel und Kristallgittern. Auf jeder klebt ein neues Etikett der Jägerflotte. Darunter schimmert ein altes durch: eine Werft des Konkordats.",
+      "choices": [
+        {"text": "Alles mitnehmen, was geht", "outcomes": [
+          {"text": "Das Shuttle ist bis unter die Decke voll. Und ihr wisst jetzt, wer die Jäger beliefert.", "effects": {"scrap": 20, "fuel": 1, "story": "planet_depot"}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_depot_alarm", "pool": "planet_stufe", "scene": "planet",
+      "title": "Alarm",
+      "text": "Das Team stürmt aus dem Depot, hinter ihm heulen Sirenen. Im Orbit taucht ein Wachschiff auf.",
+      "choices": [{"text": "Gefechtsstationen!", "outcomes": [{"text": "Das Wachschiff eröffnet das Feuer.", "battle": true, "victory": {"scrap": 8}}]}]
+    },
+
+    {
+      "id": "p_absturz", "pool": "planet", "scene": "planet",
+      "title": "Absturz im Nebelwald",
+      "text": "Ein Kurierschiff mit der Kennung des Konkordats ist in einen Wald gestürzt. Ein schwaches Lebenszeichen, daneben Brandherde.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle setzt auf einer Lichtung auf. Rauch hängt zwischen den Bäumen.", "effects": {"land": true}, "next": "p_absturz_wrack"}
+        ]},
+        {"text": "Funkkontakt versuchen", "outcomes": [
+          {"text": "Nur Rauschen, dann ein Satz in Schleife: »… Haven Prime … traut der Werft …«", "effects": {}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Das Lebenszeichen wird schwächer und erlischt.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_absturz_wrack", "pool": "planet_stufe", "scene": "planet",
+      "title": "Das Kurierschiff",
+      "text": "Das Wrack liegt quer zwischen umgeknickten Stämmen. Die Luke klemmt, davor brennt es. Drinnen klopft jemand gegen die Wand.",
+      "choices": [
+        {"text": "Außenteam zur Rettung schicken", "outcomes": [
+          {"text": "Das Team rennt los.", "walk": {"middle": 1, "goal": "ueberlebende", "next": "p_absturz_bote", "fail": "p_absturz_zu_spaet"}}
+        ]},
+        {"text": "Das Wrack mit roher Kraft aufreißen", "requires": {"species": "ormok"}, "outcomes": [
+          {"weight": 0.7, "text": "Euer Ormok packt die Luke und reißt sie samt Rahmen heraus. Der Bote fällt ihm direkt in die Arme.", "next": "p_absturz_bote"},
+          {"weight": 0.3, "text": "Euer Ormok reißt die Luke heraus und die halbe Wand gleich mit. Etwas fängt Feuer. Der Bote ist gerettet, euer Ormok etwas angesengt.", "effects": {"crew_hp": -30}, "next": "p_absturz_bote"}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Das Klopfen hört auf, während das Shuttle abhebt.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_absturz_bote", "pool": "planet_stufe", "scene": "planet",
+      "title": "Der Bote",
+      "text": "Ein junger Mensch in der Uniform des Konkordats, verrußt, aber am Leben. »Ich hatte eine Nachricht für den Rat«, keucht er. »Traut der Werftkommission nicht. Mehr weiß ich nicht.«",
+      "choices": [
+        {"text": "Ihn an Bord nehmen", "outcomes": [
+          {"text": "Der Bote will nicht nur mitfliegen, er will helfen. »Bis Haven Prime gehöre ich zu eurer Crew.«", "effects": {"crew_add": 1, "species": "mensch", "story": "planet_bote"}}
+        ]},
+        {"text": "Ihm Vorräte geben und weiterziehen", "outcomes": [
+          {"text": "Er bedankt sich und gibt euch seinen Kurierschlüssel: Damit öffnen sich die Treibstofflager des Konkordats.", "effects": {"fuel": 3, "story": "planet_bote"}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_absturz_zu_spaet", "pool": "planet_stufe", "scene": "planet",
+      "title": "Zu spät",
+      "text": "Das Team kehrt um. Als das Shuttle abhebt, steht das Wrack in Flammen.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Die Nachricht des Boten bleibt ungehört.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_dschungel", "pool": "planet", "scene": "planet",
+      "title": "Ruinen im Dschungel",
+      "text": "Unter einem dichten Blätterdach liegen die Reste einer alten Siedlung. Die Sensoren erfassen Metall in den Höhlen darunter.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Feuchte Hitze schlägt dem Team entgegen. Irgendwo knackt es im Unterholz.", "effects": {"land": true}, "next": "p_dschungel_hoehlen"}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Der Dschungel behält seine Geheimnisse.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_dschungel_hoehlen", "pool": "planet_stufe", "scene": "planet",
+      "title": "Die Höhlen",
+      "text": "Der Eingang zu den Höhlen ist eng. Unten liegt eine alte Waffenkammer, sagen die Sensoren. Etwas Großes hat dort sein Nest.",
+      "choices": [
+        {"text": "Außenteam in die Höhlen schicken", "outcomes": [
+          {"text": "Das Team zwängt sich in den Spalt.", "walk": {"middle": 3, "next": "p_dschungel_kammer", "fail": "p_dschungel_flucht"}}
+        ]},
+        {"text": "Einen Tunnel graben", "requires": {"species": "kithra"}, "outcomes": [
+          {"text": "Eure Kith’ra gräbt sich in Minuten von oben in die Kammer, am Nest vorbei.", "next": "p_dschungel_kammer"}
+        ]},
+        {"text": "Das Nest verscheuchen", "requires": {"species": "ormok"}, "outcomes": [
+          {"text": "Euer Ormok brüllt in den Höhleneingang. Etwas Großes flieht durch einen zweiten Ausgang. Der Weg ist frei.", "next": "p_dschungel_kammer"}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Niemand will das Nest kennenlernen.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_dschungel_kammer", "pool": "planet_stufe", "scene": "planet",
+      "title": "Die Waffenkammer",
+      "text": "Hinter einer verrosteten Tür stehen Gestelle mit Waffen einer längst vergessenen Garnison. Eine davon ist noch eingepackt.",
+      "choices": [
+        {"text": "Die eingepackte Waffe nehmen", "outcomes": [
+          {"weight": 0.6, "text": "Eine Brandkanone, tadellos erhalten.", "effects": {"weapon": "brandkanone"}},
+          {"weight": 0.4, "text": "Ein schwerer Laser, die Linsen noch versiegelt.", "effects": {"weapon": "schwerer_laser"}}
+        ]},
+        {"text": "Alles zu Rohstoffen zerlegen", "outcomes": [
+          {"text": "Das Team schleppt Metall für Stunden.", "effects": {"scrap": 24}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_dschungel_flucht", "pool": "planet_stufe", "scene": "planet",
+      "title": "Flucht aus den Höhlen",
+      "text": "Das Team kommt mit leeren Händen aus den Höhlen. Hinter ihm grollt es aus der Tiefe.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Das Shuttle hebt ab.", "effects": {}}]}]
+    },
+
+    {
+      "id": "p_giftmond", "pool": "planet", "scene": "planet",
+      "title": "Giftmond mit Schürfplattform",
+      "text": "Ein Mond in grünem Dunst. Auf der Oberfläche steht eine verlassene Schürfplattform, ihre Tanks voll mit Rohbrennstoff. Die Atmosphäre ist giftig.",
+      "choices": [
+        {"text": "Landen", "outcomes": [
+          {"text": "Das Shuttle setzt am Rand des Giftnebels auf. Die Filter laufen auf Anschlag.", "effects": {"land": true}, "next": "p_giftmond_plattform"}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [{"text": "Der grüne Mond bleibt zurück.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_giftmond_plattform", "pool": "planet_stufe", "scene": "planet",
+      "title": "Durch den Nebel",
+      "text": "Zwischen Shuttle und Plattform liegen Felder aus Giftgas. Wer atmet, sollte sich beeilen oder einen Umweg nehmen.",
+      "choices": [
+        {"text": "Außenteam zur Plattform schicken", "outcomes": [
+          {"text": "Das Team prüft die Atemmasken.", "walk": {"middle": 2, "next": "p_giftmond_tanks", "fail": "p_giftmond_leer"}}
+        ]},
+        {"text": "Einen Petrani allein hinschicken", "requires": {"species": "petrani"}, "outcomes": [
+          {"text": "Euer Petrani stapft gemächlich durch das Gift, als wäre es Morgennebel, und rollt die Fässer einzeln zurück.", "effects": {"fuel": 4}}
+        ]},
+        {"text": "Einen Androiden allein hinschicken", "requires": {"species": "androide"}, "outcomes": [
+          {"weight": 0.8, "text": "Euer Androide braucht keine Luft. Er bringt zwei Fässer und einen Datenkern der Plattform mit.", "effects": {"fuel": 3, "scrap": 6}},
+          {"weight": 0.2, "text": "Die Säure im Nebel frisst an seinen Gelenken. Er schafft es zurück, aber angeschlagen.", "effects": {"fuel": 3, "crew_hp": -35}}
+        ]},
+        {"text": "Zurück zum Schiff", "outcomes": [{"text": "Kein Brennstoff ist eine vergiftete Lunge wert.", "effects": {}}]}
+      ]
+    },
+    {
+      "id": "p_giftmond_tanks", "pool": "planet_stufe", "scene": "planet",
+      "title": "Die Tanks",
+      "text": "Die Tanks der Plattform sind voll. Das Team schließt die Schläuche an das Shuttle an.",
+      "choices": [
+        {"text": "Volltanken", "outcomes": [
+          {"text": "Rohbrennstoff für viele Sprünge.", "effects": {"fuel": 4}}
+        ]},
+        {"text": "Auch die Pumpen abbauen", "outcomes": [
+          {"weight": 0.65, "text": "Die Pumpen sind wertvolle Ersatzteile.", "effects": {"fuel": 3, "scrap": 10}},
+          {"weight": 0.35, "text": "Eine Leitung platzt, Gift strömt aus. Das Team rettet sich mit dem halben Brennstoff.", "effects": {"fuel": 2, "crew_hp": -30}}
+        ]}
+      ]
+    },
+    {
+      "id": "p_giftmond_leer", "pool": "planet_stufe", "scene": "planet",
+      "title": "Umkehr",
+      "text": "Das Team kehrt hustend zum Shuttle zurück, ohne die Plattform erreicht zu haben.",
+      "choices": [{"text": "Abheben", "outcomes": [{"text": "Der Nebel schließt sich hinter dem Shuttle.", "effects": {}}]}]
+    }
+  ]
+}

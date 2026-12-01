@@ -41,7 +41,7 @@ extends RefCounted
 ## Crew, Waffen und Perks werden beim Start gewählt. Die Schwierigkeit verändert Gegnerhülle und
 ## Gegnerstufe, die Rohstoffe aus Beute und Ereignissen und den Start-Treibstoff; auf den höchsten
 ## Stufen auch das Reparaturtempo der Gegner, das Vorrücken der Jägerfront, die Preise bei Händler
-## und Reparaturstation, den Zeitpunkt der Boss-Ausbauten und den Hüllenschaden gegen die Jäger.
+## und Reparaturstation, die Schilde der Bosse und den Hüllenschaden gegen die Jäger.
 ##
 ## Dialoge: `dialog` ist leer oder {title, text, scene, choices: [{text, enabled, special}]}.
 ## Die Darstellung zeigt ihn an und ruft `choose(index)` auf. Solange ein Dialog offen ist,
@@ -56,6 +56,8 @@ const MAX_CREW := 8
 const JUMP_SHIP_TIME := 8.0
 const MODE_HUNT := "jagd"
 const MODE_ENDLESS := "endlos"
+## Ereignis nach dem Sieg über den letzten Boss der Jagd (zwei Enden, Effekt "ending").
+const FINALE_EVENT := "finale"
 ## Jagd: so viele Sprünge, bis die Front den Ausgang erreicht, und so viele Sektoren bis zum Ziel.
 const HUNT_JUMPS := 10
 const HUNT_SECTORS := 4
@@ -92,6 +94,9 @@ var visited: Dictionary = {}
 var cleared: Dictionary = {}
 ## Kämpfe, die ein Ereignis ausgelöst hat: Knoten -> Effekte nach dem Sieg.
 var pending_battle: Dictionary = {}
+## Fester Gegner für den aktuellen Knoten (Prolog: Jäger-Späher), Aufbau wie enemy_spec; leer =
+## normal. Wird nicht gespeichert (der Prolog speichert nie).
+var scripted_enemy: Dictionary = {}
 ## Ereignis je Ereignis-Knoten (beim Start festgelegt, damit die Karte Notrufe zeigen kann).
 var node_events: Dictionary = {}
 var fuel := 0
@@ -113,13 +118,23 @@ var quests: Dictionary = {}
 var quest_note := ""
 ## Startausrüstung (vollständig, siehe Loadout.normalized); wird mitgespeichert.
 var loadout: Dictionary = {}
+## Gewähltes Ende nach dem Finale (Jagd): "konkordat" oder "zerstoert", sonst "".
+var ending := ""
 
 var rules: Dictionary = {}
+## Run-Protokoll für das Balancing (RunLog): Stationen mit Änderungen, Ergebnis, Ursache.
+var run_log: RunLog
+## Name des zuletzt erzeugten Gegners (für das Protokoll).
+var _last_enemy := ""
 var _enemy_table: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 ## Was der offene Dialog ist: {kind: "event"|"result"|"shop"|"repair", ...}
 var _ctx: Dictionary = {}
 var _shop_note := ""
+## Außenteam auf einer begehbaren Planetenkarte (Stufe einer Planeten-Ereigniskette), leer = keins.
+## {title, seed, middle, goal, next, fail}. Solange es unterwegs ist, steht der Run wie bei einem
+## offenen Dialog (kein Sprung, kein Kampf, kein Ausbau); ship_screen.gd zeigt die Karte.
+var away: Dictionary = {}
 
 
 func _init(p_seed := 0, p_mode := MODE_HUNT, p_loadout := {}) -> void:
@@ -136,6 +151,7 @@ func _init(p_seed := 0, p_mode := MODE_HUNT, p_loadout := {}) -> void:
 	if not p_loadout.is_empty():
 		scrap += Loadout.leftover_scrap(loadout)  # nicht ausgegebene Startpunkte
 	_setup_sector()
+	run_log = RunLog.for_run(self)
 
 
 ## Werte des gewählten Schwierigkeitsgrads (data/loadout.json: difficulties).
@@ -170,7 +186,7 @@ func hunt_jumps() -> int:
 
 ## Neue Karte für den aktuellen Sektor; Schiff, Crew und Ressourcen bleiben.
 func _setup_sector() -> void:
-	map = StarMap.generate(hash([seed_value, sector]), "boss" if mode == MODE_HUNT else "ausgang")
+	map = StarMap.generate(hash([seed_value, sector]), "boss" if mode == MODE_HUNT else "ausgang")  # Endlos: keine Bosse
 	current = map.start_id()
 	visited = {current: true}
 	cleared = {}
@@ -181,6 +197,7 @@ func _setup_sector() -> void:
 	front = FRONT_START
 	hunter_battle = false
 	sector_cleared = false
+	fleeing = false
 	if not quests.is_empty():
 		quest_note = Loc.t("Neuer Sektor: offene Aufträge sind verfallen")
 	quests = {}
@@ -190,16 +207,19 @@ func _setup_sector() -> void:
 			var id := events.pick("ereignis", _rng, used)
 			node_events[n.id] = id
 			used[id] = true
+	_place_planets()
 
 
 ## Eigener Sprung vom geschafften Ausgang in den nächsten Sektor. Kostet wie jeder Sprung Treibstoff.
-func can_leave_sector() -> bool:
-	return result == "" and sector_cleared and dialog.is_empty() and not needs_battle() and fuel >= jump_cost()
+## `flight`: aus einem laufenden Kampf heraus (etwa Piraten nach einem Notsignal am Ausgang).
+func can_leave_sector(flight := false) -> bool:
+	return result == "" and sector_cleared and dialog.is_empty() and away.is_empty() and (flight or not needs_battle()) and fuel >= jump_cost()
 
 
 func leave_sector() -> bool:
 	if not can_leave_sector():
 		return false
+	run_log.begin(self, "sektor")
 	_pay_jump()
 	total_jumps += 1
 	next_sector()
@@ -329,8 +349,8 @@ func is_beacon(id: int) -> bool:
 	return node_events.has(id) and events.get_event(node_events[id]).get("beacon", false)
 
 
-func can_jump_to(id: int) -> bool:
-	return result == "" and not sector_cleared and dialog.is_empty() and not needs_battle() \
+func can_jump_to(id: int, flight := false) -> bool:
+	return result == "" and not sector_cleared and dialog.is_empty() and away.is_empty() and (flight or not needs_battle()) \
 		and fuel >= jump_cost() and node().links.has(id)
 
 
@@ -341,6 +361,7 @@ func can_jump_to(id: int) -> bool:
 func jump_to(id: int) -> bool:
 	if not can_jump_to(id):
 		return false
+	run_log.begin(self, "sprung", id)
 	_pay_jump()
 	fleeing = false
 	ship.end_combat()
@@ -366,6 +387,7 @@ func jump_to(id: int) -> bool:
 	if quests.has(id):
 		var quest: Dictionary = quests[id]
 		quests.erase(id)
+		run_log.note("quest", str(quest.event))
 		_open_event(quest.event)
 		return true
 	if first_visit or node().type in ["haendler", "reparatur"]:
@@ -471,17 +493,28 @@ func _open_node_dialog() -> void:
 		"reparatur":
 			_shop_note = ""
 			_open_repair()
+		"planet":
+			_open_event(node_events.get(current, ""))
 
 
 ## Ohne Treibstoff festsitzen: Notsignal senden (auch am geschafften Ausgang).
 func can_send_distress() -> bool:
-	return result == "" and dialog.is_empty() and not needs_battle() and fuel < jump_cost() \
+	return result == "" and dialog.is_empty() and away.is_empty() and not needs_battle() and fuel < jump_cost() \
 		and (node().type != "boss" or cleared.has(current))
 
 
+## In der Jagd kostet das Warten auf Antwort Zeit: Die Front rückt einen Schritt vor. Steht das Schiff
+## danach hinter der Front, antworten die Jäger (Kampf statt Ereignis).
 func send_distress() -> bool:
 	if not can_send_distress():
 		return false
+	run_log.note("distress", true)
+	if mode == MODE_HUNT:
+		front += front_step()
+		_drop_overrun_quests()
+		if is_overrun(current):
+			hunter_battle = true
+			return true
 	_open_event(events.pick("notsignal", _rng))
 	return true
 
@@ -489,7 +522,7 @@ func send_distress() -> bool:
 ## Am aktuellen Knoten wartet ein Gegner, der noch nicht besiegt oder abgehängt ist.
 ## Wer vor dem Boss flieht, springt weg; der Boss wartet weiter am Ausgang.
 func needs_battle() -> bool:
-	if result != "" or fleeing or not dialog.is_empty():
+	if result != "" or fleeing or not dialog.is_empty() or not away.is_empty():
 		return false
 	if hunter_battle or pending_battle.has(current):
 		return true  # auch am geschafften Ausgang, etwa nach einem Notsignal
@@ -506,8 +539,16 @@ func is_boss_battle() -> bool:
 
 ## Ergebnis eines Kampfs am aktuellen Knoten: "sieg", "entkommen", "gegner_entkommen" oder "niederlage".
 ## Nach einer Flucht folgt der Sprung (jump_to) zum gewählten Ziel.
-func finish_battle(outcome: String) -> void:
+## "gekapert" (ganze Gegner-Crew tot) zählt wie ein Sieg, bringt aber mehr Beute (siehe capture in
+## data/run.json): Rohstoffe × scrap_factor, Treibstoff aus den Tanks und mit weapon_chance eine der
+## Waffen des Gegners (`enemy_weapons`, IDs).
+func finish_battle(outcome: String, enemy_weapons: Array = []) -> void:
 	last_reward = ""
+	var kind := "jaeger" if hunter_battle else ("boss" if is_boss_battle() else ("ereignis" if pending_battle.has(current) else "kampf"))
+	run_log.note("battles", {"enemy": _last_enemy, "kind": kind, "outcome": outcome})
+	var captured := outcome == "gekapert"
+	if captured:
+		outcome = "sieg"
 	match outcome:
 		"niederlage":
 			result = "verloren"
@@ -516,19 +557,35 @@ func finish_battle(outcome: String) -> void:
 			if hunter_battle:
 				hunter_battle = false
 				parts = _apply(_roll_loot(_enemy_table.get("hunter", {}).get("reward", {})))
+				if node().type != "boss":
+					cleared[current] = outcome  # die Jäger haben das System besetzt, der alte Gegner ist weg
 			elif is_boss_battle():
 				parts = _apply(_roll_loot(_enemy_table.get("boss", {}).get("reward", {})))
 				cleared[current] = outcome
-				if sector >= HUNT_SECTORS:
-					result = "geschafft"
+				if is_hunt() and sector >= HUNT_SECTORS:
+					_open_event(FINALE_EVENT)  # Haven Prime: Entscheidung über den Kristall beendet den Run
+					if dialog.is_empty():
+						result = "geschafft"
 				else:
 					sector_cleared = true
 			else:
-				var loot := _roll_loot(_stage_for(_depth(node().column)).get("reward", {}))
+				var elite := is_elite(current) and not pending_battle.has(current)
+				var elite_def: Dictionary = _enemy_table.get("elite", {}) if elite else {}
+				var loot := _roll_loot(_stage_for(_depth(node().column) + int(elite_def.get("depth_bonus", 0))).get("reward", {}))
 				loot["scrap"] = int(loot.get("scrap", 0)) + (sector - 1) * int(_enemy_table.get("scrap_per_sector", 0))
+				if elite:
+					loot["scrap"] = roundi(int(loot.scrap) * float(elite_def.get("loot_factor", 1.0)))
+					loot["fuel"] = int(loot.get("fuel", 0)) + int(elite_def.get("fuel_bonus", 0))
+				if captured:
+					var cap: Dictionary = rules.get("capture", {})
+					loot["scrap"] = roundi(int(loot.scrap) * float(cap.get("scrap_factor", 1.5)))
+					loot["fuel"] = int(loot.get("fuel", 0)) + int(cap.get("fuel", 2))
+					if not enemy_weapons.is_empty() and _rng.randf() < float(cap.get("weapon_chance", 0.5)):
+						loot["weapon"] = str(enemy_weapons[_rng.randi() % enemy_weapons.size()])
 				parts = _apply(loot)
 				if pending_battle.has(current):
 					parts.append_array(_apply(pending_battle[current]))
+					parts.append_array(_quest_module_bonus())
 				pending_battle.erase(current)
 				cleared[current] = outcome
 			last_reward = " · ".join(parts)
@@ -546,6 +603,16 @@ func finish_battle(outcome: String) -> void:
 			if node().type != "boss":
 				cleared[current] = outcome
 			ship.end_combat()
+
+
+## Seltene Beute aus Ereignis- und Auftragskämpfen: der Teleporter (ab seinem Sektor, nur wenn er
+## eingebaut werden kann).
+func _quest_module_bonus() -> Array[String]:
+	var m := Upgrades.module("teleporter")
+	if sector < int(m.get("from_sector", 2)) or module_problem("teleporter") != "" \
+			or _rng.randf() >= float(m.get("quest_chance", 0.0)):
+		return []
+	return _apply({"module": "teleporter"})
 
 
 ## Beute nach einem Sieg; der Bergungsgreifer bringt mehr Rohstoffe.
@@ -588,6 +655,7 @@ func _open_event(id: String) -> void:
 	if e.is_empty():
 		dialog = {}
 		return
+	run_log.note("events", id)
 	var choices: Array[Dictionary] = []
 	var options: Array[Dictionary] = []
 	for c: Dictionary in e.choices:
@@ -633,10 +701,14 @@ func _choose_event(index: int) -> void:
 	var follow := Loc.t("Kampf!") if outcome.get("battle", false) else Loc.t("Weiter")
 	if result == "verloren":
 		follow = Loc.t("Run vorbei")
+	elif result == "geschafft":
+		follow = Loc.t("Ende")
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
 		"choices": [{"text": follow, "enabled": true, "special": false}]}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
-		"next": outcome.get("next", "")}
+		"next": outcome.get("next", ""), "walk": outcome.get("walk", {}), "title": dialog.title}
+	if not (_ctx.walk as Dictionary).is_empty():
+		dialog.choices[0].text = Loc.t("Außenteam wählen")
 
 
 func _close_result() -> void:
@@ -645,10 +717,14 @@ func _close_result() -> void:
 	_ctx = {}
 	if result != "":
 		return
-	if ctx.next != "":
+	if not (ctx.get("walk", {}) as Dictionary).is_empty():
+		_start_away(ctx.walk, ctx.get("title", ""))
+	elif ctx.next != "":
 		_open_event(ctx.next)
 	elif ctx.battle:
 		pending_battle[current] = ctx.victory
+	elif node().type == "planet" and is_overrun(current):
+		hunter_battle = true  # die Landung hat zu lange gedauert: Die Jäger sind da
 
 
 # --- Händler und Reparaturstation ---
@@ -677,13 +753,24 @@ func _shop_offers() -> Array[Dictionary]:
 	var missing := ship.max_hull - ship.hull
 	if missing <= 0:
 		missing = 99  # volle Hülle: zeigt die normale Menge (Kauf ist dann gesperrt)
-	return [
+	return _warn_last_fuel([
 		{"text": Loc.t("1 Treibstoff kaufen"), "cost": {"scrap": _price(int(s.get("fuel_price", 3)))}, "fuel": 1},
 		{"text": Loc.t("Hülle +%d reparieren") % mini(amount, missing), "cost": {"scrap": _price(int(s.get("hull_price", 8)))},
 			"hull": amount, "needs_damage": true},
 		{"text": Loc.t("Hülle +%d gegen Treibstoff") % mini(int(s.get("hull_for_fuel", 3)), missing), "cost": {"fuel": 1},
 			"hull": int(s.get("hull_for_fuel", 3)), "needs_damage": true},
-	]
+	])
+
+
+## Kostet ein Angebot so viel Treibstoff, dass danach keiner mehr für einen Sprung bleibt, steht das
+## im Text (Tausch bleibt erlaubt; ohne Treibstoff hilft nur das Notsignal).
+func _warn_last_fuel(offers: Array[Dictionary]) -> Array[Dictionary]:
+	for o in offers:
+		var cost := int(o.get("cost", {}).get("fuel", 0))
+		if cost > 0 and fuel >= cost and fuel - cost < jump_cost():
+			o.text = str(o.text) + " · " + Loc.t("letzter Treibstoff!")
+			o["last_fuel"] = true
+	return offers
 
 
 ## Händler: Hauptseite (Vorräte, Hülle), Seite „Waffen“ (kaufen, verkaufen) und Seite „Crew“ (anheuern).
@@ -835,6 +922,67 @@ func _stock_extras(stock: Dictionary) -> void:
 		perks.append(pool.pop_at(rng.randi() % pool.size()))
 	stock["perks"] = perks
 	stock["battery"] = rng.randf() < float(Upgrades.defs().get("battery_chance", 0.0))
+	_stock_modules(stock)
+
+
+## Module im Angebot (ab ihrem Sektor, mit ihrer Chance; auch für ältere Spielstände nachgetragen).
+func _stock_modules(stock: Dictionary) -> void:
+	if stock.has("modules"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, current, "haendler_module"])
+	var mods: Array = []
+	for id in Upgrades.module_ids():
+		var m := Upgrades.module(id)
+		if rng.randf() < float(m.get("chance", 0.0)) and sector >= int(m.get("from_sector", 1)):
+			mods.append(id)
+	stock["modules"] = mods
+
+
+func module_price(id: String) -> int:
+	return _price(int(Upgrades.module(id).get("price", 50)))
+
+
+## Warum das Modul nicht eingebaut werden kann ("" = es geht, abgesehen vom Preis).
+func module_problem(id: String) -> String:
+	if ship.systems.has(id):
+		return Loc.t("schon an Bord")
+	if not _has_free_expansion():
+		return Loc.t("kein freier Erweiterungsraum")
+	var need := int(Upgrades.module(id).get("min_reactor", 0))
+	if ship.get_system("reaktor").capacity < need:
+		return Loc.t("braucht Reaktor %d") % need
+	return ""
+
+
+func shop_can_buy_module(id: String) -> bool:
+	return (shop_goods().modules as Array).has(id) and module_problem(id) == "" and scrap >= module_price(id)
+
+
+func shop_buy_module(id: String) -> String:
+	if not shop_can_buy_module(id):
+		return ""
+	scrap -= module_price(id)
+	ship.install_module(id, int(Upgrades.module(id).get("bars", 1)))
+	(shop_goods().modules as Array).erase(id)
+	return Loc.t("%s eingebaut") % Loc.t(ShipState.MODULES[id])
+
+
+func bot_price() -> int:
+	return _price(int(Upgrades.module("droiden").get("bot_price", 15)))
+
+
+## Ersatz für zerstörte Abwehrbots (nur mit Droiden-Bay, höchstens 2).
+func shop_can_buy_bot() -> bool:
+	return ship.systems.has("droiden") and ship.bot_stock < 2 and scrap >= bot_price()
+
+
+func shop_buy_bot() -> String:
+	if not shop_can_buy_bot():
+		return ""
+	scrap -= bot_price()
+	ship.bot_stock += 1
+	return Loc.t("Abwehrbot ersetzt (%d/2)") % ship.bot_stock
 
 
 # --- Händler als eigener Bildschirm (ShopPanel): direkte Käufe statt Textoptionen ---
@@ -856,6 +1004,7 @@ func close_shop() -> void:
 func shop_goods() -> Dictionary:
 	var stock := _stock()
 	_stock_extras(stock)
+	_stock_modules(stock)
 	stock.perks = (stock.perks as Array).filter(func(id: String) -> bool: return not ship.has_perk(id))
 	return stock
 
@@ -1002,7 +1151,7 @@ func _repair_offers() -> Array[Dictionary]:
 		"hull": int(r.get("patch_amount", 5)), "useful": missing > 0})
 	offers.append({"text": Loc.t("Hülle +%d gegen Treibstoff") % mini(int(r.get("hull_per_fuel", 4)), missing), "cost": {"fuel": 1},
 		"hull": int(r.get("hull_per_fuel", 4)), "useful": missing > 0})
-	return offers
+	return _warn_last_fuel(offers)
 
 
 func _open_repair() -> void:
@@ -1115,6 +1264,14 @@ func _apply(effects: Dictionary) -> Array[String]:
 		else:
 			scrap += sell_price(wid)
 			parts.append(Loc.t("Kein Platz für %s: verkauft (+%d Rohstoffe)") % [Weapon.name_of(wid), sell_price(wid)])
+	if effects.has("module") and Upgrades.module(str(effects.module)).size() > 0:
+		var mid := str(effects.module)
+		if ship.install_module(mid, int(Upgrades.module(mid).get("bars", 1))):
+			parts.append(Loc.t("%s eingebaut") % Loc.t(ShipState.MODULES[mid]))
+		else:
+			var refund := roundi(module_price(mid) / 2.0)
+			scrap += refund
+			parts.append(Loc.t("Kein Platz für %s: verkauft (+%d Rohstoffe)") % [Loc.t(ShipState.MODULES[mid]), refund])
 	if effects.get("battery", false):
 		if ship.install_battery(int(Upgrades.defs().get("battery_bars", 2))):
 			parts.append(Loc.t("Batterie eingebaut: +%d Energie") % ship.get_system("batterie").capacity)
@@ -1126,6 +1283,17 @@ func _apply(effects: Dictionary) -> Array[String]:
 		parts.append(_flag_text(effects.flag))
 	if effects.has("quest"):
 		parts.append(_start_quest(str(effects.quest)))
+	if effects.get("land", false) and mode == MODE_HUNT:
+		front += front_step()
+		_drop_overrun_quests()
+		parts.append(Loc.t("Die Jäger rücken einen Sprung vor"))
+	if effects.get("land", false):
+		run_log.note("landed", true)
+	if effects.has("story") and Codex.discover(Codex.KIND_STORY, str(effects.story)):
+		parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(str(effects.story)).get("title", effects.story))))
+	if effects.has("ending"):
+		ending = str(effects.ending)
+		result = "geschafft"
 	ship.events.clear()  # Todesmeldungen gehören nicht in den nächsten Kampf
 	if ship.is_destroyed() or ship.is_crew_dead():
 		result = "verloren"
@@ -1164,6 +1332,8 @@ func _stage_for(depth: int) -> Dictionary:
 func enemy_spec(id := -1) -> Dictionary:
 	if id < 0:
 		id = current
+	if id == current and not scripted_enemy.is_empty():
+		return scripted_enemy.duplicate()
 	var n := map.node(id)
 	var per_sector := (sector - 1) * int(_enemy_table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0))
 	if id == current and hunter_battle:
@@ -1176,24 +1346,27 @@ func enemy_spec(id := -1) -> Dictionary:
 			"hull_bonus": int(hunter.get("hull_bonus", 0)) + per_sector + extra,
 			"weapons": hunter.get("weapons", []) if armed else [],
 			"shield_bonus": 0,
+			"hunter": true,
+			"boarding": _boarding_spec(str(hunter.get("ship", "")), 0, false, true),
 		}
-	if n.type == "boss":
-		var boss: Dictionary = _enemy_table.get("boss", {})
-		var weapons: Array = []
-		var shield_bonus := 0
-		var early := int(difficulty().get("boss_upgrades_early", 0))
-		for up: Dictionary in boss.get("upgrades", []):
-			if sector + early >= int(up.get("from_sector", 99)):
-				weapons.append_array(up.get("weapons", []))
-				shield_bonus += int(up.get("shield_bonus", 0))
+	if n.type == "boss" and not (id == current and pending_battle.has(id)):  # Ereigniskampf am Ausgang: kein Boss
+		var boss := boss_def()
+		var table: Dictionary = _enemy_table.get("boss", {})
+		var above := maxi(sector - int(boss.get("sector", sector)), 0)  # Endlos: Sektoren über dem eigenen
+		var cycles := (sector - 1) / maxi(boss_list().size(), 1)
 		return {
 			"ship": SHIPS_DIR % boss.get("ship", "piraten_kutter_schwer"),
 			"name": boss.get("name", ""),
-			"hull_bonus": int(boss.get("hull_bonus", 0)) + (sector - 1) * int(boss.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
-			"weapons": weapons,
-			"shield_bonus": shield_bonus,
+			"hull_bonus": int(boss.get("hull_bonus", 0)) + above * int(table.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
+			"weapons": boss.get("weapons", []),
+			"shield_bonus": int(boss.get("shield_bonus", 0)) + cycles * int(table.get("shield_per_cycle", 0)) + int(difficulty().get("boss_shield_bonus", 0)),
+			"boarding": _boarding_spec(str(boss.get("ship", "")), 0, true, false),
+			"boss": boss,
 		}
-	var stage := _stage_for(_depth(n.column))
+	var elite := is_elite(id) and not (id == current and pending_battle.has(id))
+	var elite_def: Dictionary = _enemy_table.get("elite", {}) if elite else {}
+	var depth := _depth(n.column) + int(elite_def.get("depth_bonus", 0))
+	var stage := _stage_for(depth)
 	var pool: Array = stage.get("pool", [["piraten_kutter", 1.0]])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, sector, id])
@@ -1207,8 +1380,50 @@ func enemy_spec(id := -1) -> Dictionary:
 		if roll <= 0.0:
 			pick = entry[0]
 			break
-	return {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
-		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0))}
+	var spec := {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
+		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0)),
+		"boarding": _boarding_spec(pick, depth, false, false)}
+	if elite:
+		spec.hull_bonus += int(elite_def.get("hull_bonus", 0)) + sector * int(elite_def.get("hull_per_sector", 0))
+		spec.shield_bonus += int(elite_def.get("shield_bonus", 0))
+		spec["elite"] = true
+	return spec
+
+
+## Knoten mit Elite-Gegner (data/enemies.json: elite). Pro Sektor fest aus dem Seed, nicht gespeichert.
+func elite_ids() -> Array[int]:
+	var out: Array[int] = []
+	var e: Dictionary = _enemy_table.get("elite", {})
+	if e.is_empty() or not (e.get("modes", []) as Array).has(mode) or map == null:
+		return out
+	var candidates: Array[int] = []
+	for n: Dictionary in map.nodes:
+		if n.type == "kampf" and int(n.column) >= int(e.get("from_column", 2)):
+			candidates.append(n.id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "elite"])
+	var want := mini(int(e.get("per_sector", 2)) + (sector - 1) / maxi(int(e.get("extra_every", 3)), 1), int(e.get("max", 4)))
+	while out.size() < want and not candidates.is_empty():
+		out.append(candidates.pop_at(rng.randi() % candidates.size()))
+	return out
+
+
+func is_elite(id: int) -> bool:
+	return elite_ids().has(id)
+
+
+## Alle Bosse (data/enemies.json: boss.list), einer je Sektor.
+func boss_list() -> Array:
+	return (_enemy_table.get("boss", {}) as Dictionary).get("list", [])
+
+
+## Boss dieses Sektors: Jagd Sektor 1–4 der Reihe nach, Endlos reihum. Leer, falls keiner definiert ist.
+func boss_def(for_sector := -1) -> Dictionary:
+	var list := boss_list()
+	if list.is_empty():
+		return {}
+	var s := sector if for_sector < 0 else for_sector
+	return list[(s - 1) % list.size()]
 
 
 ## Baut das Gegnerschiff für den Knoten samt Besatzung (Kapitänin, Schütze, Mechaniker).
@@ -1224,15 +1439,87 @@ func create_enemy(id := -1) -> ShipState:
 		push_error("%s: %s" % [spec.ship, error])
 	if spec.name != "":
 		layout.display_name = spec.name
+	_last_enemy = layout.display_name
 	var enemy := ShipState.new(layout)
 	enemy.max_hull += spec.hull_bonus
 	enemy.hull = enemy.max_hull
 	enemy.repair_speed = float(_enemy_table.get("repair_speed", 1.0)) * float(difficulty().get("enemy_repair_speed", 1.0))
 	_arm_enemy(enemy, spec.get("weapons", []), int(spec.get("shield_bonus", 0)))
-	for crew_spec in [[Loc.t("Kapitänin"), "cockpit"], [Loc.t("Schütze"), "waffen"], [Loc.t("Mechaniker"), "schilde"]]:
-		var console: Vector2i = layout.console_of(layout.room_index_by_id(crew_spec[1]))
-		enemy.add_crew(crew_spec[0], "mensch", console, {crew_spec[1]: 1.0})
+	var crew_rng := RandomNumberGenerator.new()
+	crew_rng.seed = hash([seed_value, sector, id, hunter_battle, "crew"])
+	var pool: Array = (_enemy_table.get("crew", {}) as Dictionary).get("hunters" if spec.get("hunter", false) else "pirates", [["mensch", 1]])
+	var taken := {}
+	for member in ship.crew:
+		taken[member.display_name] = true
+	for system in ["cockpit", "waffen", "schilde"]:
+		var console: Vector2i = layout.console_of(layout.room_index_by_id(system))
+		var species := _pick_weighted(pool, crew_rng)
+		enemy.add_crew(_enemy_name(species, taken, crew_rng), species, console, {system: 1.0})
+	equip_boarding(enemy, spec.get("boarding", {}), pool, crew_rng, taken)
 	return enemy
+
+
+## Entern für ein Gegnerschiff einrichten: Teleporter in den Raum mit der ID "teleporter" (mit
+## einem Balken Reaktor dazu) und party × waves Enterer, die dort warten.
+static func equip_boarding(enemy: ShipState, boarding: Dictionary, pool: Array, rng: RandomNumberGenerator, taken: Dictionary) -> void:
+	enemy.boarding = boarding
+	var layout := enemy.layout
+	var tele_room := layout.room_index_by_id("teleporter")
+	if int(boarding.get("waves", 0)) <= 0 or tele_room < 0:
+		return
+	layout.rooms[tele_room].system = "teleporter"
+	layout.rooms[tele_room].name = "Teleporter"  # i18n
+	var sys := ShipSystem.new("teleporter", 1)
+	sys.wanted = 1
+	enemy.systems["teleporter"] = sys
+	enemy.get_system("reaktor").capacity += 1
+	enemy._rebalance()
+	var tiles := layout.room_tiles(tele_room)
+	for i in int(boarding.get("party", 2)) * int(boarding.get("waves", 1)):
+		var species := _pick_weighted(pool, rng)
+		var member := enemy.add_crew(_enemy_name(species, taken, rng), species, tiles[i % tiles.size()])
+		enemy.boarders.append(member)
+
+
+## Wer entert an diesem Knoten? {party, waves, self_destruct} oder leer (siehe enemies.json: boarding).
+func _boarding_spec(ship_id: String, depth: int, boss: bool, hunter: bool) -> Dictionary:
+	var b: Dictionary = _enemy_table.get("boarding", {})
+	var out := {}
+	if hunter:
+		return {"self_destruct": true, "waves": 0}
+	if boss:
+		if sector >= int(b.get("boss_from_sector", 99)):
+			out = {"party": int(b.get("party", 2)) + (1 if sector >= int(b.get("boss_large_from_sector", 99)) else 0),
+				"waves": int(b.get("boss_waves", 1))}
+		out["self_destruct"] = true
+		if not out.has("waves"):
+			out["waves"] = 0
+		return out
+	var from := int((b.get("ships", {}) as Dictionary).get(ship_id, -1))
+	if from < 0 or depth < from:
+		return {}
+	return {"party": int(b.get("party_large", 3)) if depth >= int(b.get("large_from_depth", 99)) else int(b.get("party", 2)),
+		"waves": 1}
+
+
+static func _pick_weighted(pool: Array, rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for entry: Array in pool:
+		total += float(entry[1])
+	var roll := rng.randf() * total
+	for entry: Array in pool:
+		roll -= float(entry[1])
+		if roll <= 0.0:
+			return str(entry[0])
+	return str(pool[0][0]) if not pool.is_empty() else Species.DEFAULT
+
+
+## Name für Gegner-Crew aus der Namensliste der Spezies (keiner doppelt, auch nicht in der eigenen Crew).
+static func _enemy_name(species: String, taken: Dictionary, rng: RandomNumberGenerator) -> String:
+	var names: Array = (Species.value(species, "names", []) as Array).filter(func(n: String) -> bool: return not taken.has(n))
+	var picked: String = names[rng.randi() % names.size()] if not names.is_empty() else "%s %d" % [Species.display_name(species), taken.size() + 1]
+	taken[picked] = true
+	return picked
 
 
 ## Tiefer im Universum: zusätzliche Waffen und Schildbalken. Reaktor und Waffensystem wachsen mit,
@@ -1261,7 +1548,7 @@ static func _arm_enemy(enemy: ShipState, weapons: Array, shield_bonus: int) -> v
 
 ## Ausbauen geht nur ohne Kampf, ohne offenen Dialog und solange der Run läuft.
 func can_refit() -> bool:
-	return result == "" and not ship.in_combat and dialog.is_empty()
+	return result == "" and not ship.in_combat and dialog.is_empty() and away.is_empty()
 
 
 ## Preis für den nächsten Balken eines Systems; -1, wenn es nicht ausbaubar oder schon voll ist.
@@ -1271,7 +1558,7 @@ func system_upgrade_price(id: String) -> int:
 	if rule.is_empty() or sys == null or sys.capacity >= int(rule.get("max", 0)):
 		return -1
 	var start := int(ship.layout.stats.get("reactor", sys.capacity)) if id == "reaktor" \
-		else int((ship.layout.stats.get("systems", {}) as Dictionary).get(id, 0 if id == "batterie" else sys.capacity))
+		else int((ship.layout.stats.get("systems", {}) as Dictionary).get(id, 0 if ShipState.MODULES.has(id) else sys.capacity))
 	return int(rule.get("base", 20)) + int(rule.get("step", 10)) * maxi(sys.capacity - start, 0)
 
 
@@ -1303,3 +1590,101 @@ func buy_perk(id: String) -> bool:
 		return false
 	scrap -= perk_price(id)
 	return grant_perk(ship, id)
+
+
+# --- Planeten: Ereignisketten mit begehbaren Stufen ---
+
+## Planeten je Sektor (sichtbar auf der Karte wie Händler) und Rohstoffe je Fundstück auf der Karte.
+const PLANETS_PER_SECTOR := 2
+const PLANET_FIND_SCRAP := 3
+
+
+## Macht aus PLANETS_PER_SECTOR Ereignis- oder Leer-Knoten Planeten (einer links, einer rechts der
+## Mitte) und gibt ihnen den Anfang einer Planeten-Ereigniskette (Pool „planet“). Eigener Zufall,
+## damit die übrige Karte und die Ereignisse gleich bleiben.
+func _place_planets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "planet"])
+	var used := {}
+	for half in PLANETS_PER_SECTOR:
+		var lo := float(half) / PLANETS_PER_SECTOR
+		var hi := float(half + 1) / PLANETS_PER_SECTOR
+		var options: Array[int] = []
+		for n in map.nodes:
+			if n.type in ["ereignis", "leer"] and n.pos.x >= lo and n.pos.x < hi and n.id != current:
+				options.append(n.id)
+		var chain := events.pick("planet", rng, used)
+		if options.is_empty() or chain == "":
+			continue
+		var id: int = options[rng.randi() % options.size()]
+		map.nodes[id].type = "planet"
+		node_events[id] = chain
+		used[chain] = true
+
+
+## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate).
+func _start_away(walk: Dictionary, title: String) -> void:
+	away = {"title": title, "seed": hash([seed_value, sector, current, total_jumps, title]),
+		"middle": clampi(int(walk.get("middle", 2)), 1, 3), "goal": str(walk.get("goal", "")),
+		"next": str(walk.get("next", "")), "fail": str(walk.get("fail", walk.get("next", "")))}
+
+
+## Erzeugt die Planetenkarte des laufenden Außeneinsatzes.
+func away_planet() -> PlanetState:
+	if away.is_empty():
+		return null
+	var p := PlanetState.generate(int(away.seed), int(away.middle), PlanetState.BLOCKS_PATH, str(away.goal))
+	p.display_name = str(away.title)
+	return p
+
+
+## Außeneinsatz beendet. `hp`: Name -> Lebenspunkte des Teams am Ende (<= 0 = gestorben);
+## `found`: aufgehobene Fundstücke. Verletzungen und Tote kommen an Bord an, danach geht die Kette
+## mit `next` (Erfolg) bzw. `fail` weiter; die Folgen stehen über dem Text.
+func finish_away(success: bool, hp: Dictionary, found := 0) -> void:
+	if away.is_empty():
+		return
+	var parts: Array[String] = []
+	for member: CrewMember in ship.crew.duplicate():
+		if not hp.has(member.display_name):
+			continue
+		var left := float(hp[member.display_name])
+		if left <= 0.0:
+			ship.hurt(member, member.hp + CrewMember.MAX_HP * 2.0)
+			parts.append(Loc.t("%s ist gestorben") % member.display_name)
+		elif left < member.hp - 0.5:
+			parts.append(Loc.t("%s verletzt (%d LP)") % [member.display_name, roundi(left)])
+			member.hp = left
+	if found > 0:
+		var s := roundi(found * PLANET_FIND_SCRAP * scrap_gain())
+		scrap += s
+		parts.append(Loc.t("Fundstücke: %+d Rohstoffe") % s)
+	run_log.note("away", {"success": success, "found": found, "team": hp.size(),
+		"dead": hp.values().filter(func(v: Variant) -> bool: return float(v) <= 0.0).size()})
+	ship.events.clear()
+	var next := str(away.next if success else away.fail)
+	away = {}
+	if ship.is_crew_dead():
+		result = "verloren"
+		return
+	_open_event(next)
+	if not parts.is_empty() and not dialog.is_empty():
+		dialog.text = " · ".join(parts) + "\n\n" + str(dialog.text)
+
+
+## Run vorbei: Protokoll abschließen und (außer im Tutorial) nach user://runlogs/ schreiben.
+## Gibt den Dateipfad zurück ("" = nicht geschrieben).
+func finish_log(write := true) -> String:
+	var why := ""
+	if result == "geschafft":
+		why = "alle Sektoren geschafft"
+	elif ship.is_crew_dead():
+		why = "Crew tot"
+	elif ship.is_destroyed():
+		var last: Dictionary = run_log.entries.back() if not run_log.entries.is_empty() else {}
+		var battles: Array = last.get("battles", [])
+		why = "Hülle zerstört" + (" (%s)" % str(battles.back().enemy) if not battles.is_empty() else "")
+	else:
+		why = result
+	run_log.finish(self, why)
+	return run_log.write() if write else ""

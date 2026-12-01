@@ -129,7 +129,7 @@ func _draw_weapons(area: Rect2) -> void:
 			HudStyle.text(self, Vector2(area.position.x, y + 11), label + Loc.t(w.display_name), HudStyle.COLOR_TEXT, area.size.x - BTN_W - 4)
 			_hits.append({"rect": Rect2(area.position.x, y, area.size.x - BTN_W - 4, ROW_H - 2), "action": "info_weapon", "arg": w.id})
 			var btn := Rect2(area.end.x - BTN_W, y, BTN_W, ROW_H - 3)
-			var room := ship.stored_weapons.size() < Upgrades.weapon_storage()
+			var room := ship.stored_weapons.size() < Upgrades.weapon_storage() and ship.weapons.size() > 1
 			HudStyle.button(self, btn, Loc.t("LAGER"), HudStyle.COLOR_TEXT if room else HudStyle.COLOR_DIM)
 			_hits.append({"rect": btn, "action": "store", "arg": i})
 		else:
@@ -230,6 +230,8 @@ func _act(action: String, arg: Variant) -> void:
 				Sfx.play("power_down")
 				_say(Loc.t("Waffe ins Lager gebracht"))
 				changed.emit()
+			elif ship.weapons.size() <= 1:
+				_deny(Loc.t("Eine Waffe muss eingebaut bleiben"))
 			else:
 				_deny(Loc.t("Das Lager ist voll"))
 		"install":

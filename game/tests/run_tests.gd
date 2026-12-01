@@ -595,7 +595,7 @@ func test_enemy_crew_wipe_is_victory() -> void:
 		battle.update(0.1)
 		if battle.outcome != "":
 			break
-	check(battle.outcome == "sieg", "Erstickte Gegner-Crew beendet den Kampf nicht: '%s'" % battle.outcome)
+	check(battle.outcome == "gekapert", "Erstickte Gegner-Crew beendet den Kampf nicht als Kaperung: '%s'" % battle.outcome)
 
 
 func test_crew_shows_activity() -> void:
@@ -794,13 +794,14 @@ func test_enemy_stages_follow_progress() -> void:
 			var spec := run.enemy_spec(n.id)
 			check((spec.ship.ends_with("piraten_kutter.json") or spec.ship.ends_with("pluenderer.json")) and spec.hull_bonus == 0, "Vorne auf der Karte nur Kutter und Plünderer")
 	var boss := run.create_enemy(run.map.boss_id())
-	check(boss.layout.display_name == "Piraten-Flaggschiff", "Boss heißt nicht Piraten-Flaggschiff")
-	check(boss.max_hull == 24 and boss.hull == 24, "Boss hat nicht 18 + 6 Hülle: %d" % boss.max_hull)
+	check(boss.layout.display_name == "Rotzahn", "Boss in Sektor 1 ist nicht Rotzahn")
+	check(boss.max_hull == 26 and boss.hull == 26, "Rotzahn hat nicht 26 Hülle: %d" % boss.max_hull)
 	check(boss.crew.size() == 3, "Boss ohne Besatzung")
 	var some: int = run.map.nodes[run.map.nodes.size() / 2].id
 	check(run.enemy_spec(some) == run.enemy_spec(some), "Gegner am Knoten ist nicht fest")
 	run.sector = 2
-	check(run.create_enemy(run.map.boss_id()).max_hull == 28, "Boss wird im zweiten Sektor nicht stärker")
+	var second := run.create_enemy(run.map.boss_id())
+	check(second.layout.display_name == "Schleier" and second.max_hull == 26, "Boss im zweiten Sektor ist nicht der Schleier mit 24 + 2 Hülle")
 
 
 func test_defeat_ends_run_and_boss_leads_to_next_sector() -> void:
@@ -827,7 +828,9 @@ func test_defeat_ends_run_and_boss_leads_to_next_sector() -> void:
 	run.sector = RunState.HUNT_SECTORS
 	run.current = run.map.boss_id()
 	run.finish_battle("sieg")
-	check(run.result == "geschafft", "Sieg über den letzten Boss beendet den Run nicht")
+	check(run.result == "" and not run.dialog.is_empty() and run.dialog.title == "Haven Prime", "Nach dem letzten Boss kommt kein Finale")
+	check(run.choose(0) and run.result == "geschafft" and run.ending == "konkordat", "Finale: Übergabe ans Konkordat beendet den Run nicht")
+	check(run.choose(0) and run.dialog.is_empty(), "Finale-Ergebnis lässt sich nicht schließen")
 
 
 func test_hunter_front_advances_and_attacks() -> void:
@@ -1765,12 +1768,10 @@ func test_insane_difficulty() -> void:
 	# Preise +25 %
 	check(mad.shop_price(20) == 25 and base.shop_price(20) == 20, "Händlerpreise folgen nicht der Schwierigkeit")
 	check(mad._repair_price(8) == 10, "Reparaturpreise folgen nicht der Schwierigkeit")
-	# Boss rüstet einen Sektor früher auf: In Sektor 3 schon der Torpedo
-	mad.sector = 3
-	base.sector = 3
-	var boss: Dictionary = mad.enemy_spec(mad.map.exit_id())
-	check(boss.weapons.has("torpedo") and boss.shield_bonus == 2, "Wahnsinn: Boss in Sektor 3 nicht voll aufgerüstet: %s" % boss)
-	check(not base.enemy_spec(base.map.exit_id()).weapons.has("torpedo"), "Schwer: Boss in Sektor 3 schon mit Torpedo")
+	# Bosse haben eine Schildschicht (2 Balken) mehr
+	var boss_mad: int = mad.enemy_spec(mad.map.exit_id()).shield_bonus
+	var boss_base: int = base.enemy_spec(base.map.exit_id()).shield_bonus
+	check(boss_mad == boss_base + 2, "Wahnsinn: Boss ohne zusätzliche Schildschicht: %d gegen %d" % [boss_mad, boss_base])
 	# Doppelter Hüllenschaden nur gegen die Jäger
 	check(is_equal_approx(mad.hull_damage_factor(), 1.0), "Hüllenschaden ohne Jäger erhöht")
 	mad.hunter_battle = true
@@ -1853,7 +1854,8 @@ func test_enemies_get_stronger_deep_in_the_universe() -> void:
 	var hunt := RunState.new(12, RunState.MODE_HUNT, BASE)
 	hunt.sector = 4
 	var boss := hunt.enemy_spec(hunt.map.exit_id())
-	check(boss.weapons.has("torpedo") and boss.weapons.has("durchschlaglaser") and boss.shield_bonus == 2, "Boss in Sektor 4 nicht aufgerüstet")
+	check(boss.ship.ends_with("boss_flaggschiff.json") and boss.weapons.has("torpedo"), "Boss in Sektor 4 ist nicht das Flaggschiff mit Torpedo")
+	check(hunt.create_enemy(hunt.map.exit_id()).max_shield_layers() == 2, "Flaggschiff ohne zwei Schildschichten")
 
 
 func test_sensors_reveal_enemy_step_by_step() -> void:
@@ -2124,8 +2126,11 @@ func test_intruder_breaks_closed_door() -> void:
 	_settle(state, 1.5)
 	check(state.is_door_open(Vector2i(1, 1), Vector2i(2, 1)), "Tür nach %.0f s nicht aufgebrochen" % ShipState.DOOR_BREAK_TIME)
 	check(state.events.any(func(e: Dictionary) -> bool: return e.type == "door_broken"), "Kein Ereignis door_broken")
-	_settle(state, 3.0)
-	check(state.layout.room_index_at(enemy.tile) == target, "Enterer kommt nach dem Aufbrechen nicht an")
+	var arrived := false
+	for i in 30:
+		state.update(0.1)
+		arrived = arrived or state.layout.room_index_at(enemy.tile) == target
+	check(arrived, "Enterer kommt nach dem Aufbrechen nicht an")
 
 
 func test_open_door_does_not_stop_intruder() -> void:
@@ -2150,3 +2155,917 @@ func test_medbay_does_not_heal_intruders_but_fire_hurts_them() -> void:
 	state.start_fire(tile)
 	_settle(state, 1.0)
 	check(enemy.hp < 50.0, "Feuer verletzt Enterer nicht")
+
+
+## Fehler: Im Kampf war trotz geladenem Antrieb und Pilot kein Fluchtziel erreichbar.
+func test_flight_target_reachable_during_battle() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	check(run.needs_battle(), "Boss wartet nicht")
+	var target: int = run.node().links[0]
+	check(not run.can_jump_to(target), "Ohne Kampf-Flucht darf der Sprung am Kampfknoten nicht gehen")
+	check(run.can_jump_to(target, true), "Fluchtziel im Kampf nicht erreichbar")
+
+
+## Fehler: Jäger hinter der Front an einem Kampfknoten besiegt, danach wartete der alte Gegner
+## weiter (needs_battle), ohne dass ein Kampf begann: Kein Sprung und kein Notsignal möglich.
+func test_hunter_win_on_battle_node_does_not_block() -> void:
+	var run := RunState.new(3)
+	var target: int = run.node().links[0]
+	run.map.node(target).type = "kampf"
+	run.front = 5.0  # alles hinter der Front
+	check(run.jump_to(target) and run.hunter_battle, "Jäger greifen nicht an")
+	run.finish_battle("sieg")
+	check(not run.needs_battle(), "Nach dem Sieg über die Jäger wartet noch ein Kampf")
+	check(run.can_jump_to(run.node().links[0]), "Nach dem Sieg über die Jäger kein Sprung möglich")
+
+
+## Fehler: Kampf am geschafften Ausgang (z. B. Piraten nach dem Notsignal). Fluchtziele auf der alten
+## Karte gibt es nicht mehr, der Sektorsprung verlangte „kein Kampf“: Flucht war unmöglich.
+func test_flight_from_battle_at_cleared_exit_leaves_sector() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	run.finish_battle("sieg")
+	check(run.sector_cleared, "Boss-Sieg schafft den Sektor nicht")
+	run.pending_battle[run.current] = {}
+	check(run.needs_battle(), "Kampf nach dem Notsignal wartet nicht")
+	check(not run.can_leave_sector(), "Sektorsprung ohne Flucht trotz Kampf möglich")
+	check(run.can_leave_sector(true), "Flucht aus dem Kampf am geschafften Ausgang unmöglich")
+	run.finish_battle("entkommen")
+	var sector := run.sector
+	check(run.leave_sector() and run.sector == sector + 1, "Nach der Flucht kein Sektorsprung")
+	check(not run.fleeing, "Fluchtzustand bleibt im neuen Sektor hängen")
+
+
+## Fehler: Notsignal am geschafften Boss-Ausgang, die Piraten antworten. Gebaut wurde der Gegner nach
+## dem Knotentyp, also kam noch einmal das Boss-Flaggschiff statt eines Piratenkutters.
+func test_distress_battle_at_boss_exit_is_no_boss() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	var boss_name := run.create_enemy().layout.display_name
+	run.finish_battle("sieg")
+	run.fuel = 0
+	check(run.can_send_distress(), "Kein Notsignal am geschafften Ausgang ohne Treibstoff")
+	run.pending_battle[run.current] = {"fuel": 3}  # wie „Piraten antworten“
+	check(run.needs_battle() and not run.is_boss_battle(), "Notsignal-Kampf gilt als Bosskampf")
+	check(run.create_enemy().layout.display_name != boss_name, "Notsignal-Kampf am Ausgang bringt den Boss zurück")
+
+
+# --- Entern Schritte 2–5 ---
+
+
+## Plünderer mit Teleporter und `party` Enterern (wie RunState.create_enemy ab Stufe 6).
+func _boarding_enemy(party := 2, waves := 1, self_destruct := false) -> ShipState:
+	var layout := ShipLayout.load_json("res://data/ships/pluenderer.json")
+	var enemy := ShipState.new(layout)
+	enemy.fire_chance = 0.0
+	enemy.breach_chance = 0.0
+	for system in ["cockpit", "waffen", "schilde"]:
+		enemy.add_crew("G-" + system, "mensch", layout.console_of(layout.room_index_by_id(system)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	RunState.equip_boarding(enemy, {"party": party, "waves": waves, "self_destruct": self_destruct}, [["mensch", 1]], rng, {})
+	while enemy.remove_power("waffen"):
+		pass  # Gegner schießt nicht, damit nur das Entern zählt
+	return enemy
+
+
+func _crewed_player() -> ShipState:
+	var state := _quiet_state()
+	state.add_crew("Mara", "mensch", state.layout.console_of(state.layout.room_index_by_id("cockpit")))
+	return state
+
+
+func test_pluenderer_layout_with_teleporter_room_is_valid() -> void:
+	for path in ["res://data/ships/pluenderer.json", "res://data/ships/piraten_kutter_schwer.json"]:
+		var layout := ShipLayout.load_json(path)
+		check(layout.validate().is_empty(), "%s: %s" % [path, ", ".join(layout.validate())])
+		check(layout.room_index_by_id("teleporter") >= 0, "%s ohne Teleporterraum" % path)
+
+
+func test_enemy_boarding_warns_then_beams_party() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	check(enemy.crew.size() == 5 and enemy.boarders.size() == 2, "Gegner hat nicht 3 + 2 Leute")
+	var battle := Battle.new(player, enemy, 3)
+	var warned := -1
+	var boarded := false
+	var warn_time := 0.0
+	var board_time := 0.0
+	for i in 400:
+		battle.update(0.1)
+		for e in battle.take_events():
+			if e.type == "boarding_warning":
+				warned = e.room
+				warn_time = i * 0.1
+			elif e.type == "boarded":
+				boarded = true
+				board_time = i * 0.1
+		if boarded:
+			break
+	check(warned >= 0, "Keine Vorwarnung vor dem Enterkommando")
+	check(boarded and player.intruders.size() == 2, "Enterkommando nicht an Bord (%d)" % player.intruders.size())
+	check(board_time - warn_time >= Boarding.WARNING_TIME - 0.15, "Vorwarnung kürzer als %.0f s" % Boarding.WARNING_TIME)
+	check(enemy.crew.size() == 3, "Enterer noch in der Gegner-Crew")
+	check(player.layout.room_index_at(player.intruders[0].tile) == warned, "Enterer nicht im gewarnten Raum")
+
+
+func test_intruders_sabotage_empty_system_room_and_move_on() -> void:
+	var state := _quiet_state()
+	var waffen := state.layout.room_index_by_id("waffen")
+	var sys := state.get_system("waffen")
+	var enemy := state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, ShipState.SABOTAGE_TIME + 0.2)
+	check(sys.damage == 1, "Kein Systemschaden nach %.0f s (%d)" % [ShipState.SABOTAGE_TIME, sys.damage])
+	check(state.events.any(func(e: Dictionary) -> bool: return e.type == "sabotage"), "Kein Ereignis sabotage")
+	_settle(state, ShipState.SABOTAGE_TIME * sys.capacity)
+	check(sys.usable() == 0, "Waffen nicht ganz zerstört")
+	_settle(state, 3.0)
+	check(state.layout.room_index_at(enemy.current_tile()) != waffen or enemy.is_moving(), "Enterer zieht nicht weiter")
+
+
+func test_defender_in_room_stops_sabotage() -> void:
+	var state := _quiet_state()
+	var waffen := state.layout.room_index_by_id("waffen")
+	var tiles := state.layout.room_tiles(waffen)
+	state.add_crew("Ormok", "ormok", tiles[1])
+	state.add_intruder("Enterer", "veyari", tiles[0])
+	_settle(state, 6.0)
+	check(state.get_system("waffen").damage == 0, "Enterer sabotiert trotz Verteidiger im Raum")
+
+
+func test_enemy_teleporter_damage_stops_boarding() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	enemy.get_system("teleporter").apply_damage(1)
+	var battle := Battle.new(player, enemy, 4)
+	for i in 400:
+		battle.update(0.1)
+	check(player.intruders.is_empty(), "Enterkommando trotz zerstörtem Teleporter")
+
+
+func test_intruders_surrender_when_battle_ends() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 3)
+	for i in 400:
+		battle.update(0.1)
+		if not player.intruders.is_empty():
+			break
+	check(not player.intruders.is_empty(), "Kein Enterkommando")
+	enemy.hull = 0
+	battle.update(0.1)
+	check(battle.outcome == "sieg", "Zerstörter Gegner ist kein Sieg")
+	check(player.intruders.is_empty(), "Enterer bleiben nach dem Kampf an Bord")
+	player.end_combat()
+	check(player.intruders.is_empty() and player.bots.is_empty(), "Nach dem Kampf noch Enterer oder Bots")
+
+
+func _player_with_teleporter(level := 1) -> ShipState:
+	var state := _crewed_player()
+	check(state.install_module("teleporter", level), "Teleporter lässt sich nicht einbauen")
+	state.get_system("reaktor").capacity = 12
+	state.add_power("teleporter")
+	var room := state.layout.room_of_system("teleporter")
+	var tiles := state.layout.room_tiles(room)
+	state.add_crew("Krr'ith", "kithra", tiles[0])
+	state.add_crew("Brakka", "ormok", tiles[1])
+	state.add_crew("Tess", "mensch", tiles[2])
+	return state
+
+
+func test_teleporter_beams_crew_over_and_back() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	check(battle.boarding.level() == 1 and battle.boarding.capacity() == 2, "Teleporter Stufe 1 hat nicht 2 Plätze")
+	var target := enemy.layout.room_index_by_id("antrieb")
+	check(battle.beam_over(target) == 2, "Stufe 1 beamt nicht genau 2 Leute")
+	check(player.away.size() == 2 and enemy.intruders.size() == 2, "Außenteam nicht drüben")
+	check(player.crew.size() == 2, "Außenteam noch in der Crew an Bord")
+	check(not player.is_crew_dead(), "Schiff gilt als verlassen, obwohl Leute drüben sind")
+	check(battle.beam_back() == 0, "Zurückbeamen ohne Ladung möglich")
+	for i in int(Boarding.CHARGE_TIME[1] * 10) + 5:
+		battle.update(0.1)
+		if battle.outcome != "":
+			break
+	var alive := player.away.size()
+	check(battle.beam_back() == alive and player.away.is_empty(), "Zurückbeamen holt nicht alle")
+	check(player.crew.size() == 2 + alive, "Zurückgebeamte fehlen in der Crew")
+
+
+func test_teleporter_level_sets_capacity_and_charge() -> void:
+	check(Boarding.CAPACITY[2] == 3 and Boarding.CAPACITY[3] == 4, "Kapazität 3/4 falsch")
+	check(Boarding.CHARGE_TIME[1] == 20.0 and Boarding.CHARGE_TIME[2] == 15.0 and Boarding.CHARGE_TIME[3] == 10.0, "Ladezeiten falsch")
+
+
+func test_away_team_dies_with_destroyed_enemy() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 6)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	enemy.hull = 0
+	battle.update(0.1)
+	var lost := battle.take_events().filter(func(e: Dictionary) -> bool: return e.type == "away_lost")
+	check(battle.outcome == "sieg" and player.away.is_empty(), "Außenteam überlebt die Zerstörung")
+	check(not lost.is_empty() and (lost[0].names as Array).size() == 2, "Keine Meldung über verlorene Leute")
+	check(player.crew.size() == 2, "Verlorene Leute wieder an Bord")
+
+
+func test_capture_when_enemy_crew_dies() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 8)
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	check(battle.outcome == "gekapert", "Tote Gegner-Crew ist keine Kaperung: '%s'" % battle.outcome)
+
+
+func test_hunter_and_boss_self_destruct_after_capture() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2, 0, true)
+	var battle := Battle.new(player, enemy, 9)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	check(battle.outcome == "" and battle.boarding.self_destruct > 0.0, "Keine Selbstzerstörung nach Kaperung")
+	for i in int(Boarding.SELF_DESTRUCT_TIME * 10) + 5:
+		battle.update(0.1)
+		if battle.outcome != "":
+			break
+	check(battle.outcome == "sieg" and enemy.is_destroyed(), "Selbstzerstörung zerstört das Schiff nicht")
+	check(player.away.is_empty(), "Außenteam überlebt die Selbstzerstörung")
+
+
+func test_capture_gives_more_loot_and_fuel() -> void:
+	var a := RunState.new(77)
+	var b := RunState.new(77)
+	for run: RunState in [a, b]:
+		run.jump_to(run.node().links[0])
+		run.pending_battle[run.current] = {}
+	var fuel_a := a.fuel
+	a.finish_battle("sieg")
+	b.finish_battle("gekapert", [])
+	check(b.scrap > a.scrap, "Kaperung bringt nicht mehr Rohstoffe (%d vs %d)" % [b.scrap, a.scrap])
+	check(b.fuel >= fuel_a + 2, "Kaperung bringt keinen Treibstoff")
+	var c := RunState.new(5)
+	c.jump_to(c.node().links[0])
+	c.pending_battle[c.current] = {}
+	c.rules["capture"] = {"scrap_factor": 1.5, "fuel": 2, "weapon_chance": 1.0}
+	var weapons := c.ship.all_weapon_ids().size()
+	c.finish_battle("gekapert", ["torpedo"])
+	check(c.ship.all_weapon_ids().has("torpedo") or c.last_reward.contains("verkauft"), "Keine Waffe des Gegners erbeutet (%d -> %d)" % [weapons, c.ship.all_weapon_ids().size()])
+
+
+func test_boarding_rules_by_stage() -> void:
+	var run := RunState.new(11)
+	check(run._boarding_spec("pluenderer", 5, false, false).is_empty(), "Plünderer entert schon vor Stufe 6")
+	check(int(run._boarding_spec("pluenderer", 6, false, false).get("party", 0)) == 2, "Plünderer entert ab Stufe 6 nicht mit 2")
+	check(run._boarding_spec("piraten_kutter_schwer", 9, false, false).is_empty(), "Schwerer Kutter entert vor Stufe 10")
+	check(not run._boarding_spec("piraten_kutter_schwer", 10, false, false).is_empty(), "Schwerer Kutter entert ab 10 nicht")
+	check(run._boarding_spec("piraten_kutter", 20, false, false).is_empty(), "Kleiner Kutter entert")
+	check(int(run._boarding_spec("", 0, true, false).get("waves", 0)) == 0, "Boss entert schon in Sektor 1")
+	check(run._boarding_spec("", 0, true, false).get("self_destruct", false), "Boss ohne Selbstzerstörung")
+	run.sector = 2
+	check(int(run._boarding_spec("", 0, true, false).get("waves", 0)) > 0, "Boss entert ab Sektor 2 nicht")
+	check(run._boarding_spec("", 0, false, true).get("self_destruct", false), "Jäger ohne Selbstzerstörung")
+
+
+func test_enemy_crew_has_names_and_species() -> void:
+	var run := RunState.new(31)
+	var enemy := run.create_enemy(run.node().links[0])
+	var names := {}
+	for member in enemy.crew:
+		check(not (member.display_name in ["Kapitänin", "Schütze", "Mechaniker"]), "Gegner heißt noch %s" % member.display_name)
+		check(Species.known(member.species), "Unbekannte Spezies %s" % member.species)
+		names[member.display_name] = true
+	check(names.size() == enemy.crew.size(), "Doppelte Namen in der Gegner-Crew")
+
+
+func test_teleporter_needs_sector_reactor_and_free_room() -> void:
+	var run := RunState.new(12)
+	check(run.module_problem("teleporter") != "", "Teleporter ohne Reaktor 10 einbaubar")
+	run.ship.get_system("reaktor").capacity = 10
+	check(run.module_problem("teleporter") == "", "Teleporter mit Reaktor 10 nicht einbaubar: %s" % run.module_problem("teleporter"))
+	run._stock_modules({})
+	var stock := {}
+	run._stock_modules(stock)
+	check(not (stock.modules as Array).has("teleporter"), "Teleporter in Sektor 1 im Angebot")
+	run.sector = 2
+	var seen := false
+	for node_id in 30:
+		var s := {}
+		run.current = node_id % run.map.nodes.size()
+		run._stock_modules(s)
+		seen = seen or (s.modules as Array).has("teleporter")
+	check(seen, "Teleporter ab Sektor 2 nie im Angebot")
+
+
+func test_droid_bay_bots_fight_intruders() -> void:
+	var state := _quiet_state()
+	check(state.install_module("droiden", 2), "Droiden-Bay lässt sich nicht einbauen")
+	state.get_system("reaktor").capacity = 12
+	state.add_power("droiden")
+	state.add_power("droiden")
+	var waffen := state.layout.room_index_by_id("waffen")
+	var enemy := state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, 1.0)
+	check(state.bots.size() == 2, "Nicht 2 Abwehrbots unterwegs (%d)" % state.bots.size())
+	_settle(state, 30.0)
+	check(not state.intruders.has(enemy), "Abwehrbots besiegen den Enterer nicht")
+
+
+func test_modules_survive_save_and_load() -> void:
+	_save_paths()
+	var run := _played_run()
+	run.ship.install_module("teleporter", 2)
+	run.ship.install_module("droiden", 1)
+	run.ship.bot_stock = 1
+	var tele_room := run.ship.module_room_id("teleporter")
+	check(SaveGame.save(run), "Speichern fehlgeschlagen")
+	var loaded := SaveGame.load_run()
+	check(loaded != null and loaded.ship.module_room_id("teleporter") == tele_room, "Teleporter nach dem Laden weg oder woanders")
+	if loaded:
+		check(loaded.ship.get_system("teleporter").capacity == 2, "Teleporterstufe falsch")
+		check(loaded.ship.systems.has("droiden") and loaded.ship.bot_stock == 1, "Droiden-Bay oder Bots falsch")
+	SaveGame.clear()
+
+
+
+# --- Run-Protokoll und Kleinentscheidungen ---
+
+
+func test_run_log_records_station_deltas() -> void:
+	var run := RunState.new(21)
+	check(run.run_log.entries.size() == 1 and run.run_log.entries[0].kind == "start", "Protokoll beginnt nicht mit dem Start")
+	var next: int = run.node().links[0]
+	run.map.node(next).type = "leer"
+	run.jump_to(next)
+	run.ship.hull -= 5
+	run.scrap += 7
+	var lost: CrewMember = run.ship.crew.back()
+	run.ship.crew.erase(lost)
+	var after: int = run.node().links[0]
+	run.map.node(after).type = "leer"
+	run.jump_to(after)
+	check(run.run_log.entries.size() == 3, "Je Sprung ein Eintrag erwartet, %d gefunden" % run.run_log.entries.size())
+	var e: Dictionary = run.run_log.entries[1]
+	check(e.kind == "sprung" and e.node == next and e.type == "leer", "Sprungeintrag ohne Ziel")
+	check(e.fuel <= 0, "Treibstoff des Sprungs fehlt: %d" % e.fuel)
+	check(e.hull == -5 and e.scrap == 7, "Hülle/Rohstoffe falsch: %d / %d" % [e.hull, e.scrap])
+	check((e.crew_lost as Array).has(lost.display_name), "Crew-Verlust fehlt")
+	var losses := run.run_log.biggest_losses(3)
+	check(losses.size() == 2 and losses[0].contains(lost.display_name), "Auswertung falsch: %s" % [losses])
+
+
+func test_run_log_notes_events_and_battles() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	run.create_enemy()
+	run.finish_battle("sieg")
+	var battles: Array = run.run_log.entries.back().battles
+	check(battles.size() == 1 and battles[0].kind == "boss" and battles[0].outcome == "sieg" \
+		and str(battles[0].enemy) != "", "Bosskampf nicht protokolliert: %s" % [battles])
+	var ev := _event_run("wrack_frachter")
+	check((ev.run_log.entries.back().events as Array).has("wrack_frachter"), "Ereignis nicht protokolliert")
+
+
+func test_run_log_saved_with_run_and_written_on_end() -> void:
+	_save_paths()
+	var run := _played_run()
+	run.run_log.play_time = 42.0
+	check(SaveGame.save(run), "Speichern scheitert")
+	var loaded := SaveGame.load_run()
+	check(loaded != null and loaded.run_log.entries.size() == run.run_log.entries.size() \
+		and is_equal_approx(loaded.run_log.play_time, 42.0) and not loaded.run_log.partial, "Protokoll nicht im Spielstand")
+	loaded.ship.hull = 0
+	loaded.result = "verloren"
+	RunLog.dir = "user://test_runlogs"
+	DirAccess.make_dir_recursive_absolute(RunLog.dir)
+	for f in DirAccess.get_files_at(RunLog.dir):
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	var file := loaded.finish_log()
+	check(file != "" and FileAccess.file_exists(file), "Protokoll nicht geschrieben")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	check(data is Dictionary and data.result == "verloren" and str(data.cause).begins_with("Hülle zerstört") \
+		and (data.entries as Array).size() == run.run_log.entries.size(), "Protokolldatei unvollständig")
+	check(loaded.finish_log() == file, "Protokoll doppelt geschrieben")
+	for i in RunLog.KEEP + 3:
+		var extra := FileAccess.open(RunLog.dir.path_join("run-2000-01-01T00-00-%02d.json" % i), FileAccess.WRITE)
+		extra.store_string("{}")
+		extra.close()
+	RunLog.prune()
+	var left := DirAccess.get_files_at(RunLog.dir)
+	check(left.size() == RunLog.KEEP and Array(left).has(file.get_file()), "Aufräumen behält nicht die neuesten %d" % RunLog.KEEP)
+	for f in left:
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	RunLog.dir = RunLog.DIR
+	SaveGame.clear()
+
+
+func test_old_save_gets_partial_run_log() -> void:
+	var run := _played_run()
+	var data := SaveGame.to_dict(run)
+	data.version = 7
+	(data.run as Dictionary).erase("log")
+	var loaded := SaveGame.from_dict(SaveGame._migrate(data))
+	check(loaded != null and loaded.run_log.partial and loaded.run_log.entries.size() == 1, "Alter Stand ohne Teilprotokoll")
+
+
+func test_distress_costs_front_step_in_hunt() -> void:
+	var run := RunState.new(21)
+	var next: int = run.node().links[0]
+	run.map.node(next).type = "leer"
+	run.jump_to(next)
+	run.fuel = 0
+	var front := run.front
+	check(run.send_distress() and is_equal_approx(run.front, front + RunState.FRONT_STEP), "Notsignal kostet keinen Frontschritt")
+	var endless := RunState.new(21, RunState.MODE_ENDLESS)
+	endless.fuel = 0
+	front = endless.front
+	check(endless.send_distress() and endless.front == front, "Notsignal im Endlos-Modus verschiebt die Front")
+	var late := RunState.new(21)  # hinter der Front antworten die Jäger
+	late.fuel = 0
+	late.front = 5.0
+	check(late.send_distress() and late.hunter_battle and late.dialog.is_empty() and late.needs_battle(), \
+		"Notsignal hinter der Front bringt keine Jäger")
+
+
+func test_last_weapon_stays_installed() -> void:
+	var ship := RunState.create_player_ship()
+	while ship.weapons.size() > 1:
+		check(ship.store_weapon(0), "Ausbau ins Lager klappt nicht")
+	check(ship.weapons.size() == 1 and not ship.store_weapon(0), "Letzte Waffe lässt sich einlagern")
+
+
+func test_last_fuel_trade_is_marked() -> void:
+	var run := RunState.new(12)
+	run.ship.hull -= 10
+	run.fuel = 1
+	var trade: Array = run.shop_supplies().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(trade.size() == 1 and trade[0].get("last_fuel", false) and str(trade[0].text).contains("letzter Treibstoff"), "Tausch des letzten Treibstoffs ohne Warnung")
+	check(trade[0].enabled, "Tausch des letzten Treibstoffs gesperrt")
+	run.fuel = 5
+	trade = run.shop_supplies().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(not trade[0].get("last_fuel", false), "Warnung trotz genug Treibstoff")
+	run.fuel = 1
+	var repair: Array = run._repair_offers().filter(func(o: Dictionary) -> bool: return o.cost.has("fuel"))
+	check(repair.size() == 1 and repair[0].get("last_fuel", false), "Reparaturstation warnt nicht vor dem letzten Treibstoff")
+
+# --- Prolog und Planetenkarte ---
+
+
+func _prolog_planet() -> PlanetState:
+	var p := PlanetState.load_json("res://data/planets/keth4.json")
+	p.protected = true
+	for n in ["Mara Voss", "Jonas Reil", "Ilka Brandt"]:
+		p.add_crew(CrewMember.new(n, "mensch", Vector2i.ZERO))
+	return p
+
+
+## Lässt die Zeit laufen, bis `done` wahr ist (höchstens `limit` Sekunden). Wahr bei Erfolg.
+func _run_planet(p: PlanetState, done: Callable, limit := 60.0) -> bool:
+	var t := 0.0
+	while t < limit:
+		p.update(0.1)
+		t += 0.1
+		if done.call():
+			return true
+	return false
+
+
+func test_prolog_map_is_valid() -> void:
+	var p := _prolog_planet()
+	check(p.validate().is_empty(), "Prolog-Karte: %s" % ", ".join(p.validate()))
+	check(p.size == Vector2i(26, 12), "Prolog-Karte hat %s Kacheln" % p.size)
+	check(p.starts.size() == 3 and not p.ship_tiles.is_empty() and p.targets.has("person"), "Start, Landeplatz oder Ssael fehlt")
+	check(p.fires.size() == 1 and p.doors.size() == 1 and p.breaches.size() == 1 and p.medkits.size() == 1, "Brand, Luke, Leck oder Medkit fehlt")
+	check(p.pickups.size() == 3, "3 Logbuch-Fundstücke erwartet")
+	for id: String in p.pickups.values():
+		check(not Codex.story(id).is_empty(), "Fundstück ohne Story-Fragment: %s" % id)
+	check(not p.has_air(), "Kapsel sollte am Anfang kaum Luft haben")
+
+
+func test_planet_capsule_needs_fire_door_and_breach() -> void:
+	var p := _prolog_planet()
+	var m := p.crew[0]
+	var person: Vector2i = p.targets["person"]
+	check(p.find_path(m.tile, person + Vector2i.LEFT).is_empty(), "Ssael ohne geöffnete Luke erreichbar")
+	# Neben den Brand stellen: löschen
+	check(p.order_move(m, Vector2i(19, 8)), "Kein Weg neben den Brand")
+	check(_run_planet(p, func() -> bool: return p.fires.is_empty()), "Brand nicht gelöscht")
+	check(p.fires_out == 1, "Gelöschter Brand nicht gezählt")
+	# Vor die Luke: aufbrechen
+	check(p.order_move(m, Vector2i(19, 7)), "Kein Weg vor die Luke")
+	check(_run_planet(p, func() -> bool: return p.doors.is_empty()), "Luke nicht aufgebrochen")
+	# Aufs Leck: flicken, danach strömt Luft nach
+	check(p.order_move(m, Vector2i(21, 8)), "Kein Weg zum Leck")
+	check(_run_planet(p, func() -> bool: return p.breaches.is_empty() and p.has_air()), "Leck nicht geflickt oder keine Luft")
+	check(p.order_move(m, person), "Laufbefehl auf Ssael (blockiert) sollte daneben enden")
+	check(_run_planet(p, func() -> bool: return p.someone_near("person")), "Ssael nicht erreicht")
+	check(m.hp >= 1.0, "Geschützte Figur gestorben")
+
+
+func test_planet_hazards_and_medkit() -> void:
+	var p := _prolog_planet()
+	var human := p.crew[1]
+	human.tile = Vector2i(16, 4)  # mitten im Gas
+	var bot := CrewMember.new("K-7", "androide", Vector2i(17, 4))
+	p.crew.append(bot)
+	p.update(1.0)
+	check(human.hp < human.max_hp, "Gas schadet Atmenden nicht")
+	check(bot.hp == bot.max_hp, "Gas schadet Androiden")
+	human.tile = p.medkits[0]
+	var before := human.hp
+	p.update(1.0)
+	check(human.hp > before, "Medkit-Station heilt nicht")
+	human.hp = 5.0
+	human.tile = Vector2i(16, 4)
+	p.update(5.0)
+	check(human.hp >= 1.0 and p.crew.has(human), "Im Prolog darf niemand sterben")
+	p.protected = false
+	p.update(5.0)
+	check(not p.crew.has(human) and p.lost.has(human), "Ohne Schutz stirbt man im Gas")
+
+
+func test_planet_all_aboard_and_alarm() -> void:
+	var p := _prolog_planet()
+	check(not p.all_aboard(), "Startplätze zählen nicht als an Bord")
+	for m in p.crew:
+		check(p.order_move(m, p.ship_tiles[0]), "Kein Weg zum Schiff")
+	check(_run_planet(p, func() -> bool: return p.all_aboard()), "Crew kommt nicht an Bord")
+	p.alarm = 2.0
+	p.update(3.0)
+	check(p.alarm == 0.0, "Countdown läuft nicht ab")
+
+
+func test_planet_generated_maps_are_valid() -> void:
+	for seed_value in range(1, 31):
+		var p := PlanetState.generate(seed_value, 2)
+		check(p != null and p.validate().is_empty(), "Erzeugte Karte %d: %s" % [seed_value, ", ".join(p.validate()) if p else "null"])
+		check(p.size.x == 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
+	var a := PlanetState.generate(7, 2)
+	var b := PlanetState.generate(7, 2)
+	check(a.terrain == b.terrain, "Gleicher Seed, andere Karte")
+
+
+func test_story_fragments() -> void:
+	var ids := Codex.story_ids()
+	check(ids.size() >= 10, "Zu wenige Story-Fragmente")
+	for id in ids:
+		var d := Codex.story(id)
+		for key in ["title", "text", "hint", "chapter"]:
+			check(str(d.get(key, "")) != "", "Story %s ohne %s" % [id, key])
+	var s3 := Codex.story_for_sector(3)
+	check(s3.has("sektor2") and s3.has("sektor3") and not s3.has("sektor4"), "Sektor-Fragmente falsch: %s" % [s3])
+
+
+func test_prolog_ship_run() -> void:
+	var run := Prolog.ship_run(20261124, {"Jonas Reil": 70.0, "Ilka Brandt": 5.0})
+	check(str(run.enemy_spec().ship).ends_with("jaeger_spaeher.json"), "Prolog-Gegner ist nicht der Jäger-Späher")
+	for id: int in run.node().links:
+		check(run.map.node(id).type == "leer", "Nachbar im Prolog nicht ruhig")
+	for m in run.ship.crew:
+		if m.display_name == "Jonas Reil":
+			check(m.hp == 70.0, "Verletzung vom Planeten nicht übernommen")
+		elif m.display_name == "Ilka Brandt":
+			check(m.hp == m.max_hp * Prolog.MIN_HP_SHARE, "Schwer Verletzte kommt nicht mit Mindest-LP an Bord")
+	run.pending_battle[run.current] = {}
+	var enemy := run.create_enemy()
+	check(enemy.layout.id == "jaeger_spaeher" and enemy.weapons.size() == 1, "Späher falsch gebaut")
+
+
+
+# --- Planeten im Run ---
+
+
+func _planet_node(run: RunState) -> int:
+	for n in run.map.nodes:
+		if n.type == "planet":
+			return n.id
+	return -1
+
+
+func test_planets_on_every_map() -> void:
+	for s in range(1, 11):
+		var run := RunState.new(s)
+		var planets := run.map.nodes.filter(func(n: Dictionary) -> bool: return n.type == "planet")
+		check(planets.size() == RunState.PLANETS_PER_SECTOR, "Seed %d: %d Planeten statt %d" % [s, planets.size(), RunState.PLANETS_PER_SECTOR])
+		for n: Dictionary in planets:
+			check(run.events.get_event(run.node_events.get(n.id, "")).get("pool", "") == "planet", "Seed %d: Planet ohne Kette" % s)
+	check(RunState.new(5).node_events == RunState.new(5).node_events, "Planeten hängen nicht am Seed")
+
+
+func test_every_planet_chain_reaches_a_walk() -> void:
+	var book := EventBook.load_default()
+	var chains := book.ids_in_pool("planet")
+	check(chains.size() >= 6, "Weniger als 6 Planetenketten: %d" % chains.size())
+	for id in chains:
+		# Breitensuche über next/walk: Jede Kette hat eine begehbare Stufe und 3+ Stufen
+		var seen := {id: true}
+		var queue: Array[String] = [id]
+		var walks := 0
+		while not queue.is_empty():
+			var e := book.get_event(queue.pop_front())
+			for c: Dictionary in e.choices:
+				for o: Dictionary in c.outcomes:
+					var nexts: Array[String] = []
+					if o.has("next"):
+						nexts.append(str(o.next))
+					var walk: Dictionary = o.get("walk", {})
+					if not walk.is_empty():
+						walks += 1
+						nexts.append(str(walk.next))
+						nexts.append(str(walk.get("fail", walk.next)))
+					for n in nexts:
+						if not seen.has(n):
+							seen[n] = true
+							queue.append(n)
+		check(walks >= 1, "%s: keine begehbare Stufe" % id)
+		check(seen.size() >= 3, "%s: nur %d Stufen" % [id, seen.size()])
+
+
+func test_planet_landing_costs_front_in_hunt() -> void:
+	for mode in [RunState.MODE_HUNT, RunState.MODE_ENDLESS]:
+		var run := RunState.new(4, mode)
+		var id := _planet_node(run)
+		run.current = id
+		run.visited[id] = true
+		run.node_events[id] = "p_giftmond"
+		run._open_node_dialog()
+		check(not run.dialog.is_empty(), "Planet öffnet keinen Dialog")
+		var front := run.front
+		run.choose(0)  # Landen
+		if mode == RunState.MODE_HUNT:
+			check(is_equal_approx(run.front, front + RunState.FRONT_STEP), "Landen rückt die Front nicht vor")
+		else:
+			check(run.front == front, "Landen im Endlos-Modus ändert die Front")
+
+
+func _start_walk(run: RunState) -> void:
+	run.node_events[run.current] = "p_giftmond"
+	run._open_node_dialog()
+	run.choose(0)  # Landen -> Ergebnis
+	run.choose(0)  # Weiter -> Stufe „Durch den Nebel“
+	run.choose(0)  # Außenteam -> Ergebnis
+	run.choose(0)  # Außenteam wählen -> begehbare Karte
+
+
+func test_away_mission_blocks_run_and_applies_results() -> void:
+	var run := RunState.new(8)
+	run.current = _planet_node(run)
+	_start_walk(run)
+	check(not run.away.is_empty() and run.dialog.is_empty(), "Außeneinsatz startet nicht")
+	check(not run.can_jump_to(run.node().links[0]) and not run.needs_battle() and not run.can_refit(), "Während des Außeneinsatzes geht Sprung/Ausbau")
+	var p := run.away_planet()
+	check(p != null and p.validate().is_empty(), "Karte des Außeneinsatzes ungültig")
+	var a: CrewMember = run.ship.crew[0]
+	var b: CrewMember = run.ship.crew[1]
+	var scrap := run.scrap
+	var crew_before := run.ship.crew.size()
+	run.finish_away(true, {a.display_name: 40.0, b.display_name: 0.0}, 2)
+	check(run.away.is_empty(), "Außeneinsatz nicht beendet")
+	check(is_equal_approx(a.hp, 40.0), "Verletzung kommt nicht an Bord")
+	check(run.ship.crew.size() == crew_before - 1 and not run.ship.crew.has(b), "Tote Crew bleibt an Bord")
+	check(run.scrap > scrap, "Fundstücke bringen nichts")
+	check(run._ctx.get("id", "") == "p_giftmond_tanks", "Erfolg führt nicht zur nächsten Stufe")
+
+
+func test_away_mission_failure_and_save() -> void:
+	var run := RunState.new(9)
+	run.current = _planet_node(run)
+	_start_walk(run)
+	var loaded := SaveGame.from_dict(SaveGame.to_dict(run))
+	check(loaded != null and loaded.away == run.away, "Außeneinsatz wird nicht gespeichert")
+	run.finish_away(false, {})
+	check(run._ctx.get("id", "") == "p_giftmond_leer", "Abbruch führt nicht zum Fehlschlag")
+
+
+func test_planet_generated_goals_reachable() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PlanetState.BLOCKS_PATH))
+	for g: Dictionary in data.goal:
+		for seed_value in range(1, 16):
+			for middle in [1, 2, 3]:
+				var p := PlanetState.generate(seed_value, middle, PlanetState.BLOCKS_PATH, str(g.id))
+				check(p.validate().is_empty(), "Ziel %s, Seed %d: %s" % [g.id, seed_value, ", ".join(p.validate())])
+
+
+
+# --- Bosse je Sektor (BossMechanic) ---
+
+
+## Bosskampf in Sektor `sector` der Jagd: Run, Gegner aus dem Spiel und Battle mit Kniff.
+func _boss_battle(sector: int, seed_value := 77) -> Battle:
+	var run := RunState.new(seed_value)
+	run.sector = sector
+	run.current = run.map.boss_id()
+	var enemy := run.create_enemy()
+	var battle := Battle.new(run.ship, enemy, seed_value)
+	battle.setup_boss(run.boss_def().get("mechanic", {}))
+	return battle
+
+
+func test_each_hunt_sector_has_its_own_boss() -> void:
+	var run := RunState.new(5)
+	var ships := []
+	for s in range(1, RunState.HUNT_SECTORS + 1):
+		var b := run.boss_def(s)
+		check(not b.is_empty() and int(b.sector) == s, "Sektor %d ohne eigenen Boss" % s)
+		check(Codex.ship(str(b.ship)).size() > 0, "Bossschiff %s fehlt in data/ships" % b.ship)
+		check(str(b.get("intro", "")) != "", "Boss %s ohne Funkspruch" % b.id)
+		ships.append(b.ship)
+	check(ships.size() == 4 and ships[0] != ships[1] and ships[2] != ships[3], "Bosse wiederholen sich in der Jagd")
+	for id in ["boss_rotzahn", "boss_schleier", "boss_hornisse"]:
+		check(Codex.story(id).size() > 0, "Story-Fragment %s fehlt" % id)
+
+
+func test_rotzahn_switches_weapons_in_phases() -> void:
+	var battle := _boss_battle(1)
+	var e := battle.enemy
+	check(battle.boss.kind == BossMechanic.PHASES, "Rotzahn hat keine Phasen")
+	check(e.weapons[0].id == "schwerer_laser", "Rotzahn beginnt nicht mit dem Schwerlaser")
+	e.hull = int(e.max_hull * 0.6)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 1 and e.weapons.all(func(w: Weapon) -> bool: return w.id in ["brandkanone", "bordkanone"]), "Phase 2 ohne Brandkanonen")
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "boss_phase" and ev.text != ""), "Phasenwechsel ohne Ansage")
+	e.hull = int(e.max_hull * 0.3)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 2 and e.weapons.any(func(w: Weapon) -> bool: return w.id == "torpedo"), "Phase 3 ohne Torpedo")
+	e._rebalance()
+	for w in e.weapons:
+		check(w.powered, "%s hat nach dem Phasenwechsel keine Energie" % w.id)
+	battle.boss.update(0.1)
+	check(battle.boss.phase == 2, "Mehr Phasen als vorgesehen")
+
+
+func test_schleier_cloaks_and_holds_player_fire() -> void:
+	var battle := _boss_battle(2)
+	var boss := battle.boss
+	check(boss.kind == BossMechanic.CLOAK, "Schleier ohne Tarnung")
+	check(int(battle.enemy.boarding.get("waves", 0)) > 0 and battle.enemy.layout.room_index_by_id("teleporter") >= 0, "Schleier entert nicht")
+	boss.update(24.9)
+	check(not boss.cloaked and not boss.blocks_player_fire(), "Getarnt vor 25 s")
+	boss.update(0.2)
+	check(boss.cloaked and boss.blocks_player_fire() and is_equal_approx(boss.evasion_bonus(), 0.6), "Nach 25 s nicht getarnt")
+	# Spielerwaffe geladen und mit Ziel: Sie hält das Feuer, solange er getarnt ist
+	var w := battle.player.weapons[0]
+	w.charge = w.charge_time
+	battle.set_weapon_target(0, 0)
+	battle.projectiles.clear()
+	battle.update(0.01)
+	check(not battle.projectiles.any(func(p: Dictionary) -> bool: return p.player), "Getarnt trotzdem beschossen")
+	boss.update(6.1)
+	check(not boss.cloaked, "Tarnung endet nicht nach 6 s")
+
+
+func test_hornisse_launches_drones_until_hangar_is_hit() -> void:
+	var battle := _boss_battle(3)
+	var boss := battle.boss
+	check(boss.kind == BossMechanic.CARRIER and boss.hangar_room() >= 0, "Hornisse ohne Hangar")
+	boss.update(12.1)
+	check(boss.drones.size() == 1, "Keine Drohne nach 12 s")
+	var shots := battle.projectiles.size()
+	boss.update(1.6)
+	check(battle.projectiles.size() == shots + 1 and battle.projectiles.back().weapon == -1, "Drohne schießt nicht")
+	# Drohnenschuss einschlagen lassen: kein Absturz ohne Waffe
+	battle.projectiles.back().time = 99.0
+	battle._move_projectiles(0.01)
+	for i in 3:
+		boss.on_hit(boss.hangar_room(), 1)
+	check(boss.hangar_down, "Hangar fällt nach 3 Treffern nicht aus")
+	var before := boss.drones.size()
+	boss.update(60.0)
+	check(boss.drones.size() <= before, "Ohne Hangar starten neue Drohnen")
+	for i in 10:
+		boss.update(5.0)
+	check(boss.drones.is_empty(), "Drohnen kehren nach ihren Schüssen nicht um")
+
+
+func test_flagship_folds_at_half_hull() -> void:
+	var battle := _boss_battle(4)
+	var boss := battle.boss
+	var e := battle.enemy
+	check(boss.kind == BossMechanic.FOLD, "Flaggschiff ohne Faltkern")
+	check(e.boarding.get("self_destruct", false), "Flaggschiff ohne Selbstzerstörung")
+	var before := []
+	for r: Dictionary in e.layout.rooms:
+		before.append(r.system)
+	e.shield_layers = 0
+	e.hull = int(e.max_hull * 0.5)
+	boss.update(0.1)
+	check(boss.phase == 1 and e.shield_layers == e.max_shield_layers(), "Phase 2 ohne volle Schilde")
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and ev.first), "Faltung ohne Ereignis")
+	# Systeme bleiben vollständig, jede Konsole hat wieder ihre Person
+	var after := []
+	for r: Dictionary in e.layout.rooms:
+		after.append(r.system)
+	var a := before.duplicate()
+	var b := after.duplicate()
+	a.sort()
+	b.sort()
+	check(a == b, "Faltung verliert oder verdoppelt Systeme")
+	for m in e.crew:
+		if m.home_tile != Vector2i(-1, -1):
+			var room := e.layout.room_index_at(m.home_tile)
+			check(room >= 0 and e.layout.console_of(room) == m.home_tile, "%s hat nach der Faltung keine Konsole" % m.display_name)
+	for i in 400:
+		e.update(0.1)
+	check(e.operator_of_system("cockpit") != null, "Nach der Faltung sitzt niemand im Cockpit")
+	boss.update(20.1)
+	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and not ev.first), "Keine weitere Faltung nach 20 s")
+
+
+func test_finale_has_two_endings() -> void:
+	for pick in 2:
+		var run := RunState.new(8)
+		run.sector = RunState.HUNT_SECTORS
+		run.current = run.map.boss_id()
+		run.finish_battle("sieg")
+		check(run.dialog.choices.size() == 2, "Finale ohne zwei Enden")
+		run.choose(pick)
+		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert"][pick], "Ende %d nicht gesetzt" % pick)
+		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
+
+
+
+## Integration: Mit vier Reitern lagen sie auf schmalen Bildschirmen (4:3, Breite ~292) links
+## außerhalb bzw. über dem Titel. Dann bekommen sie eine eigene Zeile.
+func test_codex_tabs_fit_on_narrow_screen() -> void:
+	check(HudStyle.codex_tabs_need_own_row(292.0), "Lexikon-Reiter auf 4:3 nicht in eigener Zeile")
+	check(not HudStyle.codex_tabs_need_own_row(384.0), "Lexikon-Reiter auf 16:9 unnötig in eigener Zeile")
+	check(HudStyle.codex_tabs_x(292.0) < 0.0, "Testannahme: Reiter ragen auf 4:3 aus dem Bild")
+
+
+## Integrations-Prüfung: Ohne lebende Crew feuert der Gegner während der Selbstzerstörung nicht mehr.
+func test_crewless_enemy_holds_fire_during_self_destruct() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2, 0, true)
+	var battle := Battle.new(player, enemy, 9)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	while enemy.add_power("waffen"):
+		pass
+	for w in enemy.weapons:
+		w.charge = w.charge_time
+		w.target = 0
+	check(enemy.weapons.any(func(w: Weapon) -> bool: return w.is_ready()), "Testaufbau: keine Gegnerwaffe bereit")
+	battle.projectiles.clear()
+	battle.update(0.1)
+	check(not battle.projectiles.any(func(p: Dictionary) -> bool: return not p.player), "Gegner ohne Crew feuert weiter")
+
+
+## Integrations-Prüfung: Auf den getarnten Schleier lässt sich nicht beamen.
+func test_no_beaming_onto_cloaked_boss() -> void:
+	var boss_battle := _boss_battle(2)
+	var player := _player_with_teleporter(1)
+	var battle := Battle.new(player, boss_battle.enemy, 3)
+	battle.setup_boss(boss_battle.boss.config)
+	battle.boarding.charge = 1.0
+	check(battle.boarding.can_beam_over(), "Testaufbau: Teleporter nicht bereit")
+	battle.boss.update(25.1)
+	check(battle.target_cloaked(), "Schleier nicht getarnt")
+	check(battle.beam_over(0) == 0 and player.away.is_empty(), "Beamen auf getarntes Schiff möglich")
+
+
+## Endlos-Modus: keine Bosse, dafür Elite-Gegner je Sektor (stärker, mehr Beute); die Jagd hat keine.
+func test_endless_has_elite_enemies_instead_of_bosses() -> void:
+	var hunt := RunState.new(41)
+	check(hunt.elite_ids().is_empty(), "Elite-Gegner in der Jagd")
+	var run := RunState.new(41, RunState.MODE_ENDLESS)
+	for s in [1, 2, 5]:
+		run.sector = s
+		run._setup_sector()
+		check(run.map.count_type("boss") == 0, "Boss im Endlos-Modus (Sektor %d)" % s)
+	run = RunState.new(41, RunState.MODE_ENDLESS)
+	var elites := run.elite_ids()
+	check(elites.size() == 2, "Sektor 1: 2 Elite-Gegner erwartet, %d gefunden" % elites.size())
+	check(elites == run.elite_ids(), "Elite-Knoten nicht fest")
+	var id: int = elites[0]
+	check(run.map.node(id).type == "kampf", "Elite auf einem Nicht-Kampfknoten")
+	var normal := -1
+	for n: Dictionary in run.map.nodes:
+		if n.type == "kampf" and not elites.has(n.id) and n.column == run.map.node(id).column:
+			normal = n.id
+	var spec := run.enemy_spec(id)
+	check(spec.get("elite", false) and int(spec.hull_bonus) >= 7 and int(spec.shield_bonus) >= 1, "Elite-Gegner nicht stärker: %s" % spec)
+	if normal >= 0:
+		check(int(spec.hull_bonus) > int(run.enemy_spec(normal).hull_bonus), "Elite nicht stärker als normaler Gegner derselben Spalte")
+	# Beute: mehr Rohstoffe und Treibstoff als ein normaler Sieg im selben Knoten
+	var a := RunState.new(41, RunState.MODE_ENDLESS)
+	var b := RunState.new(41, RunState.MODE_ENDLESS)
+	a.current = id
+	b.current = id
+	b._enemy_table = b._enemy_table.duplicate(true)
+	b._enemy_table.erase("elite")
+	var sa := a.scrap
+	var fa := a.fuel
+	a.finish_battle("sieg")
+	b.finish_battle("sieg")
+	check(a.fuel > fa, "Elite-Sieg ohne Treibstoff")
+	check(a.scrap > b.scrap, "Elite-Sieg bringt nicht mehr Rohstoffe")
+	run.sector = 7
+	check(run.elite_ids().size() == 4, "Sektor 7: höchstens 4 Elite-Gegner erwartet")

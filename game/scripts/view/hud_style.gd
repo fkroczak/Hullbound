@@ -104,3 +104,19 @@ static func button(ci: CanvasItem, rect: Rect2, label: String, color := COLOR_TE
 	box(ci, rect, color, Color(color, 0.22) if active else Color("#161B2B"))
 	var w := text_width(label)
 	text(ci, Vector2(rect.position.x + roundf((rect.size.x - w) / 2.0), rect.position.y + roundf(rect.size.y / 2.0 + 3.0)), label, color)
+
+
+# --- Lexikon-Reiter (hier, damit die Logiktests ohne Autoloads sie prüfen können) ---
+
+const CODEX_TAB_W := 56.0
+const CODEX_TABS := 4
+
+
+## Linke Kante der Lexikon-Reiter in der Titelzeile (rechtsbündig vor ZURÜCK).
+static func codex_tabs_x(width: float, count := CODEX_TABS) -> float:
+	return width - 8 - count * (CODEX_TAB_W + 2) - 4 - 56
+
+
+## Passen die Reiter nicht neben den Titel „LEXIKON“ (schmaler Bildschirm, etwa Tablet 4:3)?
+static func codex_tabs_need_own_row(width: float) -> bool:
+	return codex_tabs_x(width) < 8.0 + text_width(Loc.t("LEXIKON"), 11) + 6.0
