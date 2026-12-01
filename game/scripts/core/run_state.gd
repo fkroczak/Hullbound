@@ -158,6 +158,7 @@ func _setup_sector() -> void:
 	front = FRONT_START
 	hunter_battle = false
 	sector_cleared = false
+	fleeing = false
 	if not quests.is_empty():
 		quest_note = Loc.t("Neuer Sektor: offene Aufträge sind verfallen")
 	quests = {}
@@ -170,8 +171,9 @@ func _setup_sector() -> void:
 
 
 ## Eigener Sprung vom geschafften Ausgang in den nächsten Sektor. Kostet wie jeder Sprung Treibstoff.
-func can_leave_sector() -> bool:
-	return result == "" and sector_cleared and dialog.is_empty() and not needs_battle() and fuel >= jump_cost()
+## `flight`: aus einem laufenden Kampf heraus (etwa Piraten nach einem Notsignal am Ausgang).
+func can_leave_sector(flight := false) -> bool:
+	return result == "" and sector_cleared and dialog.is_empty() and (flight or not needs_battle()) and fuel >= jump_cost()
 
 
 func leave_sector() -> bool:

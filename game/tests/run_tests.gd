@@ -2111,3 +2111,20 @@ func test_hunter_win_on_battle_node_does_not_block() -> void:
 	run.finish_battle("sieg")
 	check(not run.needs_battle(), "Nach dem Sieg über die Jäger wartet noch ein Kampf")
 	check(run.can_jump_to(run.node().links[0]), "Nach dem Sieg über die Jäger kein Sprung möglich")
+
+
+## Fehler: Kampf am geschafften Ausgang (z. B. Piraten nach dem Notsignal). Fluchtziele auf der alten
+## Karte gibt es nicht mehr, der Sektorsprung verlangte „kein Kampf“: Flucht war unmöglich.
+func test_flight_from_battle_at_cleared_exit_leaves_sector() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	run.finish_battle("sieg")
+	check(run.sector_cleared, "Boss-Sieg schafft den Sektor nicht")
+	run.pending_battle[run.current] = {}
+	check(run.needs_battle(), "Kampf nach dem Notsignal wartet nicht")
+	check(not run.can_leave_sector(), "Sektorsprung ohne Flucht trotz Kampf möglich")
+	check(run.can_leave_sector(true), "Flucht aus dem Kampf am geschafften Ausgang unmöglich")
+	run.finish_battle("entkommen")
+	var sector := run.sector
+	check(run.leave_sector() and run.sector == sector + 1, "Nach der Flucht kein Sektorsprung")
+	check(not run.fleeing, "Fluchtzustand bleibt im neuen Sektor hängen")

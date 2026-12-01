@@ -783,5 +783,10 @@
   "INSTALLIEREN": "INSTALL",
   "NOCHMAL": "RETRY",
   "Download fehlgeschlagen": "Download failed",
-  "Installation ließ sich nicht starten": "Could not start the installation"
+  "Installation ließ sich nicht starten": "Could not start the installation",
+  "Sprung: Das Cockpit ist zerstört, erst reparieren": "Jump: the cockpit is destroyed, repair it first",
+  "Cockpit zerstört: Karte nur ansehen · ZURÜCK zum Schiff": "Cockpit destroyed: map is view-only · BACK to the ship",
+  "Kein Treibstoff: Flucht unmöglich · ZURÜCK zum Schiff": "No fuel: escape impossible · BACK to the ship",
+  "Kein Treibstoff: Flucht unmöglich": "No fuel: escape impossible",
+  "Cockpit zerstört · erst reparieren, dann Sprung": "Cockpit destroyed · repair it, then jump"
 }

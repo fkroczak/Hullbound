@@ -382,8 +382,12 @@ func _end_battle() -> void:
 func _on_jump_requested() -> void:
 	if _phase in ["warp", "ende"]:
 		return
+	if _battle_decided():
+		jump_button.deny()  # Gegner zerstört oder weg: erst das Kampfende abwarten
+		Sfx.play("ui_deny")
+		return
 	var why := jump_button.reason()
-	if why == "" and run.can_leave_sector():
+	if why == "" and run.can_leave_sector(_in_flight()):
 		_sector_jump()
 		return
 	if why != "" and why != "kein Treibstoff":
@@ -391,7 +395,7 @@ func _on_jump_requested() -> void:
 		Sfx.play("ui_deny")
 		match why:
 			"Pilot?":
-				_show_hint(Loc.t("Sprung: Jemand muss ins Cockpit"))
+				_show_hint(_pilot_hint())
 			"Antrieb?":
 				_show_hint(Loc.t("Sprung: Der Antrieb braucht Energie"))
 			_:
@@ -405,12 +409,30 @@ func _open_map() -> void:
 		return
 	Sfx.play("map_open")
 	map_view.refresh()
-	map_view.can_jump = state.jump_ready()
-	map_view.in_flight = battle != null and _phase == "kampf"
+	map_view.can_jump = state.jump_ready() and not _battle_decided()
+	map_view.in_flight = _in_flight()
 	map_view.hint = _map_hint()
 	map_view.visible = true
 	ship_view.select(null)
 	weapon_panel.select(-1)
+
+
+## Laufender, noch nicht entschiedener Kampf: Ein Sprung jetzt ist eine Flucht.
+func _in_flight() -> bool:
+	return battle != null and _phase == "kampf" and battle.outcome == ""
+
+
+## Kampf entschieden (Gegner zerstört, entkommen oder eigene Niederlage), die Auflösung läuft noch.
+## Ein Sprung in dieser Zeit hätte den Sieg als Flucht verbucht und das Ergebnis danach doppelt.
+func _battle_decided() -> bool:
+	return battle != null and battle.outcome != ""
+
+
+## Warum das Cockpit nicht reicht: niemand an der Konsole oder Cockpit zerstört.
+func _pilot_hint() -> String:
+	if state.operator_of_system("cockpit") != null and state.level("cockpit") <= 0:
+		return Loc.t("Sprung: Das Cockpit ist zerstört, erst reparieren")
+	return Loc.t("Sprung: Jemand muss ins Cockpit")
 
 
 func _close_map() -> void:
@@ -426,10 +448,14 @@ func _map_hint() -> String:
 	if not state.jump_ready():
 		match jump_button.reason():
 			"Pilot?":
+				if state.operator_of_system("cockpit") != null:
+					return Loc.t("Cockpit zerstört: Karte nur ansehen · ZURÜCK zum Schiff")
 				return Loc.t("Cockpit nicht besetzt: Karte nur ansehen · ZURÜCK zum Schiff")
 			"Antrieb?":
 				return Loc.t("Antrieb ohne Energie: Karte nur ansehen · ZURÜCK zum Schiff")
 		return Loc.t("Antrieb lädt noch: Karte nur ansehen · ZURÜCK zum Schiff")
+	if _phase == "kampf" and run.fuel < run.jump_cost():
+		return Loc.t("Kein Treibstoff: Flucht unmöglich · ZURÜCK zum Schiff")
 	if _phase == "kampf":
 		return Loc.t("Flucht: Ziel antippen, nochmal antippen springt")
 	if run.is_hunt() and run.jumps_done() == 0:
@@ -451,13 +477,14 @@ func _on_map_node(id: int) -> void:
 		elif not state.jump_ready():
 			match jump_button.reason():
 				"Pilot?":
-					map_view.hint = Loc.t("Sprung: Jemand muss ins Cockpit")
+					map_view.hint = _pilot_hint()
 				"Antrieb?":
 					map_view.hint = Loc.t("Sprung: Der Antrieb braucht Energie")
 				_:
 					map_view.hint = Loc.t("Antrieb lädt noch (%d %%)") % floori(state.jump_charge * 100.0)
 		elif run.fuel < run.jump_cost():
-			map_view.hint = Loc.t("Kein Treibstoff für den Sprung: Notsignal senden")
+			map_view.hint = Loc.t("Kein Treibstoff: Flucht unmöglich") if map_view.in_flight \
+				else Loc.t("Kein Treibstoff für den Sprung: Notsignal senden")
 		return
 	if map_view.selected != id:
 		map_view.selected = id
@@ -503,11 +530,20 @@ func _arrive() -> void:
 
 
 func _sector_jump() -> void:
-	if not run.can_leave_sector():
+	var flight := _in_flight()
+	if not run.can_leave_sector(flight):
 		return
 	_phase = "warp"
 	Game.can_save = false
 	_cleared_announced = false
+	_manual_pause = false
+	_auto_paused = false
+	_apply_pause()
+	if flight:
+		# Kampf am geschafften Ausgang (z. B. nach einem Notsignal): Flucht in den nächsten Sektor.
+		battle.player_jump()
+		battle.take_events()
+		run.finish_battle("entkommen")
 	_warp_out(func() -> void:
 		run.leave_sector()
 		Game.save()
@@ -1131,6 +1167,8 @@ func _battle_over(outcome: String, reason: String) -> void:
 		Sfx.play("victory", 0.0, 1.0, 0.0)
 	if run.last_reward != "":
 		get_tree().create_timer(0.9).timeout.connect(func() -> void: Sfx.play("reward"))
+	if run.needs_battle():
+		_start_battle()  # z. B. die Jäger am Boss-Ausgang besiegt: jetzt wartet der Boss
 
 
 ## Banner, das von selbst wieder ausblendet (Antippen schließt es früher).
@@ -1249,6 +1287,8 @@ func _update_info() -> void:
 				info.text = Loc.t("Antrieb ohne Energie · kein Sprung möglich")
 			elif state.operator_of_system("cockpit") == null:
 				info.text = Loc.t("Cockpit leer · kein Sprung möglich")
+			elif state.level("cockpit") <= 0:
+				info.text = Loc.t("Cockpit zerstört · erst reparieren, dann Sprung")
 			else:
 				info.text = Loc.t("Antrieb lädt · mehr Energie im Antrieb lädt schneller")
 		else:
