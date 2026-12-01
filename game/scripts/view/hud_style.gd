@@ -18,6 +18,8 @@ const COLOR_INSANE := Color("#B57BEB")
 const COLOR_FUEL := Color("#EF9F27")
 const COLOR_SCRAP := Color("#A9B0BB")
 const COLOR_SHIELD := Color("#85B7EB")
+## Luftmangel: violett (und im Schiff schraffiert), damit er sich klar vom Rot für Schaden abhebt.
+const COLOR_AIR := Color("#9D8CFF")
 const COLOR_GOLD := Color("#FAC775")
 
 

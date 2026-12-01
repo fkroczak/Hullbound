@@ -58,7 +58,7 @@ const AIRLOCK_HIT := 6.0
 const COLOR_DOOR := Color("#C4CAD3")
 const COLOR_DOOR_EDGE := Color("#5A6370")
 const COLOR_FLOOR := Color("#20263A")
-const COLOR_LOW_O2 := Color("#D4537E")
+const COLOR_LOW_O2 := HudStyle.COLOR_AIR
 const FIRE_COLORS := [Color("#D85A30"), Color("#EF9F27"), Color("#FDE6BF")]
 ## Ab dieser Dauer zählt ein Antippen als Gedrückthalten.
 const LONG_PRESS_MS := 400
@@ -100,6 +100,7 @@ var _order_time := 0.0
 ## Vorwarnung vor einem Enterkommando: Raum blinkt rot.
 var _warn_room := -1
 var _warn_time := 0.0
+var _warn_color := COLOR_DAMAGE
 const COLOR_BOT := Color(0.72, 0.86, 1.0)
 const COLOR_WALL := Color("#0A0B16")
 ## Ebene über den Figuren für die Reparatur-Restzeit.
@@ -159,10 +160,12 @@ func flash_room(room: int) -> void:
 	_room_flash[room] = 0.35
 
 
-## Vorwarnung: Raum blinkt `seconds` lang rot (Enterkommando im Anflug).
-func warn_room(room: int, seconds: float) -> void:
+## Vorwarnung: Raum blinkt `seconds` lang, rot (Enterkommando im Anflug) oder in `color`
+## (z. B. COLOR_LOW_O2: dort erstickt jemand).
+func warn_room(room: int, seconds: float, color := COLOR_DAMAGE) -> void:
 	_warn_room = room
 	_warn_time = seconds
+	_warn_color = color
 
 
 func flash_shield() -> void:
@@ -248,16 +251,16 @@ func _draw() -> void:
 		_draw_room_info()
 	else:
 		_draw_installed_rooms()
-	_draw_oxygen()
 	_draw_doors()
 	_draw_airlocks()
 	_draw_damage()
+	_draw_oxygen()  # nach dem Schaden: Schraffur bleibt über dem roten Raum sichtbar
 	_draw_breaches()
 	_draw_fires()
 	if _warn_time > 0.0 and _warn_room >= 0 and fmod(_warn_time * 4.0, 1.0) < 0.6:
 		var wr := layout.room_rect(_warn_room).grow(-1)
-		draw_rect(wr, Color(COLOR_DAMAGE, 0.35), true)
-		draw_rect(wr, COLOR_DAMAGE, false, 1.0)
+		draw_rect(wr, Color(_warn_color, 0.35), true)
+		draw_rect(wr, _warn_color, false, 1.0)
 	if show_jump:
 		_draw_jump_bar()
 	if focused_room >= 0 and not (focused_room == _order_room and _order_time > 0.0):
@@ -448,16 +451,38 @@ func _draw_doors() -> void:
 			draw_rect(mid, COLOR_DOOR_EDGE)
 
 
-## Wenig Sauerstoff: Raum färbt sich rosa, fast leer blinkt er.
+## Wenig Sauerstoff: violetter Schleier mit schrägen Streifen (Schaden ist rot und flächig mit
+## Rahmen, so bleibt beides unterscheidbar, auch zusammen). Unter O2_LOW (Crew erstickt) wandern
+## die Streifen, oben rechts blinkt „O2“.
 func _draw_oxygen() -> void:
 	for room in state.layout.rooms.size():
 		var o: float = state.oxygen[room]
 		if o >= 0.75:
 			continue
-		var alpha := (0.75 - o) / 0.75 * 0.35
-		if o < ShipState.O2_LOW:
-			alpha += 0.1 * sin(_time * 8.0)
-		draw_rect(state.layout.room_rect(room).grow(-1), Color(COLOR_LOW_O2, alpha))
+		var rect := state.layout.room_rect(room).grow(-2)  # roter Schadensrahmen (grow −1) bleibt frei
+		var lack := (0.75 - o) / 0.75
+		draw_rect(rect, Color(COLOR_LOW_O2, 0.08 + 0.12 * lack))
+		var critical := o < ShipState.O2_LOW
+		var shift := fmod(_time * 6.0, 5.0) if critical else 0.0
+		_hatch(rect, Color(COLOR_LOW_O2, 0.25 + 0.5 * lack), 5.0, shift)
+		if critical and fmod(_time, 0.8) < 0.55:
+			var label := "O2"
+			var w := HudStyle.text_width(label)
+			var p := Vector2(rect.end.x - w - 2.0, rect.position.y + 1.0)
+			draw_rect(Rect2(p - Vector2(1, 0), Vector2(w + 2, 8)), Color("#07080F", 0.85))
+			HudStyle.text(self, p + Vector2(0, 7), label, COLOR_LOW_O2)
+
+
+## Schräge Streifen „/“ (x + y = konstant) im Abstand `gap`, auf `rect` beschnitten. Andersherum
+## als die grauen Streifen leerer Erweiterungsräume in der Schiffsgrafik.
+func _hatch(rect: Rect2, color: Color, gap: float, shift := 0.0) -> void:
+	var c := rect.position.x + rect.position.y + fmod(shift, gap)
+	while c < rect.end.x + rect.end.y:
+		var top := maxf(rect.position.y, c - rect.end.x)
+		var bottom := minf(rect.end.y, c - rect.position.x)
+		if bottom > top:
+			draw_line(Vector2(c - top, top), Vector2(c - bottom, bottom), color, 1.0)
+		c += gap
 
 
 ## Hüllenbruch: dunkles Loch mit hellem Rand.
@@ -505,6 +530,8 @@ func _draw_crew_health() -> void:
 		var p := head + Vector2(-5, -10)
 		var ratio := member.hp / member.max_hp
 		var color := Color("#5DCAA5") if ratio > 0.6 else (Color("#FAC775") if ratio > 0.3 else COLOR_DAMAGE)
+		if state.crew.has(member) and state.is_suffocating(member):
+			color = COLOR_LOW_O2 if fmod(_time, 0.5) < 0.3 else COLOR_LOW_O2.lightened(0.4)  # erstickt
 		draw_rect(Rect2(p, Vector2(10, 2)), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(p, Vector2(roundf(10 * ratio), 2)), color)
 

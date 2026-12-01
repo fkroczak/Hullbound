@@ -15,6 +15,14 @@ extends RefCounted
 ## Hüllenbrüche und offene Luftschleusen lassen ihn entweichen, offene Türen gleichen
 ## zwischen Nachbarräumen aus. Unter O2_LOW erstickt die Crew, unter FIRE_DIE_O2 geht Feuer aus.
 ##
+## Rückzug aus schlechter Luft (auto_retreat, nur das Spielerschiff): Wer steht, nicht kämpft und in
+## einem Raum unter O2_RETREAT ist, geht von selbst in den nächsten Raum mit mindestens O2_SAFE Luft
+## (ohne Feuer) und merkt sich seinen Platz. Hat der alte Raum wieder O2_RETURN, geht er zurück.
+## Ein Leck im eigenen Raum flickt er zu Ende, solange er über PATCH_UNTIL_HP seiner Lebenspunkte ist.
+## Ein eigener Befehl in einen Raum unter O2_RETURN geht vor (z. B. ein Leck flicken): Die Person
+## bleibt dort, bis sie den Raum verlässt oder die Luft wieder O2_RETURN erreicht.
+## Beginnt eine Person zu ersticken (ohne gerade hinauszugehen), meldet das Ereignis `suffocating`.
+##
 ## Feuer (je Kachel): breitet sich bei genug Sauerstoff aus (im Raum und durch offene Türen),
 ## beschädigt das System im Raum und verletzt Crew.
 ##
@@ -97,7 +105,21 @@ const EXTINGUISH := 0.7  # Löschen je Person und Sekunde
 const BREACH_REPAIR_TIME := 5.0
 const HP_FIRE_TILE := 5.0
 const HP_FIRE_ROOM := 1.5
-const HP_SUFFOCATE := 6.0
+## Lebenspunkte je Sekunde unter O2_LOW: Ein Mensch (100 LP) hält gut 33 s durch.
+const HP_SUFFOCATE := 3.0
+## Darunter verlässt Crew den Raum von selbst (etwas über O2_LOW, damit sie meist ohne Schaden
+## hinauskommt).
+const O2_RETREAT := 0.15
+## So viel Luft braucht ein Raum, damit Crew dorthin ausweicht.
+const O2_SAFE := 0.3
+## Ab so viel Luft kehrt ausgewichene Crew zurück; darunter gilt ein eigener Befehl in den Raum als
+## Absicht (Rückzug aus).
+const O2_RETURN := 0.5
+## Wer im Raum ein Leck flickt, bleibt trotz schlechter Luft, solange er über diesem Anteil seiner
+## Lebenspunkte ist (Flicken dauert BREACH_REPAIR_TIME, Ersticken bis zur Hälfte gut 16 s).
+const PATCH_UNTIL_HP := 0.5
+## Sekunden zwischen zwei Suchen nach einem Ausweichraum, wenn keiner gefunden wurde.
+const RETREAT_RETRY := 1.0
 const HP_PER_HIT := 15.0
 const HEAL_PER_LEVEL := 6.0
 ## Sekunden bis zum Sprung bei einem Balken Antrieb; zwei Balken laden doppelt so schnell.
@@ -189,6 +211,13 @@ var death_causes := {}
 ## Enterer mit festem Zielraum (Befehl des Spielers an sein Außenteam): Enterer -> Raum. Sie gehen
 ## dorthin, kämpfen und sabotieren dort und ziehen nicht weiter.
 var _hold := {}
+## Crew verlässt Räume mit zu wenig Luft von selbst (siehe oben). Gegner aus: Ihre KI stellt die
+## Leute selbst auf.
+var auto_retreat := true
+## Crew, die gerade erstickt (für das einmalige Ereignis `suffocating`) -> true.
+var _suffocating := {}
+## Crew ohne Ausweichraum -> Sekunden bis zur nächsten Suche.
+var _retreat_wait := {}
 ## Meldungen für die Darstellung (z. B. Reparatur fertig); wer sie liest, leert die Liste.
 var events: Array[Dictionary] = []
 
@@ -660,10 +689,13 @@ func _update_crew_health(delta: float) -> void:
 			damage += HP_FIRE_TILE * member.fire_factor()
 		elif room >= 0 and not fires_in_room(room).is_empty():
 			damage += HP_FIRE_ROOM * member.fire_factor()
-		if room >= 0 and oxygen[room] < O2_LOW and member.breathes():
+		var choking := room >= 0 and oxygen[room] < O2_LOW and member.breathes()
+		if choking:
 			if damage <= 0.0:
 				cause = "sauerstoff"
 			damage += HP_SUFFOCATE
+		if crew.has(member):
+			_note_suffocating(member, choking, room)
 		var heal := member.medbay_factor()
 		if room == medbay and room >= 0 and not member.is_moving() and level("medbay") > 0 and heal > 0.0 and crew.has(member):
 			if member.hp < member.max_hp and member.activity == "":
@@ -674,6 +706,107 @@ func _update_crew_health(delta: float) -> void:
 			member.hp = minf(member.hp + regen * delta, member.max_hp)  # Petrani wachsen nach
 		if damage > 0.0:
 			_hurt(member, damage * delta, cause)
+
+
+## Meldet einmal `suffocating`, wenn eine Person zu ersticken beginnt und nicht gerade hinausgeht.
+func _note_suffocating(member: CrewMember, choking: bool, room: int) -> void:
+	if not choking:
+		_suffocating.erase(member)
+		return
+	if _suffocating.has(member) or is_retreating(member):
+		return
+	_suffocating[member] = true
+	events.append({"type": "suffocating", "name": member.display_name, "room": room,
+		"tile": member.tile_position(), "member": member})
+
+
+## Erstickt diese Person gerade (unter O2_LOW, atmet)?
+func is_suffocating(member: CrewMember) -> bool:
+	var room := layout.room_index_at(member.tile)
+	return room >= 0 and oxygen[room] < O2_LOW and member.breathes()
+
+
+## Geht die Person gerade wegen schlechter Luft hinaus?
+func is_retreating(member: CrewMember) -> bool:
+	return member.is_moving() and member.retreat_tile != Vector2i(-1, -1)
+
+
+## Luft im schlechtesten Raum, in dem eigene (atmende) Crew steht; ohne solche Crew der Schnitt.
+## Für die Anzeige oben links: Ein leerer Raum mit Crew darin fällt im Schnitt kaum auf.
+func crew_air() -> float:
+	var worst := INF
+	for member in crew:
+		var room := layout.room_index_at(member.tile)
+		if room >= 0 and member.breathes():
+			worst = minf(worst, oxygen[room])
+	return average_oxygen() if worst == INF else worst
+
+
+## Rückzug aus schlechter Luft und Rückkehr an den alten Platz (nur auto_retreat).
+func _air_retreat(delta: float) -> void:
+	for member in crew:
+		if member.is_moving() or _fighting.has(member) or not member.breathes():
+			continue
+		var room := layout.room_index_at(member.tile)
+		if room < 0:
+			continue
+		if member.air_order_room >= 0 and (room != member.air_order_room or oxygen[room] >= O2_RETURN):
+			member.air_order_room = -1  # Befehl erfüllt: Raum verlassen oder Luft wieder gut
+		if oxygen[room] < O2_RETREAT:
+			if member.air_order_room == room:
+				continue
+			if not breaches_in_room(room).is_empty() and member.hp > member.max_hp * PATCH_UNTIL_HP:
+				continue  # flickt das Leck zu Ende, statt den Raum aufzugeben
+			_retreat_wait[member] = float(_retreat_wait.get(member, 0.0)) - delta
+			if _retreat_wait[member] > 0.0:
+				continue
+			var refuge: Variant = _air_refuge(member, room)
+			if refuge == null:
+				_retreat_wait[member] = RETREAT_RETRY
+				continue
+			_retreat_wait.erase(member)
+			if member.retreat_tile == Vector2i(-1, -1):
+				member.retreat_tile = member.tile
+			member.pinned = false
+			_walk_to(member, refuge)
+			events.append({"type": "crew_retreat", "name": member.display_name, "room": room,
+				"tile": member.tile_position(), "member": member})
+			continue
+		_retreat_wait.erase(member)
+		var back := member.retreat_tile
+		if back == Vector2i(-1, -1) or room == layout.room_index_at(back):
+			member.retreat_tile = Vector2i(-1, -1)
+			continue
+		var home := layout.room_index_at(back)
+		if oxygen[home] < O2_RETURN or not fires_in_room(home).is_empty():
+			continue
+		member.retreat_tile = Vector2i(-1, -1)
+		if _reserved_tiles(member).has(back):
+			order_move(member, home)
+		elif _walk_to(member, back):
+			member.pinned = layout.is_console(back)
+
+
+## Freie Kachel im nächsten Raum mit mindestens O2_SAFE Luft und ohne Feuer (kürzester Weg),
+## sonst null.
+func _air_refuge(member: CrewMember, from_room: int) -> Variant:
+	var start := member.tile
+	var reserved := _reserved_tiles(member)
+	var best: Variant = null
+	var best_len := 0
+	for r in layout.rooms.size():
+		if r == from_room or oxygen[r] < O2_SAFE or not fires_in_room(r).is_empty():
+			continue
+		for t in layout.room_tiles(r):
+			if reserved.has(t) or not layout.is_walkable(t):
+				continue
+			var length := layout.find_path(start, t).size()
+			if length == 0:
+				continue
+			if best == null or length < best_len:
+				best = t
+				best_len = length
+	return best
 
 
 ## Verletzt ein Crewmitglied (z. B. bei einem Außeneinsatz); bei 0 LP stirbt es.
@@ -703,6 +836,8 @@ func _hurt(member: CrewMember, amount: float, cause := "ereignis") -> void:
 	_fighting.erase(member)
 	if crew.has(member):
 		crew.erase(member)
+		_suffocating.erase(member)
+		_retreat_wait.erase(member)
 		death_causes[member.display_name] = cause
 		events.append({"type": "crew_died", "name": member.display_name, "tile": member.tile_position(), "member": member})
 	elif intruders.has(member):
@@ -1029,6 +1164,8 @@ func update(delta: float) -> void:
 	_intruder_ai(delta)
 	_update_bots(delta)
 	_staff_consoles()
+	if auto_retreat:
+		_air_retreat(delta)
 	for member in crew:
 		if not member.is_moving() and layout.is_console(member.tile):
 			var room := layout.room_index_at(member.tile)
@@ -1086,6 +1223,7 @@ func order_move_to_tile(member: CrewMember, tile: Vector2i, displace := true) ->
 	if not _walk_to(member, tile):
 		return false
 	member.pinned = layout.is_console(tile)
+	_note_order(member, layout.room_index_at(tile))
 	if occupant:
 		occupant.pinned = false
 		var free: Variant = _nearest_free_tile(tile, layout.room_index_at(tile), occupant)
@@ -1115,7 +1253,19 @@ func order_move(member: CrewMember, room_idx: int) -> bool:
 	if best == null:
 		return false
 	member.pinned = false
-	return _walk_to(member, best)
+	if not _walk_to(member, best):
+		return false
+	_note_order(member, room_idx)
+	return true
+
+
+## Eigener Befehl: Der gemerkte Platz (Rückzug) verfällt. Ist im Zielraum wenig Luft, bleibt die
+## Person dort trotzdem (Leck flicken, Enterer stellen).
+func _note_order(member: CrewMember, room_idx: int) -> void:
+	member.retreat_tile = Vector2i(-1, -1)
+	_retreat_wait.erase(member)
+	var bad := room_idx >= 0 and oxygen[room_idx] < O2_RETURN
+	member.air_order_room = room_idx if bad else -1
 
 
 func _staff_consoles() -> void:
