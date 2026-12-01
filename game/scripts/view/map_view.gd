@@ -41,6 +41,8 @@ const COLOR_SHOP := Color("#EF9F27")
 const COLOR_REPAIR := Color("#85B7EB")
 const COLOR_EXIT := Color("#85B7EB")
 const COLOR_QUEST := Color("#A6A0EA")
+const COLOR_PLANET := Color("#639922")
+const COLOR_PLANET_HI := Color("#C0DD97")
 const COLOR_WARN := Color("#FAC775")
 const COLOR_BOX := Color("#0A0B16", 0.9)
 const COLOR_SHIP := Color("#E6EAF0")
@@ -260,6 +262,9 @@ func _draw_node(n: Dictionary) -> void:
 		draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), COLOR_OUTLINE)
 		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), c if not run.visited.has(n.id) else c.darkened(0.3))
 		return
+	if n.type == "planet" and not overrun:
+		_draw_planet(p, run.visited.has(n.id))
+		return
 	if run.is_quest_target(n.id) and not overrun:
 		_draw_quest_marker(p, pulse)
 	elif _beacon_visible(n.id):
@@ -276,6 +281,16 @@ func _draw_node(n: Dictionary) -> void:
 		radius = 3.0
 	draw_circle(p, radius + 1.0, COLOR_OUTLINE)
 	draw_circle(p, radius, color)
+
+
+## Planet: kleine Kugel mit Ring (besucht: dunkler).
+func _draw_planet(p: Vector2, visited: bool) -> void:
+	var c := COLOR_PLANET.darkened(0.35) if visited else COLOR_PLANET
+	draw_circle(p, 5.0, COLOR_OUTLINE)
+	draw_circle(p, 4.0, c)
+	draw_circle(p + Vector2(-1, -1), 1.5, COLOR_PLANET_HI if not visited else c.lightened(0.2))
+	draw_line(p + Vector2(-7, 2), p + Vector2(7, -2), COLOR_OUTLINE, 2.0)
+	draw_line(p + Vector2(-6, 2), p + Vector2(6, -2), COLOR_PLANET_HI if not visited else c, 1.0)
 
 
 ## Auftragsziel: pulsierender Ring und ein Fähnchen mit „!“ über dem System.
@@ -330,6 +345,8 @@ func _draw_labels() -> void:
 			_draw_tag(below, Loc.t("HÄNDLER"), COLOR_SHOP, true)
 		elif n.type == "reparatur" and not run.visited.has(n.id):
 			_draw_tag(below, Loc.t("REPARATUR"), COLOR_REPAIR, true)
+		elif n.type == "planet" and not run.visited.has(n.id):
+			_draw_tag(below + Vector2(0, 1), Loc.t("PLANET"), COLOR_PLANET_HI, true)
 		elif _beacon_visible(n.id):
 			_draw_tag(below, Loc.t("NOTRUF"), COLOR_BOSS, true)
 
@@ -376,6 +393,8 @@ func _draw_info_box(id: int) -> void:
 			title = Loc.t("Händler: Treibstoff, Reparatur")
 		"reparatur":
 			title = Loc.t("Reparaturstation")
+		"planet":
+			title = Loc.t("Planet: Landen kostet Zeit (Jäger +1)") if run.is_hunt() else Loc.t("Planet: Außenteam möglich")
 	if _beacon_visible(id):
 		title = Loc.t("Notruf empfangen")
 	if run.is_quest_target(id):

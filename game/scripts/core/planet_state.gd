@@ -24,6 +24,7 @@ extends RefCounted
 ##         Karte in Lesereihenfolge, z. B. Logbuch-Einträge fürs Lexikon)
 
 const TILE := 14
+const BLOCKS_PATH := "res://data/planets/blocks.json"
 const BLOCKED := ["#", "=", "K", "V"]
 ## Atmende Figuren im Gas verlieren so viele Lebenspunkte je Sekunde.
 const GAS_DPS := 8.0
@@ -97,7 +98,8 @@ static func load_json(path: String) -> PlanetState:
 ## Setzt eine Karte aus Bausteinen zusammen: Landeplatz links, `middle` zufällige Mittelstücke,
 ## ein Zielstück rechts. Alle Bausteine sind gleich hoch und haben in der Mittelzeile einen
 ## offenen Durchgang an beiden Rändern, darum ist das Ziel immer erreichbar (Test).
-static func generate(seed_value: int, middle := 2, blocks_path := "res://data/planets/blocks.json") -> PlanetState:
+## `goal_id`: festes Zielstück (id aus "goal"), leer = zufällig.
+static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, goal_id := "") -> PlanetState:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(blocks_path))
 	if not data is Dictionary:
 		push_error("Bausteine nicht lesbar: %s" % blocks_path)
@@ -110,7 +112,11 @@ static func generate(seed_value: int, middle := 2, blocks_path := "res://data/pl
 	var parts: Array = [pick.call("start")]
 	for i in middle:
 		parts.append(pick.call("middle"))
-	parts.append(pick.call("goal"))
+	var goal: Array = pick.call("goal")
+	for g: Dictionary in data.get("goal", []):
+		if goal_id != "" and str(g.get("id", "")) == goal_id:
+			goal = g.get("rows", [])
+	parts.append(goal)
 	var rows: Array[String] = []
 	var height: int = (parts[0] as Array).size()
 	for y in height:

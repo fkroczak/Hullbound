@@ -120,6 +120,10 @@ var _rng := RandomNumberGenerator.new()
 ## Was der offene Dialog ist: {kind: "event"|"result"|"shop"|"repair", ...}
 var _ctx: Dictionary = {}
 var _shop_note := ""
+## Außenteam auf einer begehbaren Planetenkarte (Stufe einer Planeten-Ereigniskette), leer = keins.
+## {title, seed, middle, goal, next, fail}. Solange es unterwegs ist, steht der Run wie bei einem
+## offenen Dialog (kein Sprung, kein Kampf, kein Ausbau); ship_screen.gd zeigt die Karte.
+var away: Dictionary = {}
 
 
 func _init(p_seed := 0, p_mode := MODE_HUNT, p_loadout := {}) -> void:
@@ -171,12 +175,13 @@ func _setup_sector() -> void:
 			var id := events.pick("ereignis", _rng, used)
 			node_events[n.id] = id
 			used[id] = true
+	_place_planets()
 
 
 ## Eigener Sprung vom geschafften Ausgang in den nächsten Sektor. Kostet wie jeder Sprung Treibstoff.
 ## `flight`: aus einem laufenden Kampf heraus (etwa Piraten nach einem Notsignal am Ausgang).
 func can_leave_sector(flight := false) -> bool:
-	return result == "" and sector_cleared and dialog.is_empty() and (flight or not needs_battle()) and fuel >= jump_cost()
+	return result == "" and sector_cleared and dialog.is_empty() and away.is_empty() and (flight or not needs_battle()) and fuel >= jump_cost()
 
 
 func leave_sector() -> bool:
@@ -312,7 +317,7 @@ func is_beacon(id: int) -> bool:
 
 
 func can_jump_to(id: int, flight := false) -> bool:
-	return result == "" and not sector_cleared and dialog.is_empty() and (flight or not needs_battle()) \
+	return result == "" and not sector_cleared and dialog.is_empty() and away.is_empty() and (flight or not needs_battle()) \
 		and fuel >= jump_cost() and node().links.has(id)
 
 
@@ -453,11 +458,13 @@ func _open_node_dialog() -> void:
 		"reparatur":
 			_shop_note = ""
 			_open_repair()
+		"planet":
+			_open_event(node_events.get(current, ""))
 
 
 ## Ohne Treibstoff festsitzen: Notsignal senden (auch am geschafften Ausgang).
 func can_send_distress() -> bool:
-	return result == "" and dialog.is_empty() and not needs_battle() and fuel < jump_cost() \
+	return result == "" and dialog.is_empty() and away.is_empty() and not needs_battle() and fuel < jump_cost() \
 		and (node().type != "boss" or cleared.has(current))
 
 
@@ -471,7 +478,7 @@ func send_distress() -> bool:
 ## Am aktuellen Knoten wartet ein Gegner, der noch nicht besiegt oder abgehängt ist.
 ## Wer vor dem Boss flieht, springt weg; der Boss wartet weiter am Ausgang.
 func needs_battle() -> bool:
-	if result != "" or fleeing or not dialog.is_empty():
+	if result != "" or fleeing or not dialog.is_empty() or not away.is_empty():
 		return false
 	if hunter_battle or pending_battle.has(current):
 		return true  # auch am geschafften Ausgang, etwa nach einem Notsignal
@@ -643,7 +650,9 @@ func _choose_event(index: int) -> void:
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
 		"choices": [{"text": follow, "enabled": true, "special": false}]}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
-		"next": outcome.get("next", "")}
+		"next": outcome.get("next", ""), "walk": outcome.get("walk", {}), "title": dialog.title}
+	if not (_ctx.walk as Dictionary).is_empty():
+		dialog.choices[0].text = Loc.t("Außenteam wählen")
 
 
 func _close_result() -> void:
@@ -652,10 +661,14 @@ func _close_result() -> void:
 	_ctx = {}
 	if result != "":
 		return
-	if ctx.next != "":
+	if not (ctx.get("walk", {}) as Dictionary).is_empty():
+		_start_away(ctx.walk, ctx.get("title", ""))
+	elif ctx.next != "":
 		_open_event(ctx.next)
 	elif ctx.battle:
 		pending_battle[current] = ctx.victory
+	elif node().type == "planet" and is_overrun(current):
+		hunter_battle = true  # die Landung hat zu lange gedauert: Die Jäger sind da
 
 
 # --- Händler und Reparaturstation ---
@@ -1198,6 +1211,12 @@ func _apply(effects: Dictionary) -> Array[String]:
 		parts.append(_flag_text(effects.flag))
 	if effects.has("quest"):
 		parts.append(_start_quest(str(effects.quest)))
+	if effects.get("land", false) and mode == MODE_HUNT:
+		front += FRONT_STEP
+		_drop_overrun_quests()
+		parts.append(Loc.t("Die Jäger rücken einen Sprung vor"))
+	if effects.has("story") and Codex.discover(Codex.KIND_STORY, str(effects.story)):
+		parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(str(effects.story)).get("title", effects.story))))
 	ship.events.clear()  # Todesmeldungen gehören nicht in den nächsten Kampf
 	if ship.is_destroyed() or ship.is_crew_dead():
 		result = "verloren"
@@ -1409,7 +1428,7 @@ static func _arm_enemy(enemy: ShipState, weapons: Array, shield_bonus: int) -> v
 
 ## Ausbauen geht nur ohne Kampf, ohne offenen Dialog und solange der Run läuft.
 func can_refit() -> bool:
-	return result == "" and not ship.in_combat and dialog.is_empty()
+	return result == "" and not ship.in_combat and dialog.is_empty() and away.is_empty()
 
 
 ## Preis für den nächsten Balken eines Systems; -1, wenn es nicht ausbaubar oder schon voll ist.
@@ -1451,3 +1470,81 @@ func buy_perk(id: String) -> bool:
 		return false
 	scrap -= perk_price(id)
 	return grant_perk(ship, id)
+
+
+# --- Planeten: Ereignisketten mit begehbaren Stufen ---
+
+## Planeten je Sektor (sichtbar auf der Karte wie Händler) und Rohstoffe je Fundstück auf der Karte.
+const PLANETS_PER_SECTOR := 2
+const PLANET_FIND_SCRAP := 3
+
+
+## Macht aus PLANETS_PER_SECTOR Ereignis- oder Leer-Knoten Planeten (einer links, einer rechts der
+## Mitte) und gibt ihnen den Anfang einer Planeten-Ereigniskette (Pool „planet“). Eigener Zufall,
+## damit die übrige Karte und die Ereignisse gleich bleiben.
+func _place_planets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "planet"])
+	var used := {}
+	for half in PLANETS_PER_SECTOR:
+		var lo := float(half) / PLANETS_PER_SECTOR
+		var hi := float(half + 1) / PLANETS_PER_SECTOR
+		var options: Array[int] = []
+		for n in map.nodes:
+			if n.type in ["ereignis", "leer"] and n.pos.x >= lo and n.pos.x < hi and n.id != current:
+				options.append(n.id)
+		var chain := events.pick("planet", rng, used)
+		if options.is_empty() or chain == "":
+			continue
+		var id: int = options[rng.randi() % options.size()]
+		map.nodes[id].type = "planet"
+		node_events[id] = chain
+		used[chain] = true
+
+
+## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate).
+func _start_away(walk: Dictionary, title: String) -> void:
+	away = {"title": title, "seed": hash([seed_value, sector, current, total_jumps, title]),
+		"middle": clampi(int(walk.get("middle", 2)), 1, 3), "goal": str(walk.get("goal", "")),
+		"next": str(walk.get("next", "")), "fail": str(walk.get("fail", walk.get("next", "")))}
+
+
+## Erzeugt die Planetenkarte des laufenden Außeneinsatzes.
+func away_planet() -> PlanetState:
+	if away.is_empty():
+		return null
+	var p := PlanetState.generate(int(away.seed), int(away.middle), PlanetState.BLOCKS_PATH, str(away.goal))
+	p.display_name = str(away.title)
+	return p
+
+
+## Außeneinsatz beendet. `hp`: Name -> Lebenspunkte des Teams am Ende (<= 0 = gestorben);
+## `found`: aufgehobene Fundstücke. Verletzungen und Tote kommen an Bord an, danach geht die Kette
+## mit `next` (Erfolg) bzw. `fail` weiter; die Folgen stehen über dem Text.
+func finish_away(success: bool, hp: Dictionary, found := 0) -> void:
+	if away.is_empty():
+		return
+	var parts: Array[String] = []
+	for member: CrewMember in ship.crew.duplicate():
+		if not hp.has(member.display_name):
+			continue
+		var left := float(hp[member.display_name])
+		if left <= 0.0:
+			ship.hurt(member, member.hp + CrewMember.MAX_HP * 2.0)
+			parts.append(Loc.t("%s ist gestorben") % member.display_name)
+		elif left < member.hp - 0.5:
+			parts.append(Loc.t("%s verletzt (%d LP)") % [member.display_name, roundi(left)])
+			member.hp = left
+	if found > 0:
+		var s := roundi(found * PLANET_FIND_SCRAP * scrap_gain())
+		scrap += s
+		parts.append(Loc.t("Fundstücke: %+d Rohstoffe") % s)
+	ship.events.clear()
+	var next := str(away.next if success else away.fail)
+	away = {}
+	if ship.is_crew_dead():
+		result = "verloren"
+		return
+	_open_event(next)
+	if not parts.is_empty() and not dialog.is_empty():
+		dialog.text = " · ".join(parts) + "\n\n" + str(dialog.text)

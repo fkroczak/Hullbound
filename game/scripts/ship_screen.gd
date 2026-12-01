@@ -100,6 +100,8 @@ var coach: TutorialCoach
 var tele_button: HudButton
 ## TELEPORTER gedrückt: der nächste Tipp aufs Gegnerschiff wählt den Zielraum.
 var _beam_mode := false
+## Laufender Außeneinsatz auf einer Planetenkarte (sonst null).
+var _away: AwayMission
 ## Tutorial: Energie wurde verteilt, Tür oder Schleuse geschaltet, Kampf gewonnen.
 var _tut_power := false
 var _tut_won := false
@@ -335,6 +337,10 @@ func _enter_node() -> void:
 	Game.can_save = true
 	if run.result != "":
 		_show_run_over()
+		return
+	if not run.away.is_empty():
+		_phase = "ruhe"
+		_open_away()
 		return
 	if not run.dialog.is_empty():
 		_phase = "ruhe"
@@ -643,12 +649,45 @@ func _on_choice(index: int) -> void:
 	call_deferred("_discover")
 	run.choose(index)
 	Game.save()
+	if not run.away.is_empty():
+		dialog.show_dialog({})
+		_open_away()
+		return
 	if not run.dialog.is_empty():
 		_show_run_dialog()
 		return
 	dialog.show_dialog({})
 	if run.result != "":
 		_show_run_over()
+	elif run.needs_battle():
+		_start_battle()
+
+
+## Außeneinsatz (Planeten-Ereigniskette): die begehbare Karte über allem, das Schiff steht so lange.
+func _open_away() -> void:
+	if _away:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	_away = AwayMission.new()
+	layer.add_child(_away)
+	_away.setup(run)
+	_away.finished.connect(_on_away_finished)
+	Sfx.play("dialog_open")
+
+
+func _on_away_finished(success: bool, hp: Dictionary, found: int) -> void:
+	run.finish_away(success, hp, found)
+	_away.get_parent().queue_free()
+	_away = null
+	call_deferred("_discover")
+	Game.save()
+	if run.result != "":
+		_show_run_over()
+	elif not run.dialog.is_empty():
+		_show_run_dialog()
+		Sfx.play("dialog_open")
 	elif run.needs_battle():
 		_start_battle()
 
@@ -814,7 +853,7 @@ func _process(delta: float) -> void:
 	enemy_view.sensor_level = state.level("sensoren")
 	_update_sound_loops()
 	Music.situation(_music_situation())
-	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" \
+	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" or _away != null \
 			or settings_panel.visible or ship_panel.visible or shop_panel.visible or coach.wants_pause():
 		return  # Spiel steht, Befehle gehen trotzdem
 	delta *= Settings.speed()

@@ -1,20 +1,26 @@
 class_name EventBook
 extends RefCounted
-## Ereignisse aus data/events.json (Format siehe "_doc" dort). Reine Logik, keine Nodes.
+## Ereignisse aus data/events.json und data/planet_events.json (Format siehe "_doc" dort).
+## Reine Logik, keine Nodes.
 
 const PATH := "res://data/events.json"
+## Planeten-Ereignisketten (Pool „planet“ für den Anfang, „planet_stufe“ für Folgestufen).
+const PLANET_PATH := "res://data/planet_events.json"
 
 var events: Dictionary = {}  # id -> Ereignis
 
 
 static func load_default() -> EventBook:
 	var book := EventBook.new()
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if typeof(data) != TYPE_DICTIONARY:
-		push_error("Ereignisse sind kein gültiges JSON: %s" % PATH)
-		return book
-	for e: Dictionary in data.get("events", []):
-		book.events[e.id] = e
+	for path in [PATH, PLANET_PATH]:
+		if not FileAccess.file_exists(path):
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(data) != TYPE_DICTIONARY:
+			push_error("Ereignisse sind kein gültiges JSON: %s" % path)
+			continue
+		for e: Dictionary in data.get("events", []):
+			book.events[e.id] = e
 	return book
 
 
@@ -51,7 +57,7 @@ func pick(pool: String, rng: RandomNumberGenerator, exclude := {}) -> String:
 
 ## Prüft alle Ereignisse auf Tippfehler in Effekten und Bedingungen. Liefert Fehlertexte.
 func validate() -> Array[String]:
-	const EFFECTS := ["scrap", "fuel", "hull", "hull_full", "crew_hp", "crew_lose", "crew_add", "species", "flag", "weapon", "quest", "battery", "module"]
+	const EFFECTS := ["scrap", "fuel", "hull", "hull_full", "crew_hp", "crew_lose", "crew_add", "species", "flag", "weapon", "quest", "battery", "module", "land", "story"]
 	var errors: Array[String] = []
 	for id: String in events:
 		var e: Dictionary = events[id]
@@ -77,6 +83,15 @@ func validate() -> Array[String]:
 						errors.append("%s: unbekannte Spezies %s" % [id, effects.species])
 				if outcome.has("next") and not events.has(outcome.next):
 					errors.append("%s: Folgeereignis %s fehlt" % [id, outcome.next])
+				var walk: Dictionary = outcome.get("walk", {})
+				for key in ["next", "fail"]:
+					if walk.has(key) and not events.has(walk[key]):
+						errors.append("%s: Folgeereignis %s der Planetenkarte fehlt" % [id, walk[key]])
+				if not walk.is_empty() and not walk.has("next"):
+					errors.append("%s: Planetenkarte ohne next" % id)
+				var story: String = str(outcome.get("effects", {}).get("story", ""))
+				if story != "" and Codex.story(story).is_empty():
+					errors.append("%s: unbekanntes Story-Fragment %s" % [id, story])
 			var req: Dictionary = choice.get("requires", {})
 			if req.has("species") and not Species.known(str(req.species)):
 				errors.append("%s: unbekannte Spezies %s in requires" % [id, req.species])

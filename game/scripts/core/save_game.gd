@@ -178,6 +178,7 @@ static func to_dict(run: RunState) -> Dictionary:
 			"result": run.result,
 			"dialog": run.dialog,
 			"ctx": run._ctx,
+			"away": run.away,
 			"shop_note": run._shop_note,
 			"last_reward": run.last_reward,
 			"shop_stock": run.shop_stock,
@@ -222,6 +223,7 @@ static func from_dict(data: Dictionary, mode := RunState.MODE_HUNT) -> RunState:
 	run.result = r.get("result", "")
 	run.dialog = r.get("dialog", {})
 	run._ctx = r.get("ctx", {})
+	run.away = r.get("away", {}) if r.get("away") is Dictionary else {}
 	run._shop_note = r.get("shop_note", "")
 	run.last_reward = r.get("last_reward", "")
 	run.shop_stock = {}
