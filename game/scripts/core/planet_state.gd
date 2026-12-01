@@ -123,7 +123,7 @@ static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, g
 	rng.seed = seed_value
 	var pick := func(kind: String) -> Array:
 		var list: Array = (data.get(kind, []) as Array)
-		return (list[rng.randi() % list.size()] as Dictionary).get("rows", [])
+		return block_rows(list[rng.randi() % list.size()], rng)
 	var parts: Array = [pick.call("start")]
 	for i in middle:
 		parts.append(pick.call("middle"))
@@ -144,6 +144,102 @@ static func generate(seed_value: int, middle := 2, blocks_path := BLOCKS_PATH, g
 	p.display_name = str(data.get("name", ""))
 	p.set_rows(rows)
 	return p
+
+
+## Zeilen eines Bausteins; `procedural` erzeugt ihn mit `rng` (labyrinth: maze_rows).
+static func block_rows(block: Dictionary, rng: RandomNumberGenerator) -> Array:
+	if str(block.get("procedural", "")) == "labyrinth":
+		return maze_rows(rng)
+	return block.get("rows", [])
+
+
+## Labyrinth als Mittelstück (16 × 12): Irrgarten mit 1 Kachel breiten Gängen (Tiefensuche über
+## 7 × 5 Zellen), dazu einige Querverbindungen, damit es mehrere Wege gibt; eine davon ist eine
+## verriegelte Luke als Abkürzung. In Sackgassen liegen zwei Fundstücke, vor einem davon treibt
+## eine kleine Gaswolke (Timing). Ein- und Ausgang wie bei allen Bausteinen in Zeile 6–8.
+static func maze_rows(rng: RandomNumberGenerator) -> Array:
+	const W := 16
+	const H := 12
+	const CW := 7
+	const CH := 5
+	var g: Array = []
+	for y in H:
+		var row: Array = []
+		row.resize(W)
+		row.fill("#")
+		g.append(row)
+	var cell := func(cx: int, cy: int) -> Vector2i: return Vector2i(1 + 2 * cx, 1 + 2 * cy)
+	var seen := {}
+	var stack: Array[Vector2i] = [Vector2i(0, 3)]
+	seen[Vector2i(0, 3)] = true
+	var c0: Vector2i = cell.call(0, 3)
+	g[c0.y][c0.x] = "."
+	var dirs: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+	while not stack.is_empty():
+		var cur: Vector2i = stack.back()
+		var options: Array[Vector2i] = []
+		for d in dirs:
+			var n := cur + d
+			if n.x >= 0 and n.y >= 0 and n.x < CW and n.y < CH and not seen.has(n):
+				options.append(n)
+		if options.is_empty():
+			stack.pop_back()
+			continue
+		var nxt: Vector2i = options[rng.randi() % options.size()]
+		seen[nxt] = true
+		var a: Vector2i = cell.call(cur.x, cur.y)
+		var b: Vector2i = cell.call(nxt.x, nxt.y)
+		g[b.y][b.x] = "."
+		g[(a.y + b.y) / 2][(a.x + b.x) / 2] = "."
+		stack.append(nxt)
+	# Querverbindungen: ein paar Wände zwischen Nachbarzellen öffnen, die erste wird eine Luke
+	var walls: Array[Vector2i] = []
+	for cy in CH:
+		for cx in CW:
+			var p: Vector2i = cell.call(cx, cy)
+			if cx + 1 < CW and g[p.y][p.x + 1] == "#":
+				walls.append(Vector2i(p.x + 1, p.y))
+			if cy + 1 < CH and g[p.y + 1][p.x] == "#":
+				walls.append(Vector2i(p.x, p.y + 1))
+	for i in mini(4, walls.size()):
+		var k := rng.randi() % walls.size()
+		var w: Vector2i = walls[k]
+		walls.remove_at(k)
+		g[w.y][w.x] = "+" if i == 0 else "."
+	# Ein- und Ausgang (Zeile 6–8 an beiden Rändern begehbar)
+	for y in [6, 7, 8]:
+		g[y][0] = "."
+		g[y][W - 1] = "."
+	g[7][W - 2] = "."
+	# Sackgassen: Fundstücke, vor einem eine Gaswolke
+	var ends: Array[Vector2i] = []
+	for cy in CH:
+		for cx in CW:
+			var p: Vector2i = cell.call(cx, cy)
+			if p == Vector2i(1, 7) or p == Vector2i(13, 7):
+				continue
+			var open := 0
+			for d in dirs:
+				if g[p.y + d.y][p.x + d.x] != "#":
+					open += 1
+			if open == 1:
+				ends.append(p)
+	if ends.is_empty():  # selten: alle Sackgassen durch Querverbindungen aufgelöst
+		ends.append(cell.call(3, 0 if rng.randf() < 0.5 else CH - 1))
+	for i in mini(2, ends.size()):
+		var k := rng.randi() % ends.size()
+		var e: Vector2i = ends[k]
+		ends.remove_at(k)
+		g[e.y][e.x] = "L"
+		if i == 0:
+			for d in dirs:
+				if g[e.y + d.y][e.x + d.x] == ".":
+					g[e.y + d.y][e.x + d.x] = "~"
+					break
+	var rows: Array = []
+	for row: Array in g:
+		rows.append("".join(row))
+	return rows
 
 
 func set_rows(rows: Array, pickup_ids: Array = []) -> void:

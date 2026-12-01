@@ -338,3 +338,13 @@ Prüfen: `run_tests.gd` (211 Tests) und die Rauchtests ohne Skriptfehler; Bildsc
 Prüfen: `run_tests.gd` (214 Tests), alle Rauchtests und der Prolog-Durchlauf ohne Skriptfehler; Speichern/Laden mit der Korvette geprüft; Bildschirmfotos angesehen (Kampf mit Korvette und Schlepper, Energieleiste, Startauswahl, treibendes Gas mit Quelle, Außenhüllen).
 
 **Offen:** Die neuen Schiffe sind nicht gegen Testspiele abgestimmt; Bergungsfrachter, Kurier- und Kanonenfrachter sind weiter Frachter-Varianten.
+
+## Mehr Hindernisse und Labyrinthe auf Planeten (Wunsch Spielleiter, 1.12.2026 nachts)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Neue Mittelstücke | Brandgang (kurz durchs Feuer oder lang außen herum; Fundstück nur durchs Feuer), Engpass (Gasquelle füllt den direkten Weg, Umweg oben/unten), Wrackhalle (16 breit, vier Räume hinter Luken: Fundstück, Medkit, Gasraum mit Fundstück, Brand mit Fundstück; treibende Wolken in der Halle) | Jede Stelle soll eine Abwägung sein: Zeit gegen Lebenspunkte gegen Beute. Jeder Baustein hat einen sicheren Umweg (geprüft) | `data/planets/blocks.json` |
+| Labyrinth | Je Karte neu erzeugt (Tiefensuche über 7 × 5 Zellen, 16 × 12), 4 Querwege (einer als Luke), 2 Fundstücke in Sackgassen, vor einem eine Gaswolke. Gibt es keine Sackgasse mehr, liegt das Fundstück an einer festen Zelle | Irrwege und Abkürzungen fordern Planung, ohne je unlösbar zu sein | `PlanetState.maze_rows`, `block_rows`, `"procedural": "labyrinth"`; Test `test_labyrinth_blocks_are_solvable` (100 Seeds) |
+| Kartengröße | Mittelstücke dürfen breiter als 8 sein; die Anzahl je Kette (`walk.middle`) bleibt | Breitere Stücke bringen mehr Inhalt, ohne jede Kette länger zu machen | `PlanetState.generate`, Test `test_planet_generated_maps_are_valid` |
+
+**Offen:** Die älteren, einfachen Mittelstücke kommen gleich oft vor wie die neuen; bei Bedarf Gewichte ergänzen.

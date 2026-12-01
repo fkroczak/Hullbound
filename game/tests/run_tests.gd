@@ -2829,7 +2829,7 @@ func test_planet_generated_maps_are_valid() -> void:
 	for seed_value in range(1, 31):
 		var p := PlanetState.generate(seed_value, 2)
 		check(p != null and p.validate().is_empty(), "Erzeugte Karte %d: %s" % [seed_value, ", ".join(p.validate()) if p else "null"])
-		check(p.size.x == 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
+		check(p.size.x >= 9 + 2 * 8 + 8 and p.size.y == 12, "Erzeugte Karte %d hat %s Kacheln" % [seed_value, p.size])
 	var a := PlanetState.generate(7, 2)
 	var b := PlanetState.generate(7, 2)
 	check(a.terrain == b.terrain, "Gleicher Seed, andere Karte")
@@ -2843,9 +2843,12 @@ func test_every_block_combination_is_walkable() -> void:
 	for goal: Dictionary in data.goal:
 		goal_ids[goal.id] = true
 		for middle: Dictionary in data.middle:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(middle.id + goal.id)
+			var mrows: Array = PlanetState.block_rows(middle, rng)
 			var rows: Array[String] = []
 			for y in start.size():
-				rows.append(str(start[y]) + str(middle.rows[y]) + str(middle.rows[y]) + str(goal.rows[y]))
+				rows.append(str(start[y]) + str(mrows[y]) + str(mrows[y]) + str(goal.rows[y]))
 			var p := PlanetState.new()
 			p.set_rows(rows)
 			check(p.validate().is_empty(), "%s + %s: %s" % [middle.id, goal.id, ", ".join(p.validate())])
@@ -3522,3 +3525,20 @@ func test_gas_drifts_and_vents_fill() -> void:
 	check(p.is_gas(Vector2i(1, 6)) and p.is_gas(Vector2i(2, 6)), "Quelle füllt ihr Feld nicht")
 	for t: Vector2i in p._gas:
 		check(not (p.char_at(t) in PlanetState.BLOCKED), "Gas auf Fels bei %s" % t)
+
+
+func test_labyrinth_blocks_are_solvable() -> void:
+	for seed_value in range(1, 101):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var rows: Array = PlanetState.maze_rows(rng)
+		check(rows.size() == 12 and str(rows[0]).length() == 16, "Labyrinth %d hat falsche Größe" % seed_value)
+		var p := PlanetState.new()
+		p.set_rows(rows)
+		var saved := p.doors.duplicate()
+		p.doors.clear()  # Luken lassen sich öffnen
+		check(not p.find_path(Vector2i(0, 7), Vector2i(15, 7)).is_empty(), "Labyrinth %d nicht durchgängig" % seed_value)
+		for t: Vector2i in p.pickups:
+			check(not p.find_path(Vector2i(0, 7), t).is_empty(), "Labyrinth %d: Fundstück %s nicht erreichbar" % [seed_value, t])
+		check(p.pickups.size() >= 1, "Labyrinth %d ohne Fundstück" % seed_value)
+		p.doors = saved

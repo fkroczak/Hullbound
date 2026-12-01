@@ -1,5 +1,5 @@
 {
-  "_doc": "Bausteine für begehbare Planetenkarten (PlanetState.generate): ein Start links, Mittelstücke, ein Ziel rechts. Alle 12 Zeilen hoch; Zeilen 6 bis 8 sind an beiden Rändern begehbar, damit jede Kombination durchgängig ist. Start 9 breit mit Außenwand links, Ziel mit Außenwand rechts. Zeichen siehe scripts/core/planet_state.gd.",
+  "_doc": "Bausteine für begehbare Planetenkarten (PlanetState.generate): ein Start links, Mittelstücke, ein Ziel rechts. Alle 12 Zeilen hoch; Zeilen 6 bis 8 sind an beiden Rändern begehbar, damit jede Kombination durchgängig ist. Start 9 breit mit Außenwand links, Ziel mit Außenwand rechts. Mittelstücke dürfen breiter sein (Wrackhalle 16). procedural: Baustein wird je Karte erzeugt (labyrinth: PlanetState.maze_rows, 16 breit). Zeichen siehe scripts/core/planet_state.gd.",
   "name": "Unbekannter Planet",
   "start": [
     {
@@ -190,6 +190,61 @@
         "..~~....",
         "########"
       ]
+    },
+    {
+      "id": "brandgang",
+      "rows": [
+        "########",
+        "#......#",
+        "#.####.#",
+        "#.#..#.#",
+        "#.#.L#.#",
+        "#.##.#.#",
+        "..#..#..",
+        "..****..",
+        "..#..#..",
+        "#.##.#.#",
+        "#......#",
+        "########"
+      ]
+    },
+    {
+      "id": "engpass",
+      "rows": [
+        "########",
+        "#......#",
+        "#.####.#",
+        "#.#..#.#",
+        "#.#Q.#.#",
+        "#.#~~#.#",
+        "..~~~~..",
+        "..~~~~..",
+        "..~~~~..",
+        "#.####.#",
+        "#......#",
+        "########"
+      ]
+    },
+    {
+      "id": "wrackhalle",
+      "rows": [
+        "################",
+        "#.=====..=====.#",
+        "#.=L..+..+..H=.#",
+        "#.=====..=====.#",
+        "#..............#",
+        "#..~~......~~..#",
+        "................",
+        "......####......",
+        "................",
+        "#.=====..=====.#",
+        "#.=Q~L+..+.L*=.#",
+        "################"
+      ]
+    },
+    {
+      "id": "labyrinth",
+      "procedural": "labyrinth"
     }
   ],
   "goal": [
