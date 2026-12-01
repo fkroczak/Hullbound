@@ -2088,3 +2088,13 @@ func test_medbay_does_not_heal_intruders_but_fire_hurts_them() -> void:
 	state.start_fire(tile)
 	_settle(state, 1.0)
 	check(enemy.hp < 50.0, "Feuer verletzt Enterer nicht")
+
+
+## Fehler: Im Kampf war trotz geladenem Antrieb und Pilot kein Fluchtziel erreichbar.
+func test_flight_target_reachable_during_battle() -> void:
+	var run := RunState.new(3)
+	run.current = run.map.boss_id()
+	check(run.needs_battle(), "Boss wartet nicht")
+	var target: int = run.node().links[0]
+	check(not run.can_jump_to(target), "Ohne Kampf-Flucht darf der Sprung am Kampfknoten nicht gehen")
+	check(run.can_jump_to(target, true), "Fluchtziel im Kampf nicht erreichbar")

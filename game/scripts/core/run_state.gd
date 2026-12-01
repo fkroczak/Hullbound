@@ -306,8 +306,8 @@ func is_beacon(id: int) -> bool:
 	return node_events.has(id) and events.get_event(node_events[id]).get("beacon", false)
 
 
-func can_jump_to(id: int) -> bool:
-	return result == "" and not sector_cleared and dialog.is_empty() and not needs_battle() \
+func can_jump_to(id: int, flight := false) -> bool:
+	return result == "" and not sector_cleared and dialog.is_empty() and (flight or not needs_battle()) \
 		and fuel >= jump_cost() and node().links.has(id)
 
 

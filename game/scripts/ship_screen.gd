@@ -406,6 +406,7 @@ func _open_map() -> void:
 	Sfx.play("map_open")
 	map_view.refresh()
 	map_view.can_jump = state.jump_ready()
+	map_view.in_flight = battle != null and _phase == "kampf"
 	map_view.hint = _map_hint()
 	map_view.visible = true
 	ship_view.select(null)
