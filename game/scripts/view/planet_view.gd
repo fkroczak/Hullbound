@@ -10,7 +10,8 @@ signal selection_changed(member: CrewMember)
 
 const TS := PlanetState.TILE
 const HIT_RADIUS := 0.8
-const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter.png")
+## Gelandetes Schiff: Außenansicht ohne Innenräume (tools/artgen: build.py frachter).
+const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter_aussen.png")
 ## Kachelatlas (14 px): Zeile 0 Kiste, offene Kiste, drei Kristalladern; Zeile 1 Wrackwand und
 ## Zeile 2 Kapselwand je Nachbarmaske (1 oben, 2 rechts, 4 unten, 8 links); Zeilen 3–4 Gas-Frames
 ## (je Frame ein Block aus 2 × 2 Kacheln).
@@ -49,6 +50,8 @@ var last_order: CrewMember
 var person_alive := true
 var person_has_crystal := true
 var person_species := "veyari"
+## Fundstelle (Ziel „fund“) schon geborgen: Kiste steht offen, kein Peilsignal mehr.
+var fund_taken := false
 var _sprites := {}  # CrewMember -> Sprite2D
 ## Kacheln mit Fundstück seit dem Laden: Aufgehobene bleiben als offene Kiste liegen.
 var _crates: Array[Vector2i] = []
@@ -130,6 +133,7 @@ func _draw() -> void:
 	for t: Vector2i in planet.doors:
 		_draw_door(t)
 	_draw_fires()
+	_draw_fund()
 	_draw_person()
 	_draw_gas()
 	# Laufziele und Auswahl
@@ -284,6 +288,25 @@ func _draw_fires() -> void:
 			draw_rect(Rect2(x, base - h, 3, h), FIRE_COLORS[0])
 			draw_rect(Rect2(x + 1, base - roundf(h * 0.7), 1, roundf(h * 0.7)), FIRE_COLORS[1])
 			draw_rect(Rect2(x + 1, base - roundf(h * 0.35), 1, roundf(h * 0.35)), FIRE_COLORS[2])
+
+
+## Fundstelle (Ziel „fund“): große Bergungskiste mit goldenem Rahmen und pulsierendem Peilsignal,
+## damit man sieht, dass im Raum etwas zu holen ist. Nach dem Bergen offen und ohne Signal.
+func _draw_fund() -> void:
+	if not planet.targets.has("fund"):
+		return
+	var t: Vector2i = planet.targets["fund"]
+	var c := tile_center(Vector2(t)).round()
+	var gold := Color("#FAC775")
+	draw_rect(Rect2(c + Vector2(-6, 3), Vector2(13, 3)), Color(0, 0, 0, 0.35))  # Schatten
+	_atlas(t, ATLAS_CRATE_OPEN if fund_taken else ATLAS_CRATE)
+	draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), Color(gold, 0.5 if fund_taken else 0.9), false, 1.0)
+	if fund_taken:
+		return
+	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
+	draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color(gold, 0.12 + 0.18 * pulse))
+	draw_rect(Rect2(c + Vector2(-1, -11), Vector2(2, 2)), Color(gold, 0.6 + 0.4 * pulse))
+	draw_rect(Rect2(c + Vector2(-3, -13), Vector2(6, 1)), Color(gold, 0.25 * pulse))
 
 
 ## Die sterbende Person liegt (Sprite um 90° gedreht); der Kristall pulsiert in ihrer Hand.

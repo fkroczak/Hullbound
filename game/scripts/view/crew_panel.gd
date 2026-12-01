@@ -1,7 +1,7 @@
 class_name CrewPanel
 extends Control
-## Crew-Liste links (wie im Mockup): je Person ein Kasten mit der ganzen Figur (Draufsicht, halbe
-## Größe, CrewArt.draw_figure), Name und Lebensbalken.
+## Crew-Liste links (wie im Mockup): je Person ein Kasten mit der ganzen Figur (Draufsicht in
+## Originalgröße, CrewArt.draw_board_figure: dieselbe Figur wie an Bord, gleich pixelig), Name und Lebensbalken.
 ## Der Captain trägt einen goldenen Stern, das Porträt zeigt die Spezies (CrewArt).
 ## Oben rechts im Kasten das Symbol der Tätigkeit (löschen, flicken, reparieren, geheilt werden).
 ## Antippen wählt die Person aus. Ist `expanded` gesetzt, erscheint direkt unter ihrem Eintrag
@@ -113,16 +113,15 @@ func _draw() -> void:
 		var member: CrewMember = state.crew[i] if i < state.crew.size() else state.away[i - state.crew.size()]
 		var rect := Rect2(Vector2(0, entry_y(i)), s)
 		HudStyle.box(self, rect, COLOR_SELECTED if member == selected else HudStyle.COLOR_EDGE)
-		var portrait := CrewArt.portrait_of(member.species, member.gender, member.look)
 		var ratio := member.hp / member.max_hp
 		var hp_color := HudStyle.COLOR_OK if ratio > 0.6 else (HudStyle.COLOR_WARN if ratio > 0.3 else HudStyle.COLOR_BAD)
 		if compact:
-			CrewArt.draw_figure(self, portrait, Rect2(rect.position + Vector2(2, 1), Vector2(s.x - 4, s.y - 5)))
+			CrewArt.draw_board_figure(self, member, Rect2(rect.position + Vector2(2, 1), Vector2(s.x - 4, s.y - 5)))
 			var hp_bar := Rect2(rect.position + Vector2(2, s.y - 4), Vector2(s.x - 4, 2))
 			draw_rect(hp_bar, HudStyle.COLOR_OFF)
 			draw_rect(Rect2(hp_bar.position, Vector2(roundf(hp_bar.size.x * ratio), 2)), hp_color)
 		else:
-			CrewArt.draw_figure(self, portrait, Rect2(rect.position + Vector2(1, 1), Vector2(FIGURE_W, s.y - 2)))
+			CrewArt.draw_board_figure(self, member, Rect2(rect.position + Vector2(1, 1), Vector2(FIGURE_W, s.y - 2)))
 			var tx := FIGURE_W + 2.0
 			var first := member.display_name.split(" ")[0]
 			HudStyle.text(self, rect.position + Vector2(tx, 9), first, HudStyle.COLOR_TEXT, s.x - tx - 2)

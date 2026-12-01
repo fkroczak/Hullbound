@@ -63,6 +63,8 @@ def build_freighter():
         f.write(svg)
     img = P.process(svg, FR.W, FR.H, 3)
     save_sprite(img, "ships/mensch_frachter.png")
+    # Außenansicht ohne Räume (gelandet auf Planeten)
+    save_sprite(P.process(FR.build_svg(closed=True), FR.W, FR.H, 3), "ships/mensch_frachter_aussen.png")
     return img
 
 
@@ -272,6 +274,10 @@ if __name__ == "__main__":
         build_bosses()
         build_objects()
         print("fertig: Bosse, Drohne, Planetenkacheln")
+        sys.exit(0)
+    if sys.argv[1:] == ["frachter"]:
+        build_freighter()
+        print("fertig: Frachter (innen und außen)")
         sys.exit(0)
     if sys.argv[1:] == ["crew"]:
         crew_variants_preview(list(build_crew_variants()))

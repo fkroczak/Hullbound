@@ -314,3 +314,11 @@ Prüfen: neue Tests in `game/tests/run_tests.gd` (Teleporter-Energie, Einzelausw
 Prüfen: `run_tests.gd` (211 Tests) und die Rauchtests ohne Skriptfehler; Bildschirmfotos unter xvfb angesehen (Waffenkarten mit Restzeit, Schildzeit oben links, Reparaturzeit im Raum, Gehpose, Luftpfeil).
 
 **Offen:** Die Basis-Sheets `<spezies>_klein_sheet.png` (Lexikon, Startauswahl) haben weiter nur die Standfigur; die Posen sind am kleinen Maßstab bewusst schlicht (1–3 px Versatz).
+
+## Crew-Liste, Planetenräume, gelandetes Schiff (Wunsch Spielleiter, 1.12.2026 abends)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Crew-Liste | Zeigt die Bord-Figur (Sheet, Blick nach unten) in Originalgröße statt des halb verkleinerten Porträts | Die Liste war feiner aufgelöst als die Figuren an Bord; jetzt gleich pixelig. Händler und Lexikon behalten das große Porträt | `CrewArt.draw_board_figure`, `crew_panel.gd` |
+| Leere Räume auf Planeten | Ursache: Die Fundstelle (`Z`, Ziel „fund“) wurde gar nicht gezeichnet; man fand etwas in einem scheinbar leeren Raum. Jetzt Bergungskiste mit goldenem Rahmen und Peilsignal, nach dem Bergen offen. Der Wrack-Baustein (Raum hinter Luke, bisher wirklich leer) hat ein Fundstück | Was man findet, soll man vorher sehen; ein Raum hinter einer Luke soll sich lohnen | `PlanetView._draw_fund`, `fund_taken` (gesetzt in `AwayMission._step`), `data/planets/blocks.json` |
+| Gelandetes Schiff | Eigene Außenansicht des Frachters ohne Innenräume: Deckplatten mit Fugen, Lüftungsgittern, Wartungsluken und Nieten, Rest wie das Bordbild | Von außen sieht man keine Räume | `ship_human_freighter.build_svg(closed=True)`, `build.py frachter`, `assets/ships/mensch_frachter_aussen.png`, `PlanetView.SHIP_TEXTURE` |

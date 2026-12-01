@@ -101,3 +101,17 @@ static func frame_of(sprite: Sprite2D, member: CrewMember, time: float) -> int:
 	if pose + 1 > sprite.vframes:
 		pose = POSE_STAND
 	return pose * 4 + column
+
+
+## Bord-Figur (Blick nach unten, Standbild aus dem Sheet) in Originalgröße mittig in `box`, also genauso
+## pixelig wie an Bord (Crew-Liste). Ist die Box zu klein, wird ganzzahlig nicht vergrößert, nur zentriert.
+static func draw_board_figure(canvas: CanvasItem, member: CrewMember, box: Rect2, modulate := Color.WHITE) -> void:
+	var tex := sheet_of(member.species, member.gender, member.look)
+	var key := [tex, "board"]
+	if not _used.has(key):
+		var img := tex.get_image()
+		var used := img.get_region(Rect2i(0, 0, 16, 16)).get_used_rect() if img else Rect2i()
+		_used[key] = Rect2(used) if used.has_area() else Rect2(0, 0, 16, 16)
+	var src: Rect2 = _used[key]
+	var pos := (box.position + (box.size - src.size) / 2.0).round()
+	canvas.draw_texture_rect_region(tex, Rect2(pos, src.size), src, modulate)
