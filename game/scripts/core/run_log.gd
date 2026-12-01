@@ -56,6 +56,7 @@ func begin(run: RunState, kind: String, node_id := -1) -> void:
 		"node": node_id, "type": type, "events": [], "battles": []})
 	_start = snapshot(run)
 	_open = true
+	run.ship.death_causes.clear()
 
 
 ## Zusatzinfo zur offenen Station (z. B. "events" -> Ereignis-ID, "battles" -> Gegner und Ausgang).
@@ -79,6 +80,13 @@ func close(run: RunState) -> void:
 	e["fuel"] = int(now.fuel) - int(_start.fuel)
 	e["scrap"] = int(now.scrap) - int(_start.scrap)
 	e["crew_lost"] = (_start.crew as Array).filter(func(n: String) -> bool: return not (now.crew as Array).has(n))
+	var causes := {}
+	for n: String in e.crew_lost:
+		if run.ship.death_causes.has(n):
+			causes[n] = run.ship.death_causes[n]
+	if not causes.is_empty():
+		e["crew_causes"] = causes
+	run.ship.death_causes.clear()
 	e["crew_gained"] = (now.crew as Array).filter(func(n: String) -> bool: return not (_start.crew as Array).has(n))
 
 
@@ -108,13 +116,35 @@ static func label(e: Dictionary) -> String:
 	return Loc.t("Sprung %d") % int(e.get("jump", 0)) if e.get("kind") != "start" else Loc.t("Start")
 
 
+## Lesbare Todesursache (Schlüssel aus ShipState.death_causes).
+static func cause_text(cause: String) -> String:
+	match cause:
+		"entern":
+			return Loc.t("Enterer")
+		"treffer":
+			return Loc.t("Treffer")
+		"feuer":
+			return Loc.t("Feuer")
+		"sauerstoff":
+			return Loc.t("Sauerstoff")
+		"drueben":
+			return Loc.t("auf dem Gegnerschiff")
+		"aussenteam":
+			return Loc.t("Außeneinsatz")
+	return Loc.t("Ereignis")
+
+
 ## Die größten Verluste: Stationen mit der meisten verlorenen Hülle und alle Crew-Verluste
 ## (höchstens `count` Zeilen).
 func biggest_losses(count := 3) -> Array[String]:
 	var lines: Array[String] = []
 	for e: Dictionary in entries:
+		var causes: Dictionary = e.get("crew_causes", {})
 		for name: String in e.get("crew_lost", []):
-			lines.append(Loc.t("%s gestorben (%s)") % [name, label(e)])
+			var where := label(e)
+			if causes.has(name):
+				where = cause_text(str(causes[name])) + ", " + where
+			lines.append(Loc.t("%s gestorben (%s)") % [name, where])
 	var hull_hits := entries.filter(func(e: Dictionary) -> bool: return int(e.get("hull", 0)) < 0)
 	hull_hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.hull) < int(b.hull))
 	for e: Dictionary in hull_hits:
