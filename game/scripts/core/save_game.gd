@@ -29,8 +29,10 @@ extends RefCounted
 ## der Standardstart (Frachter, Normal).
 ## Version 7: Module in Erweiterungsräumen (`module_rooms`: Teleporter, Droiden-Bay), Abwehrbots
 ## (`bot_stock`) und Module im Händlerangebot; ältere Stände haben keine Module.
+## Version 8: Run-Protokoll (`log`, siehe RunLog); ältere Stände beginnen ein neues, als `partial`
+## markiertes Protokoll ab dem geladenen Stand.
 
-const VERSION := 7
+const VERSION := 8
 const PATH := "user://savegame.json"
 const BACKUP := "user://savegame.bak.json"
 const TEMP := "user://savegame.tmp"
@@ -144,6 +146,7 @@ static func _migrate(data: Dictionary) -> Dictionary:
 	# v4 -> v5: nichts umzurechnen; ohne battery_room keine Batterie, Händlerperks werden nachgetragen.
 	# v5 -> v6: nichts umzurechnen; loadout fehlt und gilt als Standardstart.
 	# v6 -> v7: nichts umzurechnen; ohne module_rooms keine Module, Händlermodule werden nachgetragen.
+	# v7 -> v8: nichts umzurechnen; ohne log beginnt in from_dict ein neues Protokoll (partial).
 	data.version = VERSION
 	data["run"] = r
 	return data
@@ -186,6 +189,7 @@ static func to_dict(run: RunState) -> Dictionary:
 			"quest_note": run.quest_note,
 			"loadout": run.loadout,
 			"rng": run._rng.state,
+			"log": run.run_log.to_dict(),
 		},
 		"ship": _ship_to_dict(run.ship),
 	}
@@ -250,6 +254,11 @@ static func from_dict(data: Dictionary, mode := RunState.MODE_HUNT) -> RunState:
 		run.dialog = {}
 		run._ctx = {}
 	_ship_from_dict(run.ship, data.ship)
+	if r.get("log") is Dictionary:
+		run.run_log = RunLog.from_dict(r.log)
+	else:
+		run.run_log = RunLog.for_run(run)  # älterer Stand: Protokoll ab hier
+		run.run_log.partial = true
 	return run
 
 
