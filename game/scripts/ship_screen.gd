@@ -81,6 +81,9 @@ var _card_member: CrewMember
 @onready var damage_flash: ColorRect = $HUD/DamageFlash
 @onready var warp_flash: ColorRect = $HUD/WarpFlash
 @onready var banner: Label = $HUD/Banner
+## Am Run-Ende unter dem Banner: legt das Run-Protokoll in die Zwischenablage.
+var log_button: HudButton
+var _log_file := ""
 @onready var legend: Legend = $HUD/Legend
 @onready var help_button: HelpButton = $HUD/HelpButton
 @onready var jump_button: JumpButton = $HUD/JumpButton
@@ -1582,11 +1585,42 @@ func _show_run_over() -> void:
 	banner.modulate = Color(1, 1, 1, 0)
 	create_tween().tween_property(banner, "modulate", Color.WHITE, 0.4)
 	_can_leave_at = _time + 0.8
+	if _log_file != "":
+		_show_log_button()
+
+
+## Knopf über dem Ende-Banner (eigener Knoten danach, damit er das Antippen vor dem Banner bekommt).
+func _show_log_button() -> void:
+	if log_button == null:
+		log_button = HudButton.new()
+		$HUD.add_child(log_button)
+		$HUD.move_child(log_button, banner.get_index() + 1)
+		log_button.pressed.connect(_on_log_button)
+	log_button.label = Loc.t("PROTOKOLL KOPIEREN")
+	log_button.accent = HudStyle.COLOR_TEXT
+	log_button.size = Vector2(HudStyle.text_width(log_button.label) + 16.0, 22)
+	var view_size := get_viewport_rect().size
+	log_button.position = Vector2(((view_size.x - log_button.size.x) / 2.0), view_size.y - log_button.size.y - 6).floor()
+	log_button.visible = true
+
+
+func _on_log_button() -> void:
+	if RunLog.copy_to_clipboard(_log_file):
+		Sfx.play("ui_click")
+		log_button.label = Loc.t("KOPIERT – IM CHAT EINFÜGEN")
+		log_button.accent = HudStyle.COLOR_OK
+	else:
+		log_button.label = Loc.t("KOPIEREN FEHLGESCHLAGEN")
+		log_button.accent = HudStyle.COLOR_WARN
+		log_button.deny()
+	log_button.size.x = HudStyle.text_width(log_button.label) + 16.0
+	log_button.position.x = floorf((get_viewport_rect().size.x - log_button.size.x) / 2.0)
 
 
 ## Run-Protokoll abschließen und die größten Verluste für das Ende-Banner zusammenfassen.
 func _run_log_summary() -> String:
 	var file := run.finish_log(not Game.tutorial)
+	_log_file = file
 	var lines := run.run_log.biggest_losses(3)
 	var text := ""
 	if not lines.is_empty():

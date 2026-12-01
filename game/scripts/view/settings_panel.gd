@@ -73,10 +73,16 @@ func _draw() -> void:
 	_hits.clear()
 	draw_rect(Rect2(Vector2.ZERO, size), COLOR_DIM_BG)
 	var rows := _rows()
+	var log_file := RunLog.latest_file()
 	var h := 30.0 + rows.size() * ROW_H + 22.0 + 26.0
 	var box := Rect2(((size - Vector2(BOX.x, h)) / 2.0).floor(), Vector2(BOX.x, h))
 	HudStyle.box(self, box, HudStyle.COLOR_EDGE_HI)
 	HudStyle.text(self, box.position + Vector2(8, 15), Loc.t("EINSTELLUNGEN"), COLOR_TITLE, -1, 11)
+	if log_file != "":
+		# Am Handy liegt das Protokoll im privaten App-Speicher: Zwischenablage ist der Weg nach draußen.
+		var label := Loc.t("PROTOKOLL KOPIEREN")
+		var lw := HudStyle.text_width(label) + 12.0
+		_action(Rect2(box.end.x - 8 - lw, box.position.y + 5, lw, 15), label, HudStyle.COLOR_TEXT, "copy_log")
 	var y := box.position.y + 26.0
 	for row: Dictionary in rows:
 		HudStyle.text(self, Vector2(box.position.x + 8, y + 12), row.label, HudStyle.COLOR_TEXT)
@@ -126,6 +132,10 @@ func _gui_input(event: InputEvent) -> void:
 		if hit.has("action"):
 			if hit.action == "quit":
 				quit_requested.emit()
+			elif hit.action == "copy_log":
+				var file := RunLog.latest_file()
+				_note = Loc.t("Protokoll kopiert – jetzt im Chat einfügen") if RunLog.copy_to_clipboard(file) \
+					else Loc.t("Kopieren fehlgeschlagen")
 			else:
 				visible = false
 				closed.emit()

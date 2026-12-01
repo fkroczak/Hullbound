@@ -171,6 +171,36 @@ func write() -> String:
 	return file
 
 
+## Neuestes Protokoll in `dir` ("" = keins). Der Zeitstempel im Namen sortiert.
+static func latest_file() -> String:
+	var names := Array(DirAccess.get_files_at(dir)).filter(func(n: String) -> bool:
+		return n.begins_with("run-") and n.ends_with(".json"))
+	if names.is_empty():
+		return ""
+	names.sort()
+	return dir.path_join(names.back())
+
+
+## Protokoll als kompaktes JSON (eine Zeile) zum Weitergeben, "" = nicht lesbar.
+static func export_text(path: String) -> String:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	return JSON.stringify(data) if data is Dictionary else ""
+
+
+## Legt das Protokoll in die Zwischenablage (am Handy der einfachste Weg nach draußen:
+## user:// liegt im privaten App-Speicher). Gibt zurück, ob es geklappt hat.
+static func copy_to_clipboard(path: String) -> bool:
+	var text := export_text(path) if path != "" else ""
+	if text == "":
+		return false
+	DisplayServer.clipboard_set(text)
+	return true
+
+
 static func prune() -> void:
 	var names := Array(DirAccess.get_files_at(dir)).filter(func(n: String) -> bool:
 		return n.begins_with("run-") and n.ends_with(".json"))
