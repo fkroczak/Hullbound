@@ -987,7 +987,19 @@ func _update_peace(delta: float) -> void:
 		_show_run_over()
 
 
+## Geschieht im Gegnerschiff, ohne dass die Sensoren hineinsehen (Reparatur, Löschen, Tote)?
+func _hidden_inside(e: Dictionary) -> bool:
+	if e.get("own_ship", true) or not enemy_view.state:
+		return false
+	var room: int = e.get("room", -1)
+	if room < 0 and e.has("tile"):
+		room = enemy_view.state.layout.room_index_at(Vector2i(Vector2(e.tile).round()))
+	return not enemy_view.sees_inside(room)
+
+
 func _on_battle_event(e: Dictionary) -> void:
+	if e.type in ["extinguished", "breach_fixed", "crew_died", "repaired"] and _hidden_inside(e):
+		return
 	match e.type:
 		"target":
 			enemy_view.on_target_changed(e.weapon)

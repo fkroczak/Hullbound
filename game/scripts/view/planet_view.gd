@@ -9,7 +9,6 @@ extends Node2D
 signal selection_changed(member: CrewMember)
 
 const TS := PlanetState.TILE
-const FRAME_BY_FACING := {Vector2i.DOWN: 0, Vector2i.UP: 1, Vector2i.LEFT: 2, Vector2i.RIGHT: 3}
 const HIT_RADIUS := 0.8
 const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter.png")
 ## Kachelatlas (14 px): Zeile 0 Kiste, offene Kiste, drei Kristalladern; Zeile 1 Wrackwand und
@@ -86,8 +85,7 @@ func _sync_crew() -> void:
 	for m in planet.crew:
 		if not _sprites.has(m):
 			var s := Sprite2D.new()
-			s.texture = CrewArt.sheet_of(m.species, m.gender, m.look)
-			s.hframes = 4
+			CrewArt.setup_sprite(s, CrewArt.sheet_of(m.species, m.gender, m.look))
 			add_child(s)
 			_sprites[m] = s
 	for m: CrewMember in _sprites.keys():
@@ -99,11 +97,10 @@ func _sync_crew() -> void:
 				select(null)
 			continue
 		s.position = tile_center(m.tile_position()).round()
-		s.frame = FRAME_BY_FACING.get(m.facing, 0)
+		s.frame = CrewArt.frame_of(s, m, _time)
+		if m.is_moving() and int(floor(m.step_progress * 2.0)) % 2 == 1:
+			s.position.y -= 1.0
 		match m.activity:
-			"flicken", "aufbrechen":
-				if fmod(_time * 6.0, 1.0) < 0.5:
-					s.position += Vector2(m.facing)
 			"loeschen":
 				s.position.x += -1.0 if fmod(_time * 10.0, 1.0) < 0.5 else 0.0
 

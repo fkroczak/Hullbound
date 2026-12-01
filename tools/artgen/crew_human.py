@@ -124,22 +124,36 @@ def _rotate(rows, k):
     return ["".join(r) for r in np.rot90(np.array([list(r) for r in rows]), k)]
 
 
-def build_svg_small(direction):
-    rows = _rotate(SMALL_MAP, _ROT90[direction])
+def small_rows(small_map, direction, species, pose):
+    """Gedrehte Materialkarte für Richtung und Pose samt Versatz im 16x16-Bild.
+    Ergebnis: (zeilen, ox, oy, rand); Posen außer "stand" haben einen Rand (crew_poses.MARGIN)."""
+    import crew_poses
+    k = _ROT90[direction]
+    w0, h0 = len(small_map[0]), len(small_map)
+    if k % 2:
+        w0, h0 = h0, w0
+    ox, oy = (SMALL_SIZE[0] - 1 - w0) // 2, (SMALL_SIZE[1] - 1 - h0) // 2
+    if pose == "stand":
+        return _rotate(small_map, k), ox, oy, 0
+    m = crew_poses.MARGIN
+    return _rotate(crew_poses.pose_rows(small_map, species, pose), k), ox - m, oy - m, m
+
+
+def build_svg_small(direction, pose="stand"):
+    rows, ox, oy, m = small_rows(SMALL_MAP, direction, "mensch", pose)
     h, w = len(rows), len(rows[0])
-    ox, oy = (SMALL_SIZE[0] - 1 - w) // 2, (SMALL_SIZE[1] - 1 - h) // 2
     at = lambda x, y: SMALL_GROUP[rows[y][x]] if 0 <= y < h and 0 <= x < w else "."
     rects = []
     for y in range(h):
         for x in range(w):
             ch = rows[y][x]
-            if ch == ".":
+            if ch == "." or not (0 <= ox + x < SMALL_SIZE[0] and 0 <= oy + y < SMALL_SIZE[1]):
                 continue
             lt, md, dk = COLORS[SMALL_MAT[ch]]
             g = SMALL_GROUP[ch]
             score = (at(x, y - 1) != g) + (at(x - 1, y) != g) - (at(x, y + 1) != g) - (at(x + 1, y) != g)
             col = lt if score > 0 else dk if score < 0 else md
-            if ch == "H" and score == 0 and (x + y) % 3 == 0:
+            if ch == "H" and score == 0 and (x + y - 2 * m) % 3 == 0:
                 col = COLORS["hair"][0]  # Haarsträhnen
             rects.append(f'<rect x="{ox + x}" y="{oy + y}" width="1" height="1" fill="{col}"/>')
     W, H = SMALL_SIZE

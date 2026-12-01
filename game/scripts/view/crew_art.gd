@@ -67,3 +67,37 @@ static func draw_figure(canvas: CanvasItem, tex: Texture2D, box: Rect2, max_scal
 	var dest_size := src.size * figure_scale(tex, box.size, max_scale)
 	var pos := (box.position + (box.size - dest_size) / 2.0).round()
 	canvas.draw_texture_rect_region(tex, Rect2(pos, dest_size), src)
+
+
+## Zeilen im Sheet (tools/artgen/crew_poses.py): Stand, Gehen ×2, Arbeiten ×2, Kämpfen ×2.
+const POSE_STAND := 0
+const POSE_WALK := 1
+const POSE_WORK := 3
+const POSE_FIGHT := 5
+## Tätigkeiten mit den Händen am Gerät (Reparieren, Löschen, Flicken, Aufbrechen …).
+const WORK_ACTIVITIES := ["reparieren", "flicken", "loeschen", "aufbrechen", "sabotieren"]
+## Spalten im Sheet: unten, oben, links, rechts.
+const COLUMN_BY_FACING := {Vector2i.DOWN: 0, Vector2i.UP: 1, Vector2i.LEFT: 2, Vector2i.RIGHT: 3}
+
+
+## Sprite für eine Bord-Figur einrichten (Sheet mit 4 Richtungen und so vielen Posen, wie es hat).
+static func setup_sprite(sprite: Sprite2D, tex: Texture2D) -> void:
+	sprite.texture = tex
+	sprite.hframes = 4
+	sprite.vframes = maxi(int(tex.get_height()) / 16, 1) if tex else 1
+
+
+## Bild einer Figur: Richtung und Pose. Gehen wechselt je halbe Kachel, Arbeiten und Kämpfen im Takt.
+static func frame_of(sprite: Sprite2D, member: CrewMember, time: float) -> int:
+	var column: int = COLUMN_BY_FACING.get(member.facing, 0)
+	var pose := POSE_STAND
+	if member.is_moving():
+		var steps := float(member.tile.x + member.tile.y) + member.step_progress
+		pose = POSE_WALK + int(floor(steps * 2.0)) % 2
+	elif member.activity == "kaempfen":
+		pose = POSE_FIGHT + (1 if fmod(time * 5.0, 1.0) < 0.5 else 0)
+	elif WORK_ACTIVITIES.has(member.activity):
+		pose = POSE_WORK + (1 if fmod(time * 6.0, 1.0) < 0.5 else 0)
+	if pose + 1 > sprite.vframes:
+		pose = POSE_STAND
+	return pose * 4 + column

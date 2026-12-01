@@ -488,7 +488,7 @@ func test_airlock_vents_room_and_life_support_refills() -> void:
 	var state := _quiet_state()
 	var room := state.layout.room_index_at(state.layout.airlocks[0].tile)
 	state.toggle_airlock(0)
-	_settle(state, 3.0)
+	_settle(state, 8.0)  # Lebenserhaltung Stufe 1 hält nicht gegen das Vakuum
 	check(state.oxygen[room] < 0.05, "Offene Schleuse lässt keinen Sauerstoff ab: %.2f" % state.oxygen[room])
 	state.toggle_airlock(0)
 	_settle(state, 10.0)
@@ -502,9 +502,9 @@ func test_doors_control_airflow() -> void:
 	var neighbor := state.layout.room_index_by_id("antrieb")
 	state.toggle_airlock(0)
 	_settle(state, 3.0)
-	check(state.oxygen[neighbor] > 0.99, "Geschlossene Tür lässt Luft durch")
+	check(state.oxygen[neighbor] > 0.95, "Geschlossene Tür lässt Luft durch")  # nur der Verbrauch O2_DRAIN
 	check(state.toggle_door(Vector2i(1, 1), Vector2i(2, 1)), "Tür lässt sich nicht öffnen")
-	_settle(state, 4.0)
+	_settle(state, 8.0)
 	check(state.oxygen[neighbor] < 0.3, "Offene Tür gleicht nicht aus: %.2f" % state.oxygen[neighbor])
 	check(state.oxygen[vented] < 0.3, "")
 
@@ -514,7 +514,7 @@ func test_fire_dies_without_oxygen() -> void:
 	var tile: Vector2i = state.layout.airlocks[0].tile
 	state.start_fire(tile)
 	state.toggle_airlock(0)
-	_settle(state, 6.0)
+	_settle(state, 15.0)
 	check(state.fires.is_empty(), "Feuer brennt ohne Sauerstoff weiter")
 
 
@@ -587,6 +587,8 @@ func test_hit_hurts_crew_in_room() -> void:
 func test_enemy_crew_wipe_is_victory() -> void:
 	var battle := Battle.new(ShipState.new(_layout()), _enemy_ship(), 9)
 	battle.player.add_crew("Mara", "mensch", Vector2i(10, 3))
+	# Keine Luft kommt nach (Lebenserhaltung des Gegners aus), die Schleuse saugt den Rest ab
+	battle.enemy.layout.stats["oxygen_regen"] = 0.0
 	for i in range(battle.enemy.airlock_open.size()):
 		battle.enemy.toggle_airlock(i)
 	for pair: Array in battle.enemy.layout.door_list():
@@ -3367,3 +3369,81 @@ func test_endless_has_elite_enemies_instead_of_bosses() -> void:
 	check(a.scrap > b.scrap, "Elite-Sieg bringt nicht mehr Rohstoffe")
 	run.sector = 7
 	check(run.elite_ids().size() == 4, "Sektor 7: höchstens 4 Elite-Gegner erwartet")
+
+
+# --- Luft, sichtbare Tempo-Boni, Posen der Figuren ---
+
+func test_oxygen_runs_low_without_life_support() -> void:
+	var state := _quiet_state()
+	while state.remove_power("lebenserhaltung"):
+		pass
+	_settle(state, 10.0)
+	var air := state.average_oxygen()
+	check(air < 0.95 and air > 0.85, "Ohne Lebenserhaltung sollte die Luft um 1 %%/s sinken: %.2f" % air)
+	_settle(state, 100.0)
+	check(state.average_oxygen() < ShipState.O2_LOW, "Luft wird ohne Lebenserhaltung nicht knapp")
+	state.add_power("lebenserhaltung")
+	_settle(state, 26.0)
+	check(state.average_oxygen() > 0.99, "Stufe 1 füllt das Schiff nicht in 25 s auf: %.2f" % state.average_oxygen())
+
+
+func test_full_life_support_nearly_holds_vacuum() -> void:
+	var state := _quiet_state()
+	var ls := state.get_system("lebenserhaltung")
+	ls.capacity = 3
+	while state.remove_power("schilde"):
+		pass
+	while state.add_power("lebenserhaltung"):
+		pass
+	check(state.level("lebenserhaltung") == 3, "Lebenserhaltung nicht auf Stufe 3")
+	var room := state.layout.room_index_at(state.layout.airlocks[0].tile)
+	state.toggle_airlock(0)
+	_settle(state, 10.0)
+	check(state.oxygen[room] > 0.6 and state.oxygen[room] < 1.0,
+		"Volle Lebenserhaltung sollte die offene Schleuse fast ausgleichen: %.2f" % state.oxygen[room])
+	state.toggle_airlock(0)
+	var medbay := state.layout.room_index_by_id("medbay")
+	state.start_breach(Vector2i(2, 6))
+	_settle(state, 10.0)
+	check(state.oxygen[medbay] > 0.9, "Volle Lebenserhaltung hält ein Leck nicht: %.2f" % state.oxygen[medbay])
+
+
+func test_skill_shows_in_timers() -> void:
+	var state := _quiet_state()
+	var schilde := state.layout.room_index_by_id("schilde")
+	state.shield_layers = 0
+	var alone := state.shield_seconds_left()
+	var op := state.add_crew("Schild", "mensch", state.layout.console_of(schilde))
+	state.update(0.01)
+	check(state.shield_seconds_left() < alone, "Besetzte Schildkonsole verkürzt die Restzeit nicht")
+	var w := state.weapons[0]
+	check(is_equal_approx(w.seconds_left(2.0), w.seconds_left(1.0) / 2.0), "Waffen-Restzeit hängt nicht am Tempo")
+	# Reparatur: erfahrene Crew braucht sichtbar weniger Zeit
+	state.crew.erase(op)
+	state.take_hit(schilde, 1)
+	var rookie := state.add_crew("Neu", "mensch", state.layout.console_of(schilde))
+	state.update(0.1)
+	var slow := state.repair_seconds_left("schilde")
+	check(slow < INF and slow > 0.0, "Keine Reparatur-Restzeit: %s" % slow)
+	rookie.experience[CrewMember.REPAIR_SKILL] = 5.0
+	state.update(0.1)
+	var fast := state.repair_seconds_left("schilde")
+	check(fast < slow * 0.75, "Erfahrung verkürzt die Reparatur nicht sichtbar: %.2f -> %.2f" % [slow, fast])
+
+
+func test_crew_sheets_have_poses() -> void:
+	var member := CrewMember.new("Mara Voss", "mensch", Vector2i(1, 1))
+	var sprite := Sprite2D.new()
+	CrewArt.setup_sprite(sprite, CrewArt.sheet_of(member.species, member.gender, member.look))
+	check(sprite.vframes == 7, "Sheet ohne Posen: %d Zeilen" % sprite.vframes)
+	check(CrewArt.frame_of(sprite, member, 0.0) == 0, "Stehen ist nicht Bild 0")
+	member.activity = "reparieren"
+	check(CrewArt.frame_of(sprite, member, 0.0) / 4 in [CrewArt.POSE_WORK, CrewArt.POSE_WORK + 1], "Keine Arbeitspose")
+	member.activity = "kaempfen"
+	check(CrewArt.frame_of(sprite, member, 0.0) / 4 in [CrewArt.POSE_FIGHT, CrewArt.POSE_FIGHT + 1], "Keine Kampfpose")
+	member.activity = ""
+	member.path = [Vector2i(2, 1)]
+	member.facing = Vector2i.RIGHT
+	var f := CrewArt.frame_of(sprite, member, 0.0)
+	check(f / 4 in [CrewArt.POSE_WALK, CrewArt.POSE_WALK + 1] and f % 4 == 3, "Keine Gehpose nach rechts: %d" % f)
+	sprite.free()

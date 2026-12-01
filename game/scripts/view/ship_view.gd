@@ -30,13 +30,6 @@ signal crew_picked(member: CrewMember)
 ## Gegnerschiff: eigene Person drüben angetippt (null = Auswahl aufgehoben).
 signal away_selected(member: CrewMember)
 
-## Reihenfolge im Sprite-Sheet: unten, oben, links, rechts.
-const FRAME_BY_FACING := {
-	Vector2i.DOWN: 0,
-	Vector2i.UP: 1,
-	Vector2i.LEFT: 2,
-	Vector2i.RIGHT: 3,
-}
 const COLOR_SELECTED := Color("#5DCAA5")
 ## Rahmen um Leute, die beim Teleporter mitkommen, und um eigene Leute drüben.
 const COLOR_BEAM := Color("#85B7EB")
@@ -109,6 +102,8 @@ var _warn_room := -1
 var _warn_time := 0.0
 const COLOR_BOT := Color(0.72, 0.86, 1.0)
 const COLOR_WALL := Color("#0A0B16")
+## Ebene über den Figuren für die Reparatur-Restzeit.
+var _overlay: Node2D
 
 
 ## Kann mehrfach aufgerufen werden (neuer Gegner im selben Bildschirm).
@@ -129,13 +124,17 @@ func setup(p_state: ShipState) -> void:
 	state = p_state
 	_ship_texture = load(state.layout.sprite_path)
 	_ghost_hull = state.hull
+	if _overlay == null:
+		_overlay = Node2D.new()
+		_overlay.z_index = 1
+		_overlay.draw.connect(_draw_overlay)
+		add_child(_overlay)
 	_sync_crew()
 
 
 func _add_sprite(member: CrewMember) -> void:
 	var sprite := Sprite2D.new()
-	sprite.texture = CrewArt.sheet_of(member.species, member.gender, member.look)
-	sprite.hframes = 4
+	CrewArt.setup_sprite(sprite, CrewArt.sheet_of(member.species, member.gender, member.look))
 	if state.bots.has(member):
 		sprite.modulate = COLOR_BOT
 	elif hostile != state.intruders.has(member):  # Gegner-Crew und Enterer rötlich
@@ -201,6 +200,8 @@ func _process(delta: float) -> void:
 			_room_flash.erase(room)
 	_sync_crew()
 	queue_redraw()
+	if _overlay:
+		_overlay.queue_redraw()
 
 
 func _sync_crew() -> void:
@@ -224,17 +225,16 @@ func _sync_crew() -> void:
 			continue
 		sprite.visible = can_see_crew() or state.intruders.has(member) or state.bots.has(member)
 		sprite.position = state.layout.tile_center(member.tile_position()).round()
-		sprite.frame = FRAME_BY_FACING.get(member.facing, 0)
-		# Arbeiten sichtbar machen: Hämmern wippt, Löschen zittert leicht
+		# Pose: Gehen (Arme und Füße schwingen), Arbeiten (Hände am Gerät), Kämpfen (Schläge)
+		sprite.frame = CrewArt.frame_of(sprite, member, _time)
+		if member.is_moving() and int(floor((member.step_progress) * 2.0)) % 2 == 1:
+			sprite.position.y -= 1.0  # leichtes Wippen beim Gehen
 		match member.activity:
-			"reparieren", "flicken":
-				if fmod(_time * 6.0, 1.0) < 0.5:
-					sprite.position += Vector2(member.facing)
 			"loeschen":
 				sprite.position.x += -1.0 if fmod(_time * 10.0, 1.0) < 0.5 else 0.0
 			"kaempfen", "aufbrechen", "sabotieren":
-				if fmod(_time * 8.0, 1.0) < 0.4:
-					sprite.position += Vector2(member.facing) * 2.0
+				if fmod(_time * 5.0, 1.0) < 0.25:
+					sprite.position += Vector2(member.facing)
 
 
 func _draw() -> void:
@@ -328,6 +328,17 @@ func can_see_rooms() -> bool:
 
 func can_see_crew() -> bool:
 	return not hostile or Sensors.shows_crew(sensor_level)
+
+
+## Sieht man, was in diesem Raum passiert (Reparatur, Löschen, Tote)? Eigenes Schiff immer;
+## Gegnerschiff ab Sensorstufe 2 oder wenn eigene Leute drüben im Raum stehen.
+func sees_inside(room: int) -> bool:
+	if can_see_crew():
+		return true
+	for member: CrewMember in own_away:
+		if state.intruders.has(member) and state.layout.room_index_at(member.current_tile()) == room:
+			return true
+	return false
 
 
 func can_see_power() -> bool:
@@ -463,6 +474,9 @@ func _draw_breaches() -> void:
 func _draw_fires() -> void:
 	for t: Vector2i in state.fires:
 		var strength: float = state.fires[t]
+		# Ohne Blick ins Gegnerschiff sieht man nur, dass es brennt, nicht ob gelöscht wird
+		if not sees_inside(state.layout.room_index_at(t)):
+			strength = 0.7
 		var c := state.layout.tile_center(Vector2(t)).round()
 		draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color(FIRE_COLORS[0], 0.15 + 0.1 * strength))
 		var phase := float(t.x * 7 + t.y * 13)
@@ -508,13 +522,42 @@ func _draw_damage() -> void:
 				pulse += 0.08
 			draw_rect(rect, Color(COLOR_DAMAGE, pulse))
 			draw_rect(rect, Color(COLOR_DAMAGE, 0.7), false, 1.0)
-			if sys.repair_progress > 0.0:
+			if sys.repair_progress > 0.0 and sees_inside(room):
 				var bar := Rect2(rect.position + Vector2(3, rect.size.y - 4), Vector2(rect.size.x - 6, 2))
 				draw_rect(bar, Color(0, 0, 0, 0.7))
 				draw_rect(Rect2(bar.position, Vector2(roundf(bar.size.x * sys.repair_progress), 2)), COLOR_REPAIR)
+
 		if _room_flash.has(room):
 			var t: float = _room_flash[room] / 0.35
 			draw_rect(rect, Color(1, 1, 1, 0.55 * t) if t > 0.6 else Color(COLOR_DAMAGE, 0.5 * t))
+
+
+## Eigenes Schiff, über der Crew (eigene Ebene): Restzeit fürs Reparieren je Raum. Grün, wenn die
+## Crew schneller arbeitet als ein Mensch ohne Erfahrung (Spezies, Erfahrung, mehrere Leute).
+## Die Restzeit der Schilde steht in der Statusanzeige (StatusBar).
+func _draw_overlay() -> void:
+	if not state or hostile:
+		return
+	var layout := state.layout
+	for room in layout.rooms.size():
+		var sys: ShipSystem = state.systems.get(layout.rooms[room].system)
+		if sys == null or sys.damage <= 0 or sys.repair_progress <= 0.0:
+			continue
+		var left := state.repair_seconds_left(sys.id)
+		if left == INF:
+			continue
+		var rate: float = state.repair_rates.get(sys.id, 0.0)
+		var rect := layout.room_rect(room).grow(-1)
+		var label := HudStyle.seconds(left)
+		var w := HudStyle.text_width(label)
+		var pos := Vector2(roundf(rect.get_center().x - w / 2.0), rect.end.y - 6)
+		_overlay.draw_rect(Rect2(pos + Vector2(-1, -7), Vector2(w + 2, 8)), Color(0, 0, 0, 0.7))
+		_overlay_text(pos, label, COLOR_ORDER if rate > 1.001 else COLOR_REPAIR)
+
+
+func _overlay_text(pos: Vector2, label: String, color: Color) -> void:
+	HudStyle.text(_overlay, pos + Vector2(1, 1), label, Color(0, 0, 0, 0.85))
+	HudStyle.text(_overlay, pos, label, color)
 
 
 ## Fadenkreuze der eigenen Waffen: Ecken um den Zielraum, daneben die Waffennummern.
@@ -578,6 +621,7 @@ func _draw_shield() -> void:
 		var n := int(SHIELD_SEGMENTS * state.shield_progress)
 		for i in n:
 			draw_line(pts[i], pts[i + 1], Color(COLOR_SHIELD, 0.3), 1.0)
+
 
 
 ## Gegner: Hülle als Zahl und Balken über dem Schiff, darunter getrennt die Schildschichten.

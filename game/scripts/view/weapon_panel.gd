@@ -138,10 +138,28 @@ func _draw() -> void:
 		elif w.target >= 0 and enemy:
 			line = "» " + Loc.t(enemy.layout.rooms[w.target].name)
 			line_color = COLOR_TEXT
-		draw_string(font, rect.position + Vector2(3, 18), line, HORIZONTAL_ALIGNMENT_LEFT, _card_w - 6, FONT_SIZE, line_color)
+		# Restzeit rechts: grün, wenn die Besatzung an der Waffenkonsole schneller lädt (mit Bonus)
+		var line_w := _card_w - 6
+		if state.in_combat and w.powered and not w.is_ready() and i != selected:
+			var speed := state.weapon_speed()
+			var timer := HudStyle.seconds(w.seconds_left(speed))
+			var tw := HudStyle.text_width(timer)
+			var right := _card_w - 6 - w.cost * 4  # links neben den Energie-Balken
+			draw_string(font, rect.position + Vector2(right - tw, 18), timer, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
+				COLOR_READY if speed > 1.001 else COLOR_CHARGING)
+			line_w = right - tw - 5
+		draw_string(font, rect.position + Vector2(3, 18), line, HORIZONTAL_ALIGNMENT_LEFT, line_w, FONT_SIZE, line_color)
 		# Ladebalken
 		var bar := Rect2(rect.position + Vector2(3, CARD.y - 5), Vector2(_card_w - 6, 3))
 		draw_rect(bar, COLOR_OFF)
+		# Mit Besatzung an der Waffenkonsole ist der Balken kürzer (lädt schneller); der gesparte Rest
+		# bleibt grün gestrichelt sichtbar. Geht die Person weg, wird der Balken wieder lang.
+		var speed_bar := maxf(state.weapon_speed(), 1.0) if state.in_combat and w.powered else 1.0
+		var length := roundf(bar.size.x / speed_bar)
+		if length < bar.size.x:
+			for px in range(int(length) + 1, int(bar.size.x), 2):
+				draw_rect(Rect2(bar.position + Vector2(px, 1), Vector2(1, 1)), Color(COLOR_READY, 0.6))
+			bar.size.x = length
 		var fill := Rect2(bar.position, Vector2(roundf(bar.size.x * w.ratio()), bar.size.y))
 		draw_rect(fill, COLOR_READY if w.is_ready() else (COLOR_CHARGING if w.powered else COLOR_TEXT_OFF))
 
