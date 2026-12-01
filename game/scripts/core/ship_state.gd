@@ -169,6 +169,8 @@ var boarding: Dictionary = {}
 var boarders: Array[CrewMember] = []
 ## Enterer -> Sekunden Sabotage im aktuellen Raum.
 var _sabotage := {}
+## Zähler aller Sabotage-Stufen durch Enterer an Bord (Boarding misst daran den Erfolg eines Kommandos).
+var intruder_sabotage := 0
 ## Faktor auf SABOTAGE_TIME (Schwierigkeit: auf Leicht brauchen Enterer länger je Stufe).
 var sabotage_time_factor := 1.0
 ## Todesursachen der eigenen Crew seit dem letzten Abholen (Name -> Ursache), fürs Run-Protokoll:
@@ -1191,6 +1193,7 @@ func _intruder_ai(delta: float) -> void:
 				_sabotage[member] = 0.0
 				sys.apply_damage(1)
 				sys.repair_progress = 0.0
+				intruder_sabotage += 1
 				events.append({"type": "sabotage", "system": sys.id, "room": room, "tile": member.tile})
 				_rebalance()
 			continue

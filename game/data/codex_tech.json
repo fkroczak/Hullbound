@@ -4,7 +4,7 @@
     "name": "Enterkommandos",
     "icon": "waffen",
     "hint": "Wird freigeschaltet, sobald zum ersten Mal ein Enterkommando an Bord beamt.",
-    "text": "Plünderer, schwere Kutter und spätere Bosse haben einen Teleporter. Vor einem Enterkommando blinkt der Zielraum zwei Sekunden lang rot. Enterer beschädigen das System im Raum Stufe um Stufe und ziehen dann weiter; geschlossene Türen brechen sie auf. Schick Crew in ihren Raum, öffne eine Luftschleuse oder triff den Teleporter des Gegners: Einmal getroffen, kommt in diesem Kampf kein weiteres Kommando."
+    "text": "Plünderer, schwere Kutter und spätere Bosse haben einen Teleporter. Vor einem Enterkommando blinkt der Zielraum zwei Sekunden lang rot. Enterer beschädigen das System im Raum Stufe um Stufe und ziehen dann weiter; geschlossene Türen brechen sie auf. Nach drei zerstörten Stufen beamen sie zurück und können später wiederkommen. Schick Crew in ihren Raum, öffne eine Luftschleuse oder triff den Teleporter des Gegners: Einmal getroffen, kommt in diesem Kampf kein weiteres Kommando, und wer an Bord ist, kommt nicht mehr weg."
   },
   "teleporter": {
     "name": "Teleporter",

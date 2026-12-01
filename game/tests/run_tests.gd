@@ -2268,6 +2268,50 @@ func _crewed_player() -> ShipState:
 	return state
 
 
+func test_boarders_beam_back_after_partial_success() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2, 2)
+	var battle := Battle.new(player, enemy, 5)
+	var events: Array[Dictionary] = []
+	var boarded_at := -1
+	var spare_on_board := 0
+	for i in 1200:
+		battle.update(0.1)
+		events.append_array(battle.take_events())
+		if boarded_at < 0 and not player.intruders.is_empty():
+			boarded_at = player.intruder_sabotage
+			spare_on_board = battle.boarding.spare_boarders().size()
+		if events.any(func(e: Dictionary) -> bool: return e.type == "boarders_returned"):
+			break
+	check(boarded_at >= 0, "Kein Enterkommando an Bord")
+	var back := events.filter(func(e: Dictionary) -> bool: return e.type == "boarders_returned")
+	check(not back.is_empty(), "Enterer beamen nach dem Teilerfolg nicht zurück")
+	check(player.intruder_sabotage - boarded_at >= Boarding.RETURN_AFTER_SABOTAGE, "Zurückgebeamt vor dem Teilerfolg")
+	check(player.intruders.is_empty(), "Nach dem Zurückbeamen noch Enterer an Bord")
+	check(not back.is_empty() and battle.boarding.spare_boarders().size() == spare_on_board + int(back[0].count), "Zurückgekehrte stehen nicht wieder bereit")
+	# zweite Welle darf kommen, nachdem der Teleporter neu geladen hat
+	for i in 400:
+		battle.update(0.1)
+		if not player.intruders.is_empty():
+			break
+	check(not player.intruders.is_empty() and battle.boarding.waves_sent == 2, "Keine zweite Welle nach der Rückkehr")
+
+
+func test_boarders_stay_without_enemy_teleporter() -> void:
+	var player := _quiet_state()  # ohne Crew: die Enterer überleben und sabotieren in Ruhe
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	for i in 400:
+		battle.update(0.1)
+		if not player.intruders.is_empty():
+			break
+	enemy.get_system("teleporter").apply_damage(1)
+	for i in 600:
+		battle.update(0.1)
+	check(player.intruder_sabotage >= Boarding.RETURN_AFTER_SABOTAGE and not player.intruders.is_empty(), \
+		"Enterer beamen ohne heilen Teleporter zurück")
+
+
 func test_pluenderer_layout_with_teleporter_room_is_valid() -> void:
 	for path in ["res://data/ships/pluenderer.json", "res://data/ships/piraten_kutter_schwer.json"]:
 		var layout := ShipLayout.load_json(path)

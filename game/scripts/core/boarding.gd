@@ -9,6 +9,9 @@ extends RefCounted
 ## boarding_warning, die Darstellung pausiert mit Auto-Pause). Danach beamen bis zu `party` Leute
 ## hinüber (boarded). Es kommt erst ein neues Kommando, wenn das vorige an Bord tot ist, und
 ## höchstens `waves` Kommandos je Kampf. Ist der Teleporter beschädigt, bleiben weitere aus.
+## Teilerfolg: Hat ein Kommando RETURN_AFTER_SABOTAGE Systemstufen sabotiert, beamt es zurück
+## (boarders_returned), solange der Teleporter des Gegners heil ist. Zurück an Bord stehen die Leute
+## wieder für ein weiteres Kommando bereit, falls noch Wellen übrig sind.
 ##
 ## Eigener Teleporter: Die Energie bestimmt die Ladezeit (CHARGE_TIME je Energiebalken, mehr Energie =
 ## kürzere Ladezeit), die heilen Balken bestimmen, wie viele mitkommen (CAPACITY). Ohne Energie lädt
@@ -36,6 +39,8 @@ const CAPACITY := [0, 2, 3, 4]
 const CHARGE_TIME := [0.0, 22.0, 15.0, 9.0]
 ## Ziele der Enterkommandos, wichtigste zuerst.
 const TARGETS := ["waffen", "schilde", "reaktor"]
+## Nach so vielen sabotierten Systemstufen beamt ein Enterkommando zurück (Teilerfolg).
+const RETURN_AFTER_SABOTAGE := 3
 
 var player: ShipState
 var enemy: ShipState
@@ -54,6 +59,8 @@ var self_destruct := -1.0
 ## Teleporter des Gegners wurde in diesem Kampf getroffen.
 var enemy_teleporter_broken := false
 var _danger_warned := false
+## Stand von ShipState.intruder_sabotage, als das laufende Kommando an Bord kam.
+var _wave_sabotage_start := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -145,10 +152,12 @@ func order_away(member: CrewMember, room: int) -> bool:
 
 
 func update(delta: float) -> void:
+	enemy_teleporter_ok()  # Treffer am Teleporter sofort vermerken, auch wenn die Crew ihn gleich repariert
 	if level() > 0:
 		charge = minf(charge + delta / charge_time(), 1.0)
 	_away_deaths()
 	_enemy_boarding(delta)
+	_recall_boarders()
 	_check_capture(delta)
 	if not player.away.is_empty() and not _danger_warned and enemy.max_hull > 0 \
 			and float(enemy.hull) / enemy.max_hull <= LOW_HULL_WARN:
@@ -202,6 +211,7 @@ func _enemy_boarding(delta: float) -> void:
 		enemy_charge = 0.0
 		if count > 0:
 			waves_sent += 1
+			_wave_sabotage_start = player.intruder_sabotage
 			_emit({"type": "boarded", "room": room, "count": count, "own_ship": true})
 		return
 	if enemy.boarding.is_empty() or waves_sent >= int(enemy.boarding.get("waves", 1)) or captured:
@@ -223,6 +233,26 @@ func _enemy_boarding(delta: float) -> void:
 			members.append(member)
 	warning = {"room": room, "time": WARNING_TIME, "members": members}
 	_emit({"type": "boarding_warning", "room": room, "own_ship": true})
+
+
+## Teilerfolg: Das Kommando an Bord hat genug sabotiert und beamt zurück auf sein Schiff.
+func _recall_boarders() -> void:
+	if player.intruders.is_empty() or not warning.is_empty() or captured or enemy.is_destroyed():
+		return
+	if player.intruder_sabotage - _wave_sabotage_start < RETURN_AFTER_SABOTAGE or not enemy_teleporter_ok():
+		return
+	var count := 0
+	for member: CrewMember in player.intruders.duplicate():
+		var room := player.layout.room_index_at(member.current_tile())
+		player.release(member)
+		if enemy.receive_crew(member):
+			enemy.boarders.append(member)
+			count += 1
+		else:
+			player.receive_boarder(member, maxi(room, 0))  # drüben kein Platz: bleibt hier
+	if count > 0:
+		enemy_charge = 0.0  # der Teleporter muss für ein weiteres Kommando erst wieder laden
+		_emit({"type": "boarders_returned", "count": count, "own_ship": true})
 
 
 ## Zielraum für ein Enterkommando: zufällig unter Waffen, Schilden und Reaktor (heil bevorzugt),

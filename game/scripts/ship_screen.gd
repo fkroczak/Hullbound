@@ -1249,6 +1249,9 @@ func _on_boarding_event(e: Dictionary) -> void:
 		"self_destruct":
 			Sfx.play("alarm")
 			_show_hint(Loc.t("Selbstzerstörung in %d s! Außenteam zurückbeamen") % int(e.time), 5.0)
+		"boarders_returned":
+			Sfx.play("warp_in", -4.0, 1.3)
+			_show_hint(Loc.t("Die Enterer haben genug Schaden angerichtet und beamen zurück"), 3.0)
 		"intruders_surrender":
 			_show_hint(Loc.t("Die Enterer an Bord ergeben sich"), 3.0)
 		"away_lost":
