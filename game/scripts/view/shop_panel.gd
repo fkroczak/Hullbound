@@ -240,8 +240,7 @@ func _draw_crew(area: Rect2) -> void:
 		_card(card)
 		var pic := Rect2(card.position + Vector2(4, 4), Vector2(40, 40))
 		draw_rect(pic, Color("#20263A"))
-		var crop := CrewArt.square_crop(c.species)
-		draw_texture_rect_region(CrewArt.portrait_of(c.species, gender, look), pic, crop)
+		CrewArt.draw_figure(self, CrewArt.portrait_of(c.species, gender, look), pic, 1.0)
 		var tx := pic.end.x + 5.0
 		var tw := card.end.x - tx - 4.0
 		HudStyle.text(self, Vector2(tx, card.position.y + 12), c.name, COLOR_TITLE, tw)

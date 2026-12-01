@@ -4,6 +4,7 @@
   "hull_per_sector": 2,
   "scrap_per_sector": 2,
   "repair_speed": 0.9,
+  "flee": {"hull": 0.25, "chance_by_sector": [0.15, 0.35], "_doc": "Gegner flieht einmal, wenn seine Hülle auf hull (Anteil) oder darunter fällt, mit dieser Chance. chance_by_sector: Sektor 1, 2, …; der letzte Wert gilt für alle weiteren Sektoren (Obergrenze). Schwierigkeit: flee_factor. Jäger, Bosse und der Prolog-Späher fliehen nie."},
   "stages": [
     {
       "from_jump": 0,

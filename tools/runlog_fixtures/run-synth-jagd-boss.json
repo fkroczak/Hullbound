@@ -1,0 +1,220 @@
+{
+	"started": "2026-12-01T10:00:00",
+	"ended": "2026-12-01T10:40:00",
+	"mode": "jagd",
+	"seed": 1234,
+	"loadout": {
+		"ship": "frachter",
+		"difficulty": "schwer",
+		"crew": [
+			"mensch",
+			"mensch"
+		],
+		"weapons": [
+			"pulslaser"
+		],
+		"perks": []
+	},
+	"play_time": 1500.0,
+	"result": "verloren",
+	"cause": "Hülle zerstört (Hornisse)",
+	"partial": false,
+	"open": false,
+	"start": {
+		"hull": 13,
+		"fuel": 1,
+		"scrap": 76,
+		"crew": [
+			"Mara Voss",
+			"Jonas Reil"
+		]
+	},
+	"entries": [
+		{
+			"step": 0,
+			"kind": "start",
+			"sector": 1,
+			"jump": 0,
+			"node": -1,
+			"type": "",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": 0,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 1,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 1,
+			"node": 1,
+			"type": "ereignis",
+			"events": [
+				"wrack_frachter"
+			],
+			"battles": [],
+			"hull": -2,
+			"fuel": -1,
+			"scrap": 5,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 2,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 2,
+			"node": 2,
+			"type": "leer",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 3,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 3,
+			"node": 3,
+			"type": "leer",
+			"events": [
+				"notsignal_piraten",
+				"notsignal_patrouille"
+			],
+			"battles": [
+				{
+					"enemy": "Piratenkutter",
+					"kind": "ereignis",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -3,
+			"fuel": 1,
+			"scrap": 6,
+			"crew_lost": [],
+			"crew_gained": [],
+			"distress": true
+		},
+		{
+			"step": 4,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 4,
+			"node": 4,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Rotzahn",
+					"kind": "boss",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -5,
+			"fuel": 1,
+			"scrap": 15,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 5,
+			"kind": "sektor",
+			"sector": 1,
+			"jump": 4,
+			"node": 5,
+			"type": "boss",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 6,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 6,
+			"node": 6,
+			"type": "kampf",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Plünderer",
+					"kind": "kampf",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -4,
+			"fuel": -1,
+			"scrap": 10,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 7,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 7,
+			"node": 7,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Schleier",
+					"kind": "boss",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -3,
+			"fuel": 1,
+			"scrap": 15,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 8,
+			"kind": "sektor",
+			"sector": 2,
+			"jump": 7,
+			"node": 8,
+			"type": "boss",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 9,
+			"kind": "sprung",
+			"sector": 3,
+			"jump": 9,
+			"node": 9,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Hornisse",
+					"kind": "boss",
+					"outcome": "niederlage"
+				}
+			],
+			"hull": -13,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		}
+	]
+}

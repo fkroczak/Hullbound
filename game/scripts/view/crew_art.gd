@@ -4,13 +4,14 @@ extends RefCounted
 ## (40 × 44, Blick nach unten) aus assets/crew/. Je Person gibt es Varianten nach Geschlecht und
 ## Farbe (<spezies>_<w|m><0-2>_..., tools/artgen/crew_variants.py). Fehlt eine Datei, gilt die
 ## Grundform der Spezies, dann der Mensch.
-## Der Porträtausschnitt richtet sich nach `face` in data/species.json (Mitte des Kopfs im Porträt).
+## Porträts zeigen immer die ganze Figur: `draw_figure` schneidet auf die genutzte Fläche des Bildes
+## (ohne durchsichtigen Rand) zu und passt sie mit einem Faktor für beide Achsen zentriert ein.
 
 const SHEET := "res://assets/crew/%s_klein_sheet.png"
 const PORTRAIT := "res://assets/crew/%s_gross_unten.png"
-const DEFAULT_FACE := Vector2(20, 21)
 
 static var _cache: Dictionary = {}
+static var _used: Dictionary = {}
 
 
 static func sheet(species: String) -> Texture2D:
@@ -44,16 +45,25 @@ static func _texture(pattern: String, species: String) -> Texture2D:
 	return _cache[key]
 
 
-static func face(species: String) -> Vector2:
-	var f: Variant = Species.value(species, "face", [])
-	return Vector2(float(f[0]), float(f[1])) if f is Array and f.size() == 2 else DEFAULT_FACE
+## Genutzte Fläche eines Porträts (ohne durchsichtigen Rand), je Textur zwischengespeichert.
+static func figure_rect(tex: Texture2D) -> Rect2:
+	if not _used.has(tex):
+		var img := tex.get_image()
+		var used := img.get_used_rect() if img else Rect2i()
+		_used[tex] = Rect2(used) if used.has_area() else Rect2(Vector2.ZERO, tex.get_size())
+	return _used[tex]
 
 
-## Ausschnitt um den Kopf (Crew-Liste mit Namen): 20 × 14 px.
-static func head_crop(species: String) -> Rect2:
-	return Rect2(face(species) - Vector2(10, 13), Vector2(20, 14))
+## Maßstab, mit dem die ganze Figur in `box` passt: höchstens `max_scale` (0,5 = halbe Größe,
+## bei 4-facher Fensterskalierung genau 2 Bildschirmpixel je Bildpixel), sonst kleiner.
+static func figure_scale(tex: Texture2D, box: Vector2, max_scale := 0.5) -> float:
+	var src := figure_rect(tex).size
+	return minf(max_scale, minf(box.x / src.x, box.y / src.y))
 
 
-## Quadratischer Ausschnitt (schmale Crew-Liste): 20 × 20 px.
-static func square_crop(species: String) -> Rect2:
-	return Rect2(face(species) - Vector2(10, 11), Vector2(20, 20))
+## Zeichnet die ganze Figur zentriert in `box` (Crew-Liste, Händler).
+static func draw_figure(canvas: CanvasItem, tex: Texture2D, box: Rect2, max_scale := 0.5) -> void:
+	var src := figure_rect(tex)
+	var dest_size := src.size * figure_scale(tex, box.size, max_scale)
+	var pos := (box.position + (box.size - dest_size) / 2.0).round()
+	canvas.draw_texture_rect_region(tex, Rect2(pos, dest_size), src)

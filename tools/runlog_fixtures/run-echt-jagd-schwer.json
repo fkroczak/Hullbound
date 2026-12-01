@@ -1,0 +1,220 @@
+{
+	"cause": "Hülle zerstört (Jäger-Fregatte)",
+	"ended": "2026-12-01T16:24:59",
+	"entries": [
+		{
+			"battles": [],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": 0,
+			"hull": 0,
+			"jump": 0,
+			"kind": "start",
+			"node": -1,
+			"scrap": 0,
+			"sector": 1,
+			"step": 0,
+			"type": ""
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Piratenkutter",
+					"kind": "kampf",
+					"outcome": "sieg"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": 0,
+			"hull": -3,
+			"jump": 0,
+			"kind": "sprung",
+			"node": 2,
+			"scrap": 10,
+			"sector": 1,
+			"step": 1,
+			"type": "kampf"
+		},
+		{
+			"battles": [],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": -1,
+			"hull": 0,
+			"jump": 1,
+			"kind": "sprung",
+			"node": 5,
+			"scrap": 0,
+			"sector": 1,
+			"step": 2,
+			"type": "leer"
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Plünderer",
+					"kind": "kampf",
+					"outcome": "gegner_entkommen"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": -1,
+			"hull": -5,
+			"jump": 2,
+			"kind": "sprung",
+			"node": 6,
+			"scrap": 0,
+			"sector": 1,
+			"step": 3,
+			"type": "kampf"
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": -1,
+			"hull": 0,
+			"jump": 3,
+			"kind": "sprung",
+			"node": 3,
+			"scrap": 8,
+			"sector": 1,
+			"step": 4,
+			"type": "ereignis"
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": -1,
+			"hull": -1,
+			"jump": 4,
+			"kind": "sprung",
+			"node": 6,
+			"scrap": 5,
+			"sector": 1,
+			"step": 5,
+			"type": "kampf"
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [],
+			"events": [],
+			"fuel": -1,
+			"hull": -4,
+			"jump": 5,
+			"kind": "sprung",
+			"node": 9,
+			"scrap": 9,
+			"sector": 1,
+			"step": 6,
+			"type": "planet"
+		},
+		{
+			"battles": [
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				},
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				},
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				},
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				},
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "sieg"
+				},
+				{
+					"enemy": "Jäger-Fregatte",
+					"kind": "jaeger",
+					"outcome": "niederlage"
+				}
+			],
+			"crew_gained": [],
+			"crew_lost": [
+				"Ilka Brandt"
+			],
+			"distress": true,
+			"events": [],
+			"fuel": -1,
+			"hull": -17,
+			"jump": 6,
+			"kind": "sprung",
+			"node": 12,
+			"scrap": 33,
+			"sector": 1,
+			"step": 7,
+			"type": "leer"
+		}
+	],
+	"loadout": {
+		"crew": [
+			"mensch",
+			"mensch"
+		],
+		"difficulty": "schwer",
+		"perks": [],
+		"ship": "frachter",
+		"weapons": [
+			"pulslaser",
+			"schwerer_laser"
+		]
+	},
+	"mode": "jagd",
+	"open": false,
+	"partial": false,
+	"play_time": 607.3,
+	"result": "verloren",
+	"seed": 1002,
+	"start": {
+		"crew": [
+			"Mara Voss",
+			"Jonas Reil",
+			"Ilka Brandt"
+		],
+		"fuel": 1,
+		"hull": 17,
+		"scrap": 57
+	},
+	"started": "2026-12-01T16:24:59"
+}

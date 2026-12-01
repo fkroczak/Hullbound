@@ -319,6 +319,10 @@ func _tutorial_focus(id: String) -> Rect2:
 		"pause", "unpause":
 			return Rect2(pause_button.position, pause_button.size)
 		"jump":
+			var broken := _broken_jump_system()
+			if broken != "":
+				var room := state.layout.room_of_system(broken)
+				return ship_view.get_global_transform() * state.layout.room_rect(room)
 			return Rect2(jump_button.position, jump_button.size)
 		"scout":
 			return Rect2(weapon_panel.position, weapon_panel.size)
@@ -335,6 +339,24 @@ func _on_coach_step(id: String) -> void:
 	if id == "scout" and battle == null and _phase == "ruhe":
 		run.pending_battle[run.current] = {}
 		_start_battle()
+	elif id == "jump" and _broken_jump_system() != "":
+		_show_hint(_broken_jump_hint(), 8.0)
+
+
+## Zerstörtes System, ohne das der Sprungantrieb nicht lädt ("antrieb" oder "cockpit"), sonst "".
+## Repariert wird nur, wenn jemand im Raum steht; der Prolog zeigt dann auf den Raum.
+func _broken_jump_system() -> String:
+	for id in ["antrieb", "cockpit"]:
+		var sys: ShipSystem = state.systems.get(id)
+		if sys and sys.usable() <= 0:
+			return id
+	return ""
+
+
+func _broken_jump_hint() -> String:
+	if _broken_jump_system() == "cockpit":
+		return Loc.t("Cockpit zerstört: jemanden zum Reparieren ins Cockpit schicken")
+	return Loc.t("Antrieb zerstört: jemanden zum Reparieren in den Antriebsraum schicken")
 
 
 # --- Ablauf ---
@@ -382,7 +404,9 @@ func _start_battle() -> void:
 	enemy = run.create_enemy()
 	battle = Battle.new(state, enemy)
 	state.hull_damage_factor = run.hull_damage_factor()
-	battle.enemy_may_flee = not run.hunter_battle and not run.is_boss_battle()
+	battle.flee_chance = run.enemy_flee_chance()
+	battle.flee_hull = run.enemy_flee_hull()
+	battle.enemy_may_flee = battle.flee_chance > 0.0
 	var boss_intro := _setup_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
@@ -451,7 +475,7 @@ func _on_jump_requested() -> void:
 			"Pilot?":
 				_show_hint(_pilot_hint())
 			"Antrieb?":
-				_show_hint(Loc.t("Sprung: Der Antrieb braucht Energie"))
+				_show_hint(_broken_jump_hint() if _broken_jump_system() == "antrieb" else Loc.t("Sprung: Der Antrieb braucht Energie"), 4.0)
 			_:
 				_show_hint(Loc.t("Sprungantrieb lädt noch (%s)") % why)
 		return
@@ -508,6 +532,8 @@ func _map_hint() -> String:
 					return Loc.t("Cockpit zerstört: Karte nur ansehen · ZURÜCK zum Schiff")
 				return Loc.t("Cockpit nicht besetzt: Karte nur ansehen · ZURÜCK zum Schiff")
 			"Antrieb?":
+				if _broken_jump_system() == "antrieb":
+					return Loc.t("Antrieb zerstört: erst reparieren · ZURÜCK zum Schiff")
 				return Loc.t("Antrieb ohne Energie: Karte nur ansehen · ZURÜCK zum Schiff")
 		return Loc.t("Antrieb lädt noch: Karte nur ansehen · ZURÜCK zum Schiff")
 	if _phase == "kampf" and run.fuel < run.jump_cost():
