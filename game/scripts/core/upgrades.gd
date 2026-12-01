@@ -5,7 +5,8 @@ extends RefCounted
 
 const PATH := "res://data/upgrades.json"
 ## Reihenfolge auf der Seite SYSTEME.
-const SYSTEM_ORDER := ["reaktor", "batterie", "schilde", "waffen", "antrieb", "sensoren", "medbay", "lebenserhaltung"]
+const SYSTEM_ORDER := ["reaktor", "batterie", "schilde", "waffen", "antrieb", "sensoren", "medbay", "lebenserhaltung",
+	"teleporter", "droiden"]
 
 static var _defs: Dictionary = {}
 
@@ -19,6 +20,20 @@ static func defs() -> Dictionary:
 
 static func system_rule(id: String) -> Dictionary:
 	return (defs().get("systems", {}) as Dictionary).get(id, {})
+
+
+## Module für Erweiterungsräume (Teleporter, Droiden-Bay), siehe upgrades.json: modules.
+static func module(id: String) -> Dictionary:
+	var m: Variant = (defs().get("modules", {}) as Dictionary).get(id, {})
+	return m if typeof(m) == TYPE_DICTIONARY else {}
+
+
+static func module_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in (defs().get("modules", {}) as Dictionary):
+		if not id.begins_with("_"):
+			out.append(id)
+	return out
 
 
 static func perk_ids() -> Array[String]:

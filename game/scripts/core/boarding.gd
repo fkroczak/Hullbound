@@ -48,6 +48,8 @@ var waves_sent := 0
 var captured := false
 ## Sekunden bis zur Selbstzerstörung, < 0 = keine.
 var self_destruct := -1.0
+## Teleporter des Gegners wurde in diesem Kampf getroffen.
+var enemy_teleporter_broken := false
 var _danger_warned := false
 var _rng := RandomNumberGenerator.new()
 
@@ -143,9 +145,13 @@ func spare_boarders() -> Array[CrewMember]:
 	return out
 
 
+## Der Teleporter des Gegners funktioniert. Einmal getroffen, bleibt er für diesen Kampf aus
+## (auch wenn die Crew ihn repariert): So lohnt sich ein gezielter Treffer.
 func enemy_teleporter_ok() -> bool:
 	var sys := enemy.get_system("teleporter")
-	return sys != null and sys.damage == 0 and sys.capacity > 0
+	if sys != null and sys.damage > 0:
+		enemy_teleporter_broken = true
+	return sys != null and sys.capacity > 0 and not enemy_teleporter_broken
 
 
 func _enemy_boarding(delta: float) -> void:

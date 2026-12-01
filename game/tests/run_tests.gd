@@ -2145,3 +2145,285 @@ func test_distress_battle_at_boss_exit_is_no_boss() -> void:
 	run.pending_battle[run.current] = {"fuel": 3}  # wie „Piraten antworten“
 	check(run.needs_battle() and not run.is_boss_battle(), "Notsignal-Kampf gilt als Bosskampf")
 	check(run.create_enemy().layout.display_name != boss_name, "Notsignal-Kampf am Ausgang bringt den Boss zurück")
+
+
+# --- Entern Schritte 2–5 ---
+
+
+## Plünderer mit Teleporter und `party` Enterern (wie RunState.create_enemy ab Stufe 6).
+func _boarding_enemy(party := 2, waves := 1, self_destruct := false) -> ShipState:
+	var layout := ShipLayout.load_json("res://data/ships/pluenderer.json")
+	var enemy := ShipState.new(layout)
+	enemy.fire_chance = 0.0
+	enemy.breach_chance = 0.0
+	for system in ["cockpit", "waffen", "schilde"]:
+		enemy.add_crew("G-" + system, "mensch", layout.console_of(layout.room_index_by_id(system)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	RunState.equip_boarding(enemy, {"party": party, "waves": waves, "self_destruct": self_destruct}, [["mensch", 1]], rng, {})
+	while enemy.remove_power("waffen"):
+		pass  # Gegner schießt nicht, damit nur das Entern zählt
+	return enemy
+
+
+func _crewed_player() -> ShipState:
+	var state := _quiet_state()
+	state.add_crew("Mara", "mensch", state.layout.console_of(state.layout.room_index_by_id("cockpit")))
+	return state
+
+
+func test_pluenderer_layout_with_teleporter_room_is_valid() -> void:
+	for path in ["res://data/ships/pluenderer.json", "res://data/ships/piraten_kutter_schwer.json"]:
+		var layout := ShipLayout.load_json(path)
+		check(layout.validate().is_empty(), "%s: %s" % [path, ", ".join(layout.validate())])
+		check(layout.room_index_by_id("teleporter") >= 0, "%s ohne Teleporterraum" % path)
+
+
+func test_enemy_boarding_warns_then_beams_party() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	check(enemy.crew.size() == 5 and enemy.boarders.size() == 2, "Gegner hat nicht 3 + 2 Leute")
+	var battle := Battle.new(player, enemy, 3)
+	var warned := -1
+	var boarded := false
+	var warn_time := 0.0
+	var board_time := 0.0
+	for i in 400:
+		battle.update(0.1)
+		for e in battle.take_events():
+			if e.type == "boarding_warning":
+				warned = e.room
+				warn_time = i * 0.1
+			elif e.type == "boarded":
+				boarded = true
+				board_time = i * 0.1
+		if boarded:
+			break
+	check(warned >= 0, "Keine Vorwarnung vor dem Enterkommando")
+	check(boarded and player.intruders.size() == 2, "Enterkommando nicht an Bord (%d)" % player.intruders.size())
+	check(board_time - warn_time >= Boarding.WARNING_TIME - 0.15, "Vorwarnung kürzer als %.0f s" % Boarding.WARNING_TIME)
+	check(enemy.crew.size() == 3, "Enterer noch in der Gegner-Crew")
+	check(player.layout.room_index_at(player.intruders[0].tile) == warned, "Enterer nicht im gewarnten Raum")
+
+
+func test_intruders_sabotage_empty_system_room_and_move_on() -> void:
+	var state := _quiet_state()
+	var waffen := state.layout.room_index_by_id("waffen")
+	var sys := state.get_system("waffen")
+	var enemy := state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, ShipState.SABOTAGE_TIME + 0.2)
+	check(sys.damage == 1, "Kein Systemschaden nach %.0f s (%d)" % [ShipState.SABOTAGE_TIME, sys.damage])
+	check(state.events.any(func(e: Dictionary) -> bool: return e.type == "sabotage"), "Kein Ereignis sabotage")
+	_settle(state, ShipState.SABOTAGE_TIME * sys.capacity)
+	check(sys.usable() == 0, "Waffen nicht ganz zerstört")
+	_settle(state, 3.0)
+	check(state.layout.room_index_at(enemy.current_tile()) != waffen or enemy.is_moving(), "Enterer zieht nicht weiter")
+
+
+func test_defender_in_room_stops_sabotage() -> void:
+	var state := _quiet_state()
+	var waffen := state.layout.room_index_by_id("waffen")
+	var tiles := state.layout.room_tiles(waffen)
+	state.add_crew("Ormok", "ormok", tiles[1])
+	state.add_intruder("Enterer", "veyari", tiles[0])
+	_settle(state, 6.0)
+	check(state.get_system("waffen").damage == 0, "Enterer sabotiert trotz Verteidiger im Raum")
+
+
+func test_enemy_teleporter_damage_stops_boarding() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	enemy.get_system("teleporter").apply_damage(1)
+	var battle := Battle.new(player, enemy, 4)
+	for i in 400:
+		battle.update(0.1)
+	check(player.intruders.is_empty(), "Enterkommando trotz zerstörtem Teleporter")
+
+
+func test_intruders_surrender_when_battle_ends() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 3)
+	for i in 400:
+		battle.update(0.1)
+		if not player.intruders.is_empty():
+			break
+	check(not player.intruders.is_empty(), "Kein Enterkommando")
+	enemy.hull = 0
+	battle.update(0.1)
+	check(battle.outcome == "sieg", "Zerstörter Gegner ist kein Sieg")
+	check(player.intruders.is_empty(), "Enterer bleiben nach dem Kampf an Bord")
+	player.end_combat()
+	check(player.intruders.is_empty() and player.bots.is_empty(), "Nach dem Kampf noch Enterer oder Bots")
+
+
+func _player_with_teleporter(level := 1) -> ShipState:
+	var state := _crewed_player()
+	check(state.install_module("teleporter", level), "Teleporter lässt sich nicht einbauen")
+	state.get_system("reaktor").capacity = 12
+	state.add_power("teleporter")
+	var room := state.layout.room_of_system("teleporter")
+	var tiles := state.layout.room_tiles(room)
+	state.add_crew("Krr'ith", "kithra", tiles[0])
+	state.add_crew("Brakka", "ormok", tiles[1])
+	state.add_crew("Tess", "mensch", tiles[2])
+	return state
+
+
+func test_teleporter_beams_crew_over_and_back() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 5)
+	check(battle.boarding.level() == 1 and battle.boarding.capacity() == 2, "Teleporter Stufe 1 hat nicht 2 Plätze")
+	var target := enemy.layout.room_index_by_id("antrieb")
+	check(battle.beam_over(target) == 2, "Stufe 1 beamt nicht genau 2 Leute")
+	check(player.away.size() == 2 and enemy.intruders.size() == 2, "Außenteam nicht drüben")
+	check(player.crew.size() == 2, "Außenteam noch in der Crew an Bord")
+	check(not player.is_crew_dead(), "Schiff gilt als verlassen, obwohl Leute drüben sind")
+	check(battle.beam_back() == 0, "Zurückbeamen ohne Ladung möglich")
+	for i in int(Boarding.CHARGE_TIME[1] * 10) + 5:
+		battle.update(0.1)
+		if battle.outcome != "":
+			break
+	var alive := player.away.size()
+	check(battle.beam_back() == alive and player.away.is_empty(), "Zurückbeamen holt nicht alle")
+	check(player.crew.size() == 2 + alive, "Zurückgebeamte fehlen in der Crew")
+
+
+func test_teleporter_level_sets_capacity_and_charge() -> void:
+	check(Boarding.CAPACITY[2] == 3 and Boarding.CAPACITY[3] == 4, "Kapazität 3/4 falsch")
+	check(Boarding.CHARGE_TIME[1] == 20.0 and Boarding.CHARGE_TIME[2] == 15.0 and Boarding.CHARGE_TIME[3] == 10.0, "Ladezeiten falsch")
+
+
+func test_away_team_dies_with_destroyed_enemy() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 6)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	enemy.hull = 0
+	battle.update(0.1)
+	var lost := battle.take_events().filter(func(e: Dictionary) -> bool: return e.type == "away_lost")
+	check(battle.outcome == "sieg" and player.away.is_empty(), "Außenteam überlebt die Zerstörung")
+	check(not lost.is_empty() and (lost[0].names as Array).size() == 2, "Keine Meldung über verlorene Leute")
+	check(player.crew.size() == 2, "Verlorene Leute wieder an Bord")
+
+
+func test_capture_when_enemy_crew_dies() -> void:
+	var player := _crewed_player()
+	var enemy := _boarding_enemy(2)
+	var battle := Battle.new(player, enemy, 8)
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	check(battle.outcome == "gekapert", "Tote Gegner-Crew ist keine Kaperung: '%s'" % battle.outcome)
+
+
+func test_hunter_and_boss_self_destruct_after_capture() -> void:
+	var player := _player_with_teleporter(1)
+	var enemy := _boarding_enemy(2, 0, true)
+	var battle := Battle.new(player, enemy, 9)
+	battle.beam_over(enemy.layout.room_index_by_id("antrieb"))
+	for member: CrewMember in enemy.crew.duplicate():
+		enemy.hurt(member, 1000.0)
+	battle.update(0.1)
+	check(battle.outcome == "" and battle.boarding.self_destruct > 0.0, "Keine Selbstzerstörung nach Kaperung")
+	for i in int(Boarding.SELF_DESTRUCT_TIME * 10) + 5:
+		battle.update(0.1)
+		if battle.outcome != "":
+			break
+	check(battle.outcome == "sieg" and enemy.is_destroyed(), "Selbstzerstörung zerstört das Schiff nicht")
+	check(player.away.is_empty(), "Außenteam überlebt die Selbstzerstörung")
+
+
+func test_capture_gives_more_loot_and_fuel() -> void:
+	var a := RunState.new(77)
+	var b := RunState.new(77)
+	for run: RunState in [a, b]:
+		run.jump_to(run.node().links[0])
+		run.pending_battle[run.current] = {}
+	var fuel_a := a.fuel
+	a.finish_battle("sieg")
+	b.finish_battle("gekapert", [])
+	check(b.scrap > a.scrap, "Kaperung bringt nicht mehr Rohstoffe (%d vs %d)" % [b.scrap, a.scrap])
+	check(b.fuel >= fuel_a + 2, "Kaperung bringt keinen Treibstoff")
+	var c := RunState.new(5)
+	c.jump_to(c.node().links[0])
+	c.pending_battle[c.current] = {}
+	c.rules["capture"] = {"scrap_factor": 1.5, "fuel": 2, "weapon_chance": 1.0}
+	var weapons := c.ship.all_weapon_ids().size()
+	c.finish_battle("gekapert", ["torpedo"])
+	check(c.ship.all_weapon_ids().has("torpedo") or c.last_reward.contains("verkauft"), "Keine Waffe des Gegners erbeutet (%d -> %d)" % [weapons, c.ship.all_weapon_ids().size()])
+
+
+func test_boarding_rules_by_stage() -> void:
+	var run := RunState.new(11)
+	check(run._boarding_spec("pluenderer", 5, false, false).is_empty(), "Plünderer entert schon vor Stufe 6")
+	check(int(run._boarding_spec("pluenderer", 6, false, false).get("party", 0)) == 2, "Plünderer entert ab Stufe 6 nicht mit 2")
+	check(run._boarding_spec("piraten_kutter_schwer", 9, false, false).is_empty(), "Schwerer Kutter entert vor Stufe 10")
+	check(not run._boarding_spec("piraten_kutter_schwer", 10, false, false).is_empty(), "Schwerer Kutter entert ab 10 nicht")
+	check(run._boarding_spec("piraten_kutter", 20, false, false).is_empty(), "Kleiner Kutter entert")
+	check(int(run._boarding_spec("", 0, true, false).get("waves", 0)) == 0, "Boss entert schon in Sektor 1")
+	check(run._boarding_spec("", 0, true, false).get("self_destruct", false), "Boss ohne Selbstzerstörung")
+	run.sector = 2
+	check(int(run._boarding_spec("", 0, true, false).get("waves", 0)) > 0, "Boss entert ab Sektor 2 nicht")
+	check(run._boarding_spec("", 0, false, true).get("self_destruct", false), "Jäger ohne Selbstzerstörung")
+
+
+func test_enemy_crew_has_names_and_species() -> void:
+	var run := RunState.new(31)
+	var enemy := run.create_enemy(run.node().links[0])
+	var names := {}
+	for member in enemy.crew:
+		check(not (member.display_name in ["Kapitänin", "Schütze", "Mechaniker"]), "Gegner heißt noch %s" % member.display_name)
+		check(Species.known(member.species), "Unbekannte Spezies %s" % member.species)
+		names[member.display_name] = true
+	check(names.size() == enemy.crew.size(), "Doppelte Namen in der Gegner-Crew")
+
+
+func test_teleporter_needs_sector_reactor_and_free_room() -> void:
+	var run := RunState.new(12)
+	check(run.module_problem("teleporter") != "", "Teleporter ohne Reaktor 10 einbaubar")
+	run.ship.get_system("reaktor").capacity = 10
+	check(run.module_problem("teleporter") == "", "Teleporter mit Reaktor 10 nicht einbaubar: %s" % run.module_problem("teleporter"))
+	run._stock_modules({})
+	var stock := {}
+	run._stock_modules(stock)
+	check(not (stock.modules as Array).has("teleporter"), "Teleporter in Sektor 1 im Angebot")
+	run.sector = 2
+	var seen := false
+	for node_id in 30:
+		var s := {}
+		run.current = node_id % run.map.nodes.size()
+		run._stock_modules(s)
+		seen = seen or (s.modules as Array).has("teleporter")
+	check(seen, "Teleporter ab Sektor 2 nie im Angebot")
+
+
+func test_droid_bay_bots_fight_intruders() -> void:
+	var state := _quiet_state()
+	check(state.install_module("droiden", 2), "Droiden-Bay lässt sich nicht einbauen")
+	state.get_system("reaktor").capacity = 12
+	state.add_power("droiden")
+	state.add_power("droiden")
+	var waffen := state.layout.room_index_by_id("waffen")
+	var enemy := state.add_intruder("Enterer", "mensch", state.layout.room_tiles(waffen)[0])
+	_settle(state, 1.0)
+	check(state.bots.size() == 2, "Nicht 2 Abwehrbots unterwegs (%d)" % state.bots.size())
+	_settle(state, 30.0)
+	check(not state.intruders.has(enemy), "Abwehrbots besiegen den Enterer nicht")
+
+
+func test_modules_survive_save_and_load() -> void:
+	_save_paths()
+	var run := _played_run()
+	run.ship.install_module("teleporter", 2)
+	run.ship.install_module("droiden", 1)
+	run.ship.bot_stock = 1
+	var tele_room := run.ship.module_room_id("teleporter")
+	check(SaveGame.save(run), "Speichern fehlgeschlagen")
+	var loaded := SaveGame.load_run()
+	check(loaded != null and loaded.ship.module_room_id("teleporter") == tele_room, "Teleporter nach dem Laden weg oder woanders")
+	if loaded:
+		check(loaded.ship.get_system("teleporter").capacity == 2, "Teleporterstufe falsch")
+		check(loaded.ship.systems.has("droiden") and loaded.ship.bot_stock == 1, "Droiden-Bay oder Bots falsch")
+	SaveGame.clear()
