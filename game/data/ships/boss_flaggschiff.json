@@ -3,9 +3,9 @@
   "name": "Flaggschiff der Jägerflotte",
   "role": "Boss Sektor 4",
   "description": "Das Schiff, das die Jagd befehligt, angetrieben von einem Faltkern. Unter halber Hülle faltet es sich: Die Schilde sind schlagartig wieder voll, und die Systeme liegen danach in anderen Räumen. Fällt seine Crew, sprengt es sich selbst.",
-  "sprite": "res://assets/ships/gegner_fregatte.png",
+  "sprite": "res://assets/ships/boss_flaggschiff.png",
   "tile_size": 14,
-  "grid_origin": [22, 20],
+  "grid_origin": [30, 24],
   "grid_size": [6, 4],
   "hull": 32,
   "reactor": 12,
@@ -14,10 +14,10 @@
   "power": {"schilde": 4, "antrieb": 2},
   "weapons": ["durchschlaglaser", "schwerer_laser", "pulslaser"],
   "weapons_powered": 3,
-  "weapon_mount": [4, 58],
-  "engines": [[118, 27], [118, 41], [118, 55], [118, 69]],
+  "weapon_mount": [5, 60],
+  "engines": [[128, 31], [128, 45], [128, 59], [128, 73]],
   "engine_dir": 1,
-  "shield_ellipse": [60, 48, 64, 52],
+  "shield_ellipse": [65, 52, 69, 55],
   "rooms": [
     {"id": "cockpit", "name": "Cockpit", "system": "cockpit", "pos": [0, 1], "console": [0, 1]},
     {"id": "waffen", "name": "Waffen", "system": "waffen", "pos": [2, 0], "console": [2, 0]},
@@ -36,6 +36,5 @@
     [[3, 2], [4, 2]],
     [[4, 1], [5, 1]],
     [[4, 2], [5, 2]]
-  ],
-  "tint": "#9aa8d8"
+  ]
 }

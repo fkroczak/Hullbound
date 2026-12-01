@@ -2,8 +2,9 @@ class_name PlanetView
 extends Node2D
 ## Zeichnet eine PlanetState-Karte in Draufsicht (14-px-Kacheln, feste Palette) und nimmt Befehle
 ## an wie das Schiff: Figur antippen wählt sie, mit gewählter Figur gilt ein Tipp als Laufbefehl.
-## Alles prozedural gezeichnet (Boden, Fels, Gas, Wrack, Luke, Leck, Medkit, Kristalle); Crew und
-## die sterbende Person nutzen die Crew-Sprites (CrewArt), das Schiff die Schiffsgrafik.
+## Boden, Fels, Luke, Leck und Medkit sind prozedural gezeichnet; Kisten, Kristalladern, Wrack- und
+## Kapselwände und Giftgas kommen aus dem Kachelatlas (tools/artgen/objects.py), Crew und die
+## sterbende Person aus den Crew-Sprites (CrewArt), das Schiff aus der Schiffsgrafik.
 
 signal selection_changed(member: CrewMember)
 
@@ -11,6 +12,17 @@ const TS := PlanetState.TILE
 const FRAME_BY_FACING := {Vector2i.DOWN: 0, Vector2i.UP: 1, Vector2i.LEFT: 2, Vector2i.RIGHT: 3}
 const HIT_RADIUS := 0.8
 const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter.png")
+## Kachelatlas (14 px): Zeile 0 Kiste, offene Kiste, drei Kristalladern; Zeile 1 Wrackwand und
+## Zeile 2 Kapselwand je Nachbarmaske (1 oben, 2 rechts, 4 unten, 8 links); Zeilen 3–4 Gas-Frames
+## (je Frame ein Block aus 2 × 2 Kacheln).
+const TILES := preload("res://assets/ui/planet_tiles.png")
+const ATLAS_CRATE := Vector2i(0, 0)
+const ATLAS_CRATE_OPEN := Vector2i(1, 0)
+const ATLAS_CRYSTAL := 2
+const ATLAS_WRECK_ROW := 1
+const ATLAS_POD_ROW := 2
+const ATLAS_GAS_ROW := 3
+const GAS_FRAMES := 4
 # Farben aus art/palette/hullbound.gpl
 const GROUND := [Color("#5E3614"), Color("#6E4430"), Color("#7F4C1E")]
 const GROUND_DUST := Color("#B07A3C")
@@ -18,14 +30,10 @@ const GROUND_DARK := Color("#3A2009")
 const ROCK := Color("#424A56")
 const ROCK_HI := Color("#747D8A")
 const ROCK_LO := Color("#2A2F3A")
-const GAS := Color("#639922")
-const GAS_HI := Color("#C0DD97")
 const WALL := Color("#8E97A4")
 const WALL_LO := Color("#5A6370")
 const FLOOR_IN := Color("#2B3249")
 const DOOR := Color("#C4CAD3")
-const CRYSTAL := Color("#7F77DD")
-const CRYSTAL_HI := Color("#CECBF6")
 const MED_BG := Color("#E6EAF0")
 const MED_CROSS := Color("#639922")
 const SELECT := Color("#5DCAA5")
@@ -43,6 +51,8 @@ var person_alive := true
 var person_has_crystal := true
 var person_species := "veyari"
 var _sprites := {}  # CrewMember -> Sprite2D
+## Kacheln mit Fundstück seit dem Laden: Aufgehobene bleiben als offene Kiste liegen.
+var _crates: Array[Vector2i] = []
 var _time := 0.0
 var _pressed := false
 
@@ -52,6 +62,7 @@ func setup(p: PlanetState) -> void:
 		s.queue_free()
 	_sprites.clear()
 	planet = p
+	_crates.assign(p.pickups.keys())
 	selected = null
 	last_order = null
 
@@ -112,6 +123,9 @@ func _draw() -> void:
 	_draw_ship()
 	for t: Vector2i in planet.medkits:
 		_draw_medkit(t)
+	for t: Vector2i in _crates:
+		if not planet.pickups.has(t):
+			_atlas(t, ATLAS_CRATE_OPEN)
 	for t: Vector2i in planet.pickups:
 		_draw_pickup(t)
 	for t: Vector2i in planet.breaches:
@@ -161,33 +175,37 @@ func _draw_tile(t: Vector2i) -> void:
 			if _noise(t) % 3 == 0:
 				draw_rect(Rect2(p + Vector2(6, 5), Vector2(3, 3)), ROCK_LO)
 		"=":
-			draw_rect(Rect2(p, Vector2(TS, TS)), WALL)
-			draw_rect(Rect2(p + Vector2(0, TS - 3), Vector2(TS, 3)), WALL_LO)
-			draw_rect(Rect2(p + Vector2(3, 4), Vector2(2, 2)), WALL_LO)  # Niete
-			draw_rect(Rect2(p + Vector2(9, 4), Vector2(2, 2)), WALL_LO)
+			var mask := 0
+			for i in 4:
+				if planet.char_at(t + [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT][i]) == "=":
+					mask |= 1 << i
+			_atlas(t, Vector2i(mask, ATLAS_POD_ROW if _is_pod_wall(t) else ATLAS_WRECK_ROW))
 		"K":
-			var base := p + Vector2(3, 12)
-			for k in 3:
-				var h := 5 + (_noise(t, k) % 5)
-				var x := base.x + k * 3
-				draw_rect(Rect2(x, base.y - h, 3, h), CRYSTAL)
-				draw_rect(Rect2(x, base.y - h, 1, h - 1), CRYSTAL_HI)
+			_atlas(t, Vector2i(ATLAS_CRYSTAL + _noise(t) % 3, 0))
 			if fmod(_time + _noise(t) * 0.01, 3.0) < 0.15:
-				draw_rect(Rect2(p + Vector2(5, 2), Vector2(1, 1)), Color.WHITE)
+				draw_rect(Rect2(p + Vector2(4 + _noise(t, 5) % 6, 3), Vector2(1, 1)), Color.WHITE)
 
 
+## Kachel aus dem Atlas an Kachel t zeichnen.
+func _atlas(t: Vector2i, cell: Vector2i, modulate := Color.WHITE) -> void:
+	draw_texture_rect_region(TILES, Rect2(Vector2(t * TS), Vector2(TS, TS)), Rect2(Vector2(cell * TS), Vector2(TS, TS)), modulate)
+
+
+## Wand der Rettungskapsel (grenzt an den Innenraum mit Luft) statt Wrackwand.
+func _is_pod_wall(t: Vector2i) -> bool:
+	if not planet.air_rect.has_area():
+		return false
+	return planet.air_rect.grow(1).has_point(t)
+
+
+## Giftgas: nahtlos kachelnder Schleier aus dem Atlas (Muster über 2 × 2 Kacheln), alle Kacheln im
+## selben Takt und mit derselben Dichte, damit die Muster ineinander übergehen.
 func _draw_gas() -> void:
+	var frame := int(_time * 2.5) % GAS_FRAMES
+	var alpha := 0.7 + 0.1 * sin(_time * 1.3)
 	for t: Vector2i in planet.terrain:
-		if not planet.is_gas(t):
-			continue
-		var p := Vector2(t * TS)
-		var wave := 0.5 + 0.5 * sin(_time * 1.3 + t.x * 0.7 + t.y * 1.1)
-		draw_rect(Rect2(p, Vector2(TS, TS)), Color(GAS, 0.28 + 0.12 * wave))
-		for k in 2:
-			var n := _noise(t, k + 7)
-			var drift := fmod(_time * (3.0 + k) + n, float(TS))
-			var q := p + Vector2(fmod(n % 13 + drift, TS - 2), (n / 13) % 12)
-			draw_rect(Rect2(q.floor(), Vector2(2, 1)), Color(GAS_HI, 0.55))
+		if planet.is_gas(t):
+			_atlas(t, Vector2i(frame * 2 + posmod(t.x, 2), ATLAS_GAS_ROW + posmod(t.y, 2)), Color(1, 1, 1, alpha))
 
 
 func _draw_air() -> void:
@@ -223,13 +241,13 @@ func _draw_medkit(t: Vector2i) -> void:
 	draw_rect(Rect2(p + Vector2(2, 4), Vector2(6, 2)), MED_CROSS)
 
 
+## Fundstück: Bergungskiste mit blinkendem Peilsignal darüber.
 func _draw_pickup(t: Vector2i) -> void:
+	_atlas(t, ATLAS_CRATE)
 	var c := tile_center(Vector2(t)).round()
-	var bob := 1.0 if fmod(_time * 2.0, 1.0) < 0.5 else 0.0
-	draw_rect(Rect2(c + Vector2(-3, -3 - bob), Vector2(6, 5)), OUTLINE)
-	draw_rect(Rect2(c + Vector2(-2, -2 - bob), Vector2(4, 3)), PICKUP)
-	if fmod(_time, 1.0) < 0.5:
-		draw_rect(Rect2(c + Vector2(-1, -6 - bob), Vector2(2, 1)), Color(PICKUP, 0.8))
+	if fmod(_time + _noise(t) * 0.001, 1.0) < 0.5:
+		draw_rect(Rect2(c + Vector2(-1, -9), Vector2(2, 1)), Color(PICKUP, 0.8))
+		draw_rect(Rect2(c + Vector2(-2, -10), Vector2(4, 1)), Color(PICKUP, 0.35))
 
 
 func _draw_breach(t: Vector2i) -> void:

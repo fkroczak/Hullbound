@@ -244,3 +244,15 @@ Nach dem Zusammenführen aller Teile (Logikfehler, Entern 2–5, Prolog, Run-Pro
 | Nebenbei | Infofeld am Jagd-Ausgang zeigt jetzt den Bossnamen statt „Flaggschiff der Piraten“ | Text war seit den eigenen Bossen falsch | `map_view.gd` |
 
 Test: `test_endless_has_elite_enemies_instead_of_bosses`; `test_endless_mode_has_exit_and_no_front` wieder wie vor den Bossen.
+
+## Eigene Grafiken für Bosse, Drohnen und Planetenobjekte (1.12.2026)
+
+Ersetzt die Platzhalter aus „Bosse je Sektor“ (Zeilen *Bossschiffe* und *Drohnengrafik*) und aus dem Prolog (*eigene Sprites für Kapsel, Gas*). Alles entsteht mit `python3 tools/artgen/build.py bosse`.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Bossschiffe | Eigene Sprites für Rotzahn, Schleier, Hornisse, Flaggschiff und den Schweren Kutter statt eingefärbter Standardschiffe (`tint` entfällt). Raumaufteilung und Türen liest `ship_bosses.py` direkt aus dem Schiffs-JSON; der Build schreibt Sprite-Pfad, Rasterursprung, Mündung, Triebwerke und Schildblase zurück ins JSON | Sprite und Spiellogik können so nicht auseinanderlaufen | `tools/artgen/ship_bosses.py` (`BOSSES`, je Schiff eine `hull_*`-Funktion) |
+| Geteilte Räume | Hangar (Hornisse) sowie Reaktor und Teleporter (Schleier, Schwerer Kutter) haben jetzt echte Wände im Sprite, `"wall": true` entfällt dort. Außen am Rumpf sitzt unter dem Teleporterraum eine Teleporter-Antenne | Die nachgezeichnete Wand fehlte im Sprite; die Antenne zeigt, wer entern kann, ohne die Raumbelegung zu verraten | `teleporter_emitter` in `ship_bosses.py` |
+| Platz im Kampfbild | Gegner bleibt mittig zum eigenen Schiff, wird aber so verschoben, dass Name und Hüllenbalken unter der Kopfzeile und das Sprite über der Infozeile bleiben | Die Bosse sind bis 108 px hoch, der Name rutschte sonst unter die Kopfzeile | `_layout` in `ship_screen.gd` |
+| Jäger-Drohne | Eigene Figur (20 × 14): startet aus dem Hangar, schwebt am Rand der Schildblase vor dem Bug, blitzt bei jedem Schuss (die Schüsse kommen jetzt von ihr) und fliegt ab, wenn sie leer ist; steht in der Pause still | Der Hangar-Kniff ist sichtbar, ohne die Logik anzufassen (nur Darstellung von `BossMechanic.drones`) | `scripts/view/drone_swarm.gd`, Sprite in `objects.py` (`drone_svg`) |
+| Planetenobjekte | Kachelatlas `assets/ui/planet_tiles.png`: Bergungskiste (bleibt nach dem Aufheben offen liegen), drei Kristalladern, Wrackwand und Kapselwand als Autotiles (je 16 Nachbarmasken), Giftgas in vier Frames über 2 × 2 Kacheln. Kapselwand = Wand am Rand von `air_rect` | Boden, Fels, Luke, Leck und Medkit bleiben prozedural, weil sie dort gut funktionieren | `tools/artgen/objects.py`, `planet_view.gd` |
