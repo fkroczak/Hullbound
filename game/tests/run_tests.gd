@@ -3447,3 +3447,27 @@ func test_crew_sheets_have_poses() -> void:
 	var f := CrewArt.frame_of(sprite, member, 0.0)
 	check(f / 4 in [CrewArt.POSE_WALK, CrewArt.POSE_WALK + 1] and f % 4 == 3, "Keine Gehpose nach rechts: %d" % f)
 	sprite.free()
+
+
+# --- Fremde Schiffe als Außenhülle, Landungsshuttle ---
+
+func test_event_ships_show_exterior() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))
+	var with_ship := 0
+	for e: Dictionary in data.events:
+		var ship_id := str(e.get("ship", ""))
+		if ship_id == "":
+			continue
+		with_ship += 1
+		var path := "res://data/ships/%s.json" % ship_id
+		check(FileAccess.file_exists(path), "Ereignis %s: Schiff %s fehlt" % [e.id, ship_id])
+		var layout := ShipLayout.load_json(path)
+		check(ResourceLoader.exists(layout.sprite_path.get_basename() + "_aussen.png"),
+			"Keine Außenhülle für %s (tools/artgen/exteriors.py)" % ship_id)
+	check(with_ship >= 10, "Zu wenige Ereignisse mit fremdem Schiff: %d" % with_ship)
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	run._open_event("piratenzoll")
+	check(run.dialog.get("ship", "") == "piraten_kutter", "Dialog kennt das Schiff nicht")
+	run.choose(0)
+	check(run.dialog.get("ship", "") == "piraten_kutter", "Ergebnis-Dialog verliert das Schiff")
+	check(ResourceLoader.exists("res://assets/ships/shuttle.png"), "Landungsshuttle fehlt")

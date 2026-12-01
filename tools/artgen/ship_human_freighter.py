@@ -63,39 +63,7 @@ rim_light = hull.difference(affinity.translate(hull, 1.6, 1.6))
 rim_dark = hull.difference(affinity.translate(hull, -1.6, -1.6))
 
 
-def _deck_plates():
-    """Geschlossenes Oberdeck über den Räumen: Platten mit Fugen, Lüftungsgittern und Luken."""
-    out = []
-    parts = [box(*px(c, r), *px(c + 2, r + 2)) for _, c, r in ROOMS]
-    parts.append(box(*px(CORRIDOR[0], CORRIDOR[1]), *px(CORRIDOR[0] + CORRIDOR[2], CORRIDOR[1] + CORRIDOR[3])))
-    for g in parts:
-        x1, y1, x2, y2 = g.bounds
-        out.append(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="{y2 - y1}" fill="#A9B0BB"/>')
-    for g in parts:
-        x1, y1, x2, y2 = g.bounds
-        # Fugen: dunkel oben/links, hell unten/rechts
-        out.append(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="1" fill="#5A6370"/>'
-                   f'<rect x="{x1}" y="{y1}" width="1" height="{y2 - y1}" fill="#5A6370"/>'
-                   f'<rect x="{x1}" y="{y2 - 1}" width="{x2 - x1}" height="1" fill="#E6EAF0"/>'
-                   f'<rect x="{x2 - 1}" y="{y1}" width="1" height="{y2 - y1}" fill="#E6EAF0"/>')
-    for i, (name, c, r) in enumerate(ROOMS):
-        x, y = px(c, r)
-        if i % 3 == 0:  # Lüftungsgitter
-            for k in range(4):
-                out.append(f'<rect x="{x + 7}" y="{y + 8 + 3 * k}" width="14" height="1" fill="#424A56"/>')
-        elif i % 3 == 1:  # Wartungsluke
-            out.append(f'<rect x="{x + 8}" y="{y + 8}" width="12" height="12" fill="#8E97A4"/>'
-                       f'<rect x="{x + 8}" y="{y + 8}" width="12" height="1" fill="#5A6370"/>'
-                       f'<rect x="{x + 8}" y="{y + 8}" width="1" height="12" fill="#5A6370"/>'
-                       f'<rect x="{x + 13}" y="{y + 13}" width="2" height="2" fill="#FAC775"/>')
-        else:  # Nieten
-            for (rx, ry) in [(x + 4, y + 4), (x + 2 * T - 5, y + 4), (x + 4, y + 2 * T - 5), (x + 2 * T - 5, y + 2 * T - 5)]:
-                out.append(f'<rect x="{rx}" y="{ry}" width="1" height="1" fill="#5A6370"/>')
-    return "".join(out)
-
-
-def build_svg(closed=False):
-    """closed=True: Außenansicht ohne Innenräume (gelandetes Schiff auf Planeten), Deckplatten statt Räumen."""
+def build_svg():
     s = []
     defs = [
         '<linearGradient id="hullG" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="230" y2="140">'
@@ -190,10 +158,8 @@ def build_svg(closed=False):
     sx, sy = X0 + 9 * T + 4, Y0 + 2
     s.append(f'<circle cx="{sx}" cy="{sy}" r="5" fill="#A9B0BB"/><circle cx="{sx + 1}" cy="{sy + 1}" r="3" fill="#5A6370"/>'
              f'<circle cx="{sx}" cy="{sy}" r="1.4" fill="#CECBF6"/>')
-    if closed:
-        s.append(_deck_plates())
     # --- Innenräume ---
-    for name, c, r in ([] if closed else ROOMS):
+    for name, c, r in ROOMS:
         x, y = px(c, r)
         if name == "Erweiterung":
             s.append(f'<rect x="{x}" y="{y}" width="{2 * T}" height="{2 * T}" fill="url(#hatch)"/>')
@@ -204,10 +170,10 @@ def build_svg(closed=False):
                     s.append(f'<rect x="{x + i * T}" y="{y + j * T}" width="{T}" height="{T}" fill="{f}"/>')
             s.append(f'<path d="M{x},{y + T + .5} H{x + 2 * T} M{x + T + .5},{y} V{y + 2 * T}" stroke="#161B2B" stroke-width="1"/>')
     cx_, cy_ = px(CORRIDOR[0], CORRIDOR[1])
-    for j in range(0 if closed else CORRIDOR[3]):
+    for j in range(CORRIDOR[3]):
         f = "#2B3249" if j % 2 == 0 else "#20263A"
         s.append(f'<rect x="{cx_}" y="{cy_ + j * T}" width="{T}" height="{T}" fill="{f}"/>')
-    for name, c, r in ([] if closed else ROOMS):
+    for name, c, r in ROOMS:
         x, y = px(c, r)
         if name == "Erweiterung":
             m = x + T, y + T
@@ -218,11 +184,11 @@ def build_svg(closed=False):
     # Wände (2 px, auf Raumkanten zentriert)
     walls = [box(*px(c, r), *px(c + 2, r + 2)) for _, c, r in ROOMS]
     walls.append(box(*px(CORRIDOR[0], CORRIDOR[1]), *px(CORRIDOR[0] + 1, CORRIDOR[1] + CORRIDOR[3])))
-    for wbox in ([] if closed else walls):
+    for wbox in walls:
         x1, y1, x2, y2 = wbox.bounds
         s.append(f'<rect x="{x1}" y="{y1}" width="{x2 - x1}" height="{y2 - y1}" fill="none" stroke="#0A0B16" stroke-width="2"/>')
     # Türen
-    for dc, dr, vert in ([] if closed else DOORS):
+    for dc, dr, vert in DOORS:
         x, y = X0 + dc * T, Y0 + dr * T
         if vert:
             s.append(f'<rect x="{x - 1}" y="{y - 3}" width="2" height="6" fill="#A9B0BB"/>')

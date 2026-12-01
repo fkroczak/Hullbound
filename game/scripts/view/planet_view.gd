@@ -10,8 +10,9 @@ signal selection_changed(member: CrewMember)
 
 const TS := PlanetState.TILE
 const HIT_RADIUS := 0.8
-## Gelandetes Schiff: Außenansicht ohne Innenräume (tools/artgen: build.py frachter).
-const SHIP_TEXTURE := preload("res://assets/ships/mensch_frachter_aussen.png")
+## Gelandet ist das Landungsshuttle des Frachters (der Frachter bleibt im Orbit), in Originalgröße
+## und so pixelig wie die Figuren (tools/artgen/shuttle.py).
+const SHIP_TEXTURE := preload("res://assets/ships/shuttle.png")
 ## Kachelatlas (14 px): Zeile 0 Kiste, offene Kiste, drei Kristalladern; Zeile 1 Wrackwand und
 ## Zeile 2 Kapselwand je Nachbarmaske (1 oben, 2 rechts, 4 unten, 8 links); Zeilen 3–4 Gas-Frames
 ## (je Frame ein Block aus 2 × 2 Kacheln).
@@ -228,10 +229,9 @@ func _draw_ship() -> void:
 	var area := Rect2(Vector2(lo * TS), Vector2((hi - lo + Vector2i.ONE) * TS))
 	# Landeplatz: dunkler Kreis aus Brandspuren
 	draw_rect(area.grow(-2), Color(GROUND_DARK, 0.6))
-	var s := SHIP_TEXTURE.get_size() * 0.25
+	var s := SHIP_TEXTURE.get_size()
 	var pos := (area.get_center() - s / 2.0).round()
-	draw_rect(Rect2(pos + Vector2(3, s.y - 4), Vector2(s.x - 6, 5)), Color(0, 0, 0, 0.35))  # Schatten
-	draw_texture_rect(SHIP_TEXTURE, Rect2(pos, s), false)
+	draw_texture(SHIP_TEXTURE, pos)
 
 
 func _draw_medkit(t: Vector2i) -> void:

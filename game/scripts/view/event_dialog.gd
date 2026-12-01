@@ -10,6 +10,8 @@ const FONT_SIZE := 8
 const LINE := 10.0
 const PAD := 6.0
 const ART := 52.0
+## Bildfeld mit fremdem Schiff (`ship` im Ereignis): breiter, das Schiff als Außenhülle ohne Räume.
+const ART_SHIP_W := 88.0
 const CHOICE_H := 18.0
 const CHOICE_GAP := 3.0
 const MIN_CHOICE_H := 13.0
@@ -33,6 +35,7 @@ var _time := 0.0
 var _choice_rects: Array[Rect2] = []
 ## Höhe einer Option; bei vielen Optionen (Händler) kleiner, damit alles auf den Bildschirm passt.
 var _choice_h := CHOICE_H
+var _ship_cache := {}  # Schiffs-ID -> Texture2D der Außenhülle
 
 
 func _ready() -> void:
@@ -70,7 +73,7 @@ func _gui_input(event: InputEvent) -> void:
 func _panel_rect() -> Rect2:
 	var width := minf(size.x - 24.0, 380.0)
 	var font := ThemeDB.fallback_font
-	var text_w := width - ART - PAD * 3.0
+	var text_w := width - _art_size().x - PAD * 3.0
 	var text_h := font.get_multiline_string_size(data.get("text", ""), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE).y
 	var top_h := maxf(ART, LINE + 4.0 + text_h)
 	var count: int = data.get("choices", []).size()
@@ -90,9 +93,12 @@ func _draw() -> void:
 	var panel := _panel_rect()
 	draw_rect(panel, COLOR_PANEL)
 	draw_rect(panel.grow(-0.5), COLOR_EDGE, false, 1.0)
-	var art := Rect2(panel.position + Vector2(PAD, PAD), Vector2(ART, ART))
+	var art := Rect2(panel.position + Vector2(PAD, PAD), _art_size())
 	draw_rect(art, COLOR_ART_BG)
-	_draw_scene(art, data.get("scene", ""))
+	if _ship_texture() != null:
+		_draw_ship(art)
+	else:
+		_draw_scene(art, data.get("scene", ""))
 	var tx := art.end.x + PAD
 	var text_w := panel.end.x - PAD - tx
 	draw_string(font, Vector2(tx, panel.position.y + PAD + 8.0), Loc.t(data.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE + 1, COLOR_TITLE)
@@ -114,6 +120,43 @@ func _draw() -> void:
 		draw_rect(rect.grow(-0.5), edge, false, 1.0)
 		draw_string(font, rect.position + Vector2(6, roundf(_choice_h / 2.0 + 3.0)), "%d. %s" % [i + 1, Loc.t(c.text)], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10.0, FONT_SIZE, color)
 		y += _choice_h + CHOICE_GAP
+
+
+func _art_size() -> Vector2:
+	return Vector2(ART_SHIP_W if _ship_texture() != null else ART, ART)
+
+
+## Außenhülle des fremden Schiffs (tools/artgen/exteriors.py), null ohne Schiff.
+func _ship_texture() -> Texture2D:
+	var ship_id := str(data.get("ship", ""))
+	if ship_id == "":
+		return null
+	if not _ship_cache.has(ship_id):
+		var tex: Texture2D = null
+		var path := "res://data/ships/%s.json" % ship_id
+		if FileAccess.file_exists(path):
+			var sprite := ShipLayout.load_json(path).sprite_path
+			var outside := sprite.get_basename() + "_aussen.png"
+			tex = load(outside) if ResourceLoader.exists(outside) else load(sprite)
+		_ship_cache[ship_id] = tex
+	return _ship_cache[ship_id]
+
+
+## Fremdes Schiff mittig im Bildfeld, verkleinert in Zweierpotenzen (1, 1/2, 1/4), damit die
+## Pixel gleichmäßig bleiben; dahinter Sterne, das Schiff wiegt sich leicht.
+func _draw_ship(r: Rect2) -> void:
+	for i in 9:
+		var p := r.position + Vector2(fmod(i * 37.0 + 5.0, r.size.x - 2.0), fmod(i * 23.0 + 9.0, r.size.y - 2.0))
+		draw_rect(Rect2(p.floor(), Vector2.ONE), Color("#747D8A"))
+	var tex := _ship_texture()
+	var fit := minf((r.size.x - 4.0) / tex.get_width(), (r.size.y - 4.0) / tex.get_height())
+	var scale := 1.0
+	while scale > fit and scale > 0.125:
+		scale /= 2.0
+	var dest := tex.get_size() * scale
+	var pos := (r.get_center() - dest / 2.0 + Vector2(0, roundf(sin(_time * 1.3)))).round()
+	var tint := Color(str(data.get("ship_tint", ""))) if str(data.get("ship_tint", "")) != "" else Color.WHITE
+	draw_texture_rect(tex, Rect2(pos, dest), false, tint)
 
 
 ## Kleine gezeichnete Szene je Ereignistyp, ohne Grafikdateien.

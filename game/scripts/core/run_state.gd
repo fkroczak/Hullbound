@@ -756,7 +756,8 @@ func _open_event(id: String) -> void:
 		var enabled := _can_pay(cost) and ship.crew.size() >= int(req.get("crew_min", 0))
 		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species")})
 		options.append(c)
-	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices}
+	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices,
+		"ship": e.get("ship", ""), "ship_tint": e.get("ship_tint", "")}
 	_ctx = {"kind": "event", "id": id, "options": options}
 
 
@@ -789,7 +790,8 @@ func _choose_event(index: int) -> void:
 	elif result == "geschafft":
 		follow = Loc.t("Ende")
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
-		"choices": [{"text": follow, "enabled": true, "special": false}]}
+		"choices": [{"text": follow, "enabled": true, "special": false}],
+		"ship": dialog.get("ship", ""), "ship_tint": dialog.get("ship_tint", "")}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
 		"next": outcome.get("next", ""), "walk": outcome.get("walk", {}), "title": dialog.title}
 	if not (_ctx.walk as Dictionary).is_empty():

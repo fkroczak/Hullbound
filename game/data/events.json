@@ -1,5 +1,5 @@
 {
-  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
+  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). ship: fremdes Schiff (ID aus data/ships), erscheint rechts als Außenhülle ohne Räume, solange der Dialog offen ist; ship_tint färbt es ein (z. B. Gildenfrachter statt des eigenen Frachters). Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
   "events": [
     {
       "id": "wrack_frachter", "pool": "ereignis", "scene": "wrack",
@@ -61,7 +61,7 @@
       ]
     },
     {
-      "id": "havarierter_frachter", "pool": "ereignis", "scene": "schiff",
+      "id": "havarierter_frachter", "ship": "mensch_frachter", "ship_tint": "#E8D9B0", "pool": "ereignis", "scene": "schiff",
       "title": "Havarierter Gildenfrachter",
       "text": "Ein Frachter der Händlergilde treibt mit ausgefallenem Antrieb. Die Kapitänin bittet um eine Starthilfe aus eurem Reaktor.",
       "choices": [
@@ -87,7 +87,7 @@
       ]
     },
     {
-      "id": "piratenzoll", "pool": "ereignis", "scene": "schiff",
+      "id": "piratenzoll", "ship": "piraten_kutter", "pool": "ereignis", "scene": "schiff",
       "title": "Piratenzoll",
       "text": "Ein Kutter bremst neben euch ab. Auf allen Kanälen: „Zoll für die Durchreise. Zahlt, oder wir holen ihn uns.“",
       "choices": [
@@ -104,7 +104,7 @@
       ]
     },
     {
-      "id": "schmuggler", "pool": "ereignis", "scene": "schiff",
+      "id": "schmuggler", "ship": "pluenderer", "pool": "ereignis", "scene": "schiff",
       "title": "Schmuggler",
       "text": "Ein nervöser Pilot bietet Treibstoff aus unklarer Quelle an, günstig und ohne Fragen.",
       "choices": [
@@ -160,7 +160,7 @@
       ]
     },
     {
-      "id": "geleitschutz", "pool": "ereignis", "scene": "schiff", "beacon": true,
+      "id": "geleitschutz", "ship": "mensch_frachter", "ship_tint": "#E8D9B0", "pool": "ereignis", "scene": "schiff", "beacon": true,
       "title": "Geleitschutz",
       "text": "Eine Frachterkapitänin der Gilde wird von Piraten verfolgt und bittet euch, sie zu decken.",
       "choices": [
@@ -172,7 +172,7 @@
     },
 
     {
-      "id": "notsignal_haendler", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
+      "id": "notsignal_haendler", "ship": "mensch_frachter", "ship_tint": "#D9E6C8", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
       "title": "Ein Händler antwortet",
       "text": "Ein kleiner Händler hat euer Notsignal aufgefangen. Treibstoff hat er, umsonst gibt es nichts.",
       "choices": [
@@ -185,7 +185,7 @@
       ]
     },
     {
-      "id": "notsignal_piraten", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
+      "id": "notsignal_piraten", "ship": "piraten_kutter", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
       "title": "Piraten antworten",
       "text": "Auf euer Notsignal antwortet nicht die Gilde, sondern ein Piratenkutter mit vollen Tanks.",
       "choices": [
@@ -195,7 +195,7 @@
       ]
     },
     {
-      "id": "notsignal_patrouille", "pool": "notsignal", "weight": 0.2, "scene": "station",
+      "id": "notsignal_patrouille", "ship": "kanonenboot", "pool": "notsignal", "weight": 0.2, "scene": "station",
       "title": "Gildenpatrouille",
       "text": "Eine Patrouille der Händlergilde schwenkt auf euer Signal ein.",
       "choices": [
@@ -261,7 +261,7 @@
       ]
     },
     {
-      "id": "kopfgeld_versteck", "pool": "auftrag", "scene": "asteroiden", "quest": "Kopfgeld auf Rask",
+      "id": "kopfgeld_versteck", "ship": "piraten_kutter_schwer", "pool": "auftrag", "scene": "asteroiden", "quest": "Kopfgeld auf Rask",
       "title": "Rasks Versteck",
       "text": "Im Schatten eines ausgehöhlten Asteroiden liegt ein Piratenkutter vor Anker. Der Funkverkehr verrät: Rask ist an Bord, seine Leute laden gerade Beute um.",
       "choices": [
@@ -306,7 +306,7 @@
       ]
     },
     {
-      "id": "konvoi_treffpunkt", "pool": "auftrag", "scene": "notruf", "quest": "Treffpunkt der Evakuierung", "frist": 5,
+      "id": "konvoi_treffpunkt", "ship": "mensch_frachter", "ship_tint": "#C8D4E8", "pool": "auftrag", "scene": "notruf", "quest": "Treffpunkt der Evakuierung", "frist": 5,
       "title": "Der Treffpunkt",
       "text": "Am Treffpunkt hängt der Transporter manövrierunfähig im All. Piraten kreisen bereits um ihn wie Geier um ein verletztes Tier.",
       "choices": [
@@ -322,7 +322,7 @@
       ]
     },
     {
-      "id": "konvoi_andocken", "pool": "auftrag", "scene": "schiff",
+      "id": "konvoi_andocken", "ship": "mensch_frachter", "ship_tint": "#C8D4E8", "pool": "auftrag", "scene": "schiff",
       "title": "Andocken",
       "text": "Die Mechaniker des Transporters brauchen Zeit, um die Teile einzubauen. Die Piraten haben die Kisten bald durchsucht.",
       "choices": [
@@ -395,7 +395,7 @@
       ]
     },
     {
-      "id": "auftrag_seuche", "pool": "ereignis", "scene": "schiff",
+      "id": "auftrag_seuche", "ship": "mensch_frachter", "ship_tint": "#F2E6E6", "pool": "ereignis", "scene": "schiff",
       "title": "Fieberschiff",
       "text": "Ein Lazarettschiff treibt mit totem Antrieb. An Bord liegen vierzig Fieberkranke. Die Ärztin bittet euch, die Schwerkranken zur Klinik zu bringen. Ansteckung ist möglich.",
       "choices": [
@@ -475,7 +475,7 @@
       ]
     },
     {
-      "id": "fracht_kontakt", "pool": "auftrag", "scene": "schiff", "quest": "Container abliefern", "frist": 4, "fail": {"flag": "ruf_schlecht"},
+      "id": "fracht_kontakt", "ship": "piraten_kutter", "pool": "auftrag", "scene": "schiff", "quest": "Container abliefern", "frist": 4, "fail": {"flag": "ruf_schlecht"},
       "title": "Die Übergabe",
       "text": "Der Kontakt ist ein Piratenkutter. Die Empfänger wollen den Container, bezahlen wollen sie plötzlich nicht mehr.",
       "choices": [
