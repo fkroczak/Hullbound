@@ -13,6 +13,8 @@
     {"from_jump": 18, "pool": [["pluenderer", 0.2], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.4]], "hull_bonus": 4, "weapons": ["durchschlaglaser"], "shield_bonus": 2, "reward": {"scrap": [15, 22], "fuel": [1, 2]}},
     {"from_jump": 22, "pool": [["pluenderer", 0.2], ["piraten_kutter_schwer", 0.4], ["kanonenboot", 0.4]], "hull_bonus": 6, "weapons": ["torpedo"], "shield_bonus": 2, "reward": {"scrap": [16, 24], "fuel": [1, 2]}}
   ],
+  "boarding": {"_doc": "Entern: ships = Schiff -> ab welcher Gegnerstufe (Fortschritt wie from_jump) es entert; party = Leute je Enterkommando, ab large_from_depth party_large. Bosse entern ab boss_from_sector mit boss_waves Kommandos (ab boss_large_from_sector eine Person mehr). Jäger entern nicht. Wer entert, braucht einen Raum mit der ID teleporter im Schiffs-JSON.", "ships": {"pluenderer": 6, "piraten_kutter_schwer": 10}, "party": 2, "party_large": 3, "large_from_depth": 14, "boss_from_sector": 2, "boss_waves": 2, "boss_large_from_sector": 3},
+  "crew": {"_doc": "Spezies der Gegner-Crew mit Gewicht: pirates (Piraten und Bosse), hunters (Jägerflotte).", "pirates": [["mensch", 4], ["kithra", 2], ["ormok", 1], ["androide", 1]], "hunters": [["androide", 3], ["mensch", 2], ["veyari", 1]]},
   "hunter": {"ship": "jaeger_fregatte", "name": "Jäger-Fregatte", "hull_bonus": 0, "hull_per_late_jump": 2, "weapons_from_sector": 2, "weapons": ["durchschlaglaser"], "reward": {"scrap": [4, 8]}},
   "boss": {"ship": "piraten_kutter_schwer", "name": "Piraten-Flaggschiff", "hull_bonus": 6, "hull_per_sector": 4, "reward": {"scrap": [20, 30], "fuel": [3, 4]}, "upgrades": [{"from_sector": 2, "weapons": ["durchschlaglaser"]}, {"from_sector": 3, "shield_bonus": 2}, {"from_sector": 4, "weapons": ["torpedo"]}]}
 }

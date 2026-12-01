@@ -593,7 +593,7 @@ func test_enemy_crew_wipe_is_victory() -> void:
 		battle.update(0.1)
 		if battle.outcome != "":
 			break
-	check(battle.outcome == "sieg", "Erstickte Gegner-Crew beendet den Kampf nicht: '%s'" % battle.outcome)
+	check(battle.outcome == "gekapert", "Erstickte Gegner-Crew beendet den Kampf nicht als Kaperung: '%s'" % battle.outcome)
 
 
 func test_crew_shows_activity() -> void:
@@ -2062,8 +2062,11 @@ func test_intruder_breaks_closed_door() -> void:
 	_settle(state, 1.5)
 	check(state.is_door_open(Vector2i(1, 1), Vector2i(2, 1)), "Tür nach %.0f s nicht aufgebrochen" % ShipState.DOOR_BREAK_TIME)
 	check(state.events.any(func(e: Dictionary) -> bool: return e.type == "door_broken"), "Kein Ereignis door_broken")
-	_settle(state, 3.0)
-	check(state.layout.room_index_at(enemy.tile) == target, "Enterer kommt nach dem Aufbrechen nicht an")
+	var arrived := false
+	for i in 30:
+		state.update(0.1)
+		arrived = arrived or state.layout.room_index_at(enemy.tile) == target
+	check(arrived, "Enterer kommt nach dem Aufbrechen nicht an")
 
 
 func test_open_door_does_not_stop_intruder() -> void:

@@ -55,6 +55,8 @@ static func from_dict(d: Dictionary) -> ShipLayout:
 			"pos": _vec(r["pos"]),
 			"size": _vec(r.get("size", [2, 2])),
 			"console": _vec(r["console"]) if r.has("console") else null,
+			# Wand, die das Sprite nicht zeigt (nachträglich geteilter Raum): zeichnet ShipView
+			"wall": bool(r.get("wall", false)),
 		})
 		for t in layout.room_tiles(idx):
 			if layout._room_at.has(t):

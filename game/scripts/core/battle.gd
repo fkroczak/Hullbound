@@ -16,7 +16,12 @@ extends RefCounted
 ## - fire_started, extinguished, breach, breach_fixed, crew_died: own_ship, tile, room
 ## - intruder_died (Enterer gefallen), door_broken (Tür aufgebrochen): own_ship, tile, room
 ## - enemy_flee: Gegner lädt den Sprungantrieb (er will fliehen); enemy_jumped: er ist weg
-## Kampfende: Hülle auf 0 oder ganze Besatzung tot (destroyed mit reason "hull"/"crew").
+## Kampfende: Hülle auf 0 (destroyed mit reason "hull") oder eigene Besatzung tot ("crew").
+## Ist die ganze Gegner-Crew an Bord tot, ist er gekapert (outcome "gekapert", Ereignis captured);
+## Jäger und Bosse sprengen sich dann selbst (siehe Boarding).
+## Entern (Enterkommandos, eigener Teleporter, Kaperung): siehe Boarding (`boarding`), dessen
+## Ereignisse hier mit ausgegeben werden; dazu sabotage, bot_destroyed (own_ship, tile, room) und
+## away_lost (names: eigene Leute, die beim Kampfende drüben waren).
 ##
 ## Für den Gegner gelten dieselben Regeln wie für den Spieler: Sein Sprungantrieb lädt nur mit
 ## Energie im Antrieb und besetztem Cockpit. Er lädt aber erst, wenn er fliehen will: Fällt seine
@@ -37,9 +42,11 @@ var player: ShipState
 var enemy: ShipState
 var projectiles: Array[Dictionary] = []
 var events: Array[Dictionary] = []
-## "" solange gekämpft wird, sonst "sieg", "niederlage", "entkommen" (Fluchtsprung) oder
-## "gegner_entkommen" (der Gegner ist weggesprungen).
+## "" solange gekämpft wird, sonst "sieg", "gekapert", "niederlage", "entkommen" (Fluchtsprung)
+## oder "gegner_entkommen" (der Gegner ist weggesprungen).
 var outcome := ""
+## Entern, Teleporter und Kaperung.
+var boarding: Boarding
 ## Darf der Gegner fliehen? (nicht Boss und Jäger)
 var enemy_may_flee := true
 ## Gegner hat sich zur Flucht entschieden und lädt den Sprungantrieb.
@@ -62,6 +69,7 @@ func _init(p_player: ShipState, p_enemy: ShipState, rng_seed := 0) -> void:
 		_rng.randomize()
 	player.rng.seed = _rng.randi()
 	enemy.rng.seed = _rng.randi()
+	boarding = Boarding.new(player, enemy, _rng.randi())
 
 
 ## Ziel einer einzelnen Spielerwaffe; -1 hebt das Ziel auf (Waffe hält das Feuer).
@@ -85,6 +93,7 @@ func player_jump() -> bool:
 	outcome = "entkommen"
 	projectiles.clear()
 	_emit({"type": "jumped"})
+	_finish_boarding()
 	return true
 
 
@@ -103,6 +112,7 @@ func _enemy_flight() -> void:
 		outcome = "gegner_entkommen"
 		projectiles.clear()
 		_emit({"type": "enemy_jumped"})
+		_finish_boarding()
 
 
 func player_has_target() -> bool:
@@ -117,8 +127,10 @@ func update(delta: float) -> void:
 		return
 	player.update(delta)
 	enemy.update(delta)
+	boarding.update(delta)
 	_collect_ship_events(player, true)
 	_collect_ship_events(enemy, false)
+	_collect_boarding_events()
 	_enemy_ai(delta)
 	_enemy_flight()
 	if outcome != "":
@@ -126,12 +138,48 @@ func update(delta: float) -> void:
 	_fire_ready(player, true)
 	_fire_ready(enemy, false)
 	_move_projectiles(delta)
-	if enemy.is_destroyed() or enemy.is_crew_dead():
+	if enemy.is_destroyed():
 		outcome = "sieg"
-		_emit({"type": "destroyed", "own_ship": false, "reason": "hull" if enemy.is_destroyed() else "crew"})
+		_emit({"type": "destroyed", "own_ship": false, "reason": "hull"})
+	elif boarding.captured and boarding.self_destruct < 0.0:
+		outcome = "gekapert"
+		_emit({"type": "captured"})
+		_emit({"type": "destroyed", "own_ship": false, "reason": "crew"})
 	elif player.is_destroyed() or player.is_crew_dead():
 		outcome = "niederlage"
 		_emit({"type": "destroyed", "own_ship": true, "reason": "hull" if player.is_destroyed() else "crew"})
+	if outcome != "":
+		_finish_boarding()
+
+
+## Kampfende fürs Entern: Leute drüben zurück (Kaperung) oder verloren, Enterer ergeben sich.
+func _finish_boarding() -> void:
+	var lost := boarding.on_battle_end(outcome)
+	_collect_boarding_events()
+	if not lost.is_empty():
+		_emit({"type": "away_lost", "names": lost})
+
+
+## Eigene Leute hinüberbeamen (Teleporter): alle im Teleporterraum, bis zur Kapazität.
+func beam_over(room_idx: int) -> int:
+	if outcome != "":
+		return 0
+	var n := boarding.beam_over(room_idx)
+	_collect_boarding_events()
+	return n
+
+
+func beam_back() -> int:
+	if outcome != "":
+		return 0
+	var n := boarding.beam_back()
+	_collect_boarding_events()
+	return n
+
+
+func _collect_boarding_events() -> void:
+	for e in boarding.take_events():
+		_emit(e)
 
 
 ## Holt alle Ereignisse ab und leert die Liste.
@@ -259,6 +307,15 @@ func _enemy_crew() -> void:
 	# Die Person an der unwichtigsten Konsole (letzte im Crew-Array) repariert.
 	if enemy.crew.is_empty():
 		return
+	if not enemy.intruders.is_empty():
+		_enemy_defend()
+		return
+	# Nach einem Nahkampf zurück an die eigenen Plätze (die Person für Reparaturen regelt der Rest).
+	for i in enemy.crew.size() - 1:
+		var member := enemy.crew[i]
+		if not member.is_moving() and member.home_tile != Vector2i(-1, -1) and member.tile != member.home_tile \
+				and not (enemy_fleeing and i == 0):
+			enemy.order_move_to_tile(member, member.home_tile)
 	# Auf der Flucht muss jemand ins Cockpit. Ist nur noch eine Person übrig, repariert
 	# sie nur Antrieb und Cockpit (was den Sprung bremst) und steuert sonst; beide Befehle
 	# gleichzeitig würden sich jeden Tick überschreiben und sie pendelt im Cockpit.
@@ -274,6 +331,20 @@ func _enemy_crew() -> void:
 		enemy.order_move(engineer, damaged)
 	elif damaged < 0 and engineer.home_tile != Vector2i(-1, -1) and engineer.tile != engineer.home_tile:
 		enemy.order_move_to_tile(engineer, engineer.home_tile)
+
+
+## Enterer an Bord des Gegners: Alle außer der Person im Cockpit laufen zum ersten Enterer und
+## kämpfen (die wartenden Enterer des Gegners auch); danach kehren sie an ihre Plätze zurück.
+func _enemy_defend() -> void:
+	var target := enemy.layout.room_index_at(enemy.intruders[0].current_tile())
+	if target < 0:
+		return
+	var pilot := enemy.operator_of_system("cockpit")
+	for member in enemy.crew:
+		if member.is_moving() or enemy.is_fighting(member) or (member == pilot and enemy.crew.size() > 1):
+			continue
+		if enemy.layout.room_index_at(member.tile) != target:
+			enemy.order_move(member, target)
 
 
 ## Auf der Flucht: Ist das Cockpit leer (Pilot tot oder unterwegs), geht jemand hin.

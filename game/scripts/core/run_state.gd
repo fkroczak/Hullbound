@@ -1148,6 +1148,8 @@ func enemy_spec(id := -1) -> Dictionary:
 			"hull_bonus": int(hunter.get("hull_bonus", 0)) + per_sector + extra,
 			"weapons": hunter.get("weapons", []) if armed else [],
 			"shield_bonus": 0,
+			"hunter": true,
+			"boarding": _boarding_spec(str(hunter.get("ship", "")), 0, false, true),
 		}
 	if n.type == "boss":
 		var boss: Dictionary = _enemy_table.get("boss", {})
@@ -1163,6 +1165,7 @@ func enemy_spec(id := -1) -> Dictionary:
 			"hull_bonus": int(boss.get("hull_bonus", 0)) + (sector - 1) * int(boss.get("hull_per_sector", 0)) + int(difficulty().get("enemy_hull", 0)),
 			"weapons": weapons,
 			"shield_bonus": shield_bonus,
+			"boarding": _boarding_spec(str(boss.get("ship", "")), 0, true, false),
 		}
 	var stage := _stage_for(_depth(n.column))
 	var pool: Array = stage.get("pool", [["piraten_kutter", 1.0]])
@@ -1179,7 +1182,8 @@ func enemy_spec(id := -1) -> Dictionary:
 			pick = entry[0]
 			break
 	return {"ship": SHIPS_DIR % pick, "name": "", "hull_bonus": int(stage.get("hull_bonus", 0)) + per_sector,
-		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0))}
+		"weapons": stage.get("weapons", []), "shield_bonus": int(stage.get("shield_bonus", 0)),
+		"boarding": _boarding_spec(pick, _depth(n.column), false, false)}
 
 
 ## Baut das Gegnerschiff für den Knoten samt Besatzung (Kapitänin, Schütze, Mechaniker).
@@ -1200,10 +1204,74 @@ func create_enemy(id := -1) -> ShipState:
 	enemy.hull = enemy.max_hull
 	enemy.repair_speed = float(_enemy_table.get("repair_speed", 1.0))
 	_arm_enemy(enemy, spec.get("weapons", []), int(spec.get("shield_bonus", 0)))
-	for crew_spec in [[Loc.t("Kapitänin"), "cockpit"], [Loc.t("Schütze"), "waffen"], [Loc.t("Mechaniker"), "schilde"]]:
-		var console: Vector2i = layout.console_of(layout.room_index_by_id(crew_spec[1]))
-		enemy.add_crew(crew_spec[0], "mensch", console, {crew_spec[1]: 1.0})
+	var crew_rng := RandomNumberGenerator.new()
+	crew_rng.seed = hash([seed_value, sector, id, hunter_battle, "crew"])
+	var pool: Array = (_enemy_table.get("crew", {}) as Dictionary).get("hunters" if spec.get("hunter", false) else "pirates", [["mensch", 1]])
+	var taken := {}
+	for member in ship.crew:
+		taken[member.display_name] = true
+	for system in ["cockpit", "waffen", "schilde"]:
+		var console: Vector2i = layout.console_of(layout.room_index_by_id(system))
+		var species := _pick_weighted(pool, crew_rng)
+		enemy.add_crew(_enemy_name(species, taken, crew_rng), species, console, {system: 1.0})
+	var boarding: Dictionary = spec.get("boarding", {})
+	enemy.boarding = boarding
+	var tele_room := layout.room_index_by_id("teleporter")
+	if int(boarding.get("waves", 0)) > 0 and tele_room >= 0:
+		layout.rooms[tele_room].system = "teleporter"
+		layout.rooms[tele_room].name = "Teleporter"  # i18n
+		var sys := ShipSystem.new("teleporter", 1)
+		sys.wanted = 1
+		enemy.systems["teleporter"] = sys
+		enemy.get_system("reaktor").capacity += 1
+		enemy._rebalance()
+		var tiles := layout.room_tiles(tele_room)
+		for i in int(boarding.get("party", 2)) * int(boarding.get("waves", 1)):
+			var species := _pick_weighted(pool, crew_rng)
+			var member := enemy.add_crew(_enemy_name(species, taken, crew_rng), species, tiles[i % tiles.size()])
+			enemy.boarders.append(member)
 	return enemy
+
+
+## Wer entert an diesem Knoten? {party, waves, self_destruct} oder leer (siehe enemies.json: boarding).
+func _boarding_spec(ship_id: String, depth: int, boss: bool, hunter: bool) -> Dictionary:
+	var b: Dictionary = _enemy_table.get("boarding", {})
+	var out := {}
+	if hunter:
+		return {"self_destruct": true, "waves": 0}
+	if boss:
+		if sector >= int(b.get("boss_from_sector", 99)):
+			out = {"party": int(b.get("party", 2)) + (1 if sector >= int(b.get("boss_large_from_sector", 99)) else 0),
+				"waves": int(b.get("boss_waves", 1))}
+		out["self_destruct"] = true
+		if not out.has("waves"):
+			out["waves"] = 0
+		return out
+	var from := int((b.get("ships", {}) as Dictionary).get(ship_id, -1))
+	if from < 0 or depth < from:
+		return {}
+	return {"party": int(b.get("party_large", 3)) if depth >= int(b.get("large_from_depth", 99)) else int(b.get("party", 2)),
+		"waves": 1}
+
+
+static func _pick_weighted(pool: Array, rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for entry: Array in pool:
+		total += float(entry[1])
+	var roll := rng.randf() * total
+	for entry: Array in pool:
+		roll -= float(entry[1])
+		if roll <= 0.0:
+			return str(entry[0])
+	return str(pool[0][0]) if not pool.is_empty() else Species.DEFAULT
+
+
+## Name für Gegner-Crew aus der Namensliste der Spezies (keiner doppelt, auch nicht in der eigenen Crew).
+static func _enemy_name(species: String, taken: Dictionary, rng: RandomNumberGenerator) -> String:
+	var names: Array = (Species.value(species, "names", []) as Array).filter(func(n: String) -> bool: return not taken.has(n))
+	var picked: String = names[rng.randi() % names.size()] if not names.is_empty() else "%s %d" % [Species.display_name(species), taken.size() + 1]
+	taken[picked] = true
+	return picked
 
 
 ## Tiefer im Universum: zusätzliche Waffen und Schildbalken. Reaktor und Waffensystem wachsen mit,
