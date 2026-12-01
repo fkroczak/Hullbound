@@ -554,10 +554,11 @@ func test_breach_leaks_until_repaired() -> void:
 
 func test_suffocation_kills_and_reports() -> void:
 	var state := _quiet_state()
+	state.auto_retreat = false  # sonst geht die Person hinaus (test_crew_leaves_airless_room)
 	var member := state.add_crew("Pech", "mensch", Vector2i(3, 1))
 	state.toggle_airlock(0)
 	var died := false
-	for i in 300:
+	for i in 600:  # gut 7 s bis der Raum leer ist, dann gut 33 s Ersticken
 		state.update(0.1)
 		for e in state.events:
 			if e.type == "crew_died":
@@ -565,6 +566,131 @@ func test_suffocation_kills_and_reports() -> void:
 		state.events.clear()
 	check(died and not state.crew.has(member), "Crew erstickt nicht")
 	check(state.is_crew_dead(), "Ganze Crew tot wird nicht erkannt")
+
+
+func _count_events(state: ShipState, kind: String, seconds: float) -> int:
+	var n := 0
+	for i in int(seconds * 10):
+		state.update(0.1)
+		for e in state.events:
+			if e.type == kind:
+				n += 1
+		state.events.clear()
+	return n
+
+
+func test_crew_leaves_airless_room_and_comes_back() -> void:
+	var state := _quiet_state()
+	var room := state.layout.room_index_at(Vector2i(3, 1))
+	var member := state.add_crew("Luftig", "mensch", Vector2i(3, 1))
+	state.toggle_airlock(0)
+	var choking := 0
+	var retreats := 0
+	for i in 100:
+		state.update(0.1)
+		for e in state.events:
+			choking += 1 if e.type == "suffocating" else 0
+			retreats += 1 if e.type == "crew_retreat" else 0
+		state.events.clear()
+	check(state.layout.room_index_at(member.tile) != room, "Crew bleibt im Raum ohne Luft")
+	check(retreats == 1, "Rückzug nicht genau einmal gemeldet: %d" % retreats)
+	check(choking == 0, "Rechtzeitiger Rückzug sollte keine Erstickungswarnung auslösen")
+	check(member.hp > member.max_hp * 0.95, "Crew nimmt beim Rückzug zu viel Schaden: %.0f" % member.hp)
+	check(state.oxygen[state.layout.room_index_at(member.tile)] >= ShipState.O2_SAFE, "Ausweichraum hat zu wenig Luft")
+	state.toggle_airlock(0)
+	_settle(state, 30.0)
+	check(member.tile == Vector2i(3, 1), "Crew kehrt nicht an ihren Platz zurück: %s" % member.tile)
+	check(member.retreat_tile == Vector2i(-1, -1), "Gemerkter Platz bleibt nach der Rückkehr stehen")
+
+
+func test_order_into_airless_room_overrides_retreat() -> void:
+	var state := _quiet_state()
+	var room := state.layout.room_index_at(Vector2i(3, 1))
+	var member := state.add_crew("Stur", "mensch", Vector2i(2, 1))
+	state.toggle_airlock(0)
+	_settle(state, 10.0)
+	check(state.layout.room_index_at(member.tile) != room, "Crew ist nicht ausgewichen")
+	check(state.order_move(member, room), "Befehl in den Raum ohne Luft abgelehnt")
+	check(member.air_order_room == room, "Befehl in schlechte Luft wird nicht als Absicht gemerkt")
+	check(member.retreat_tile == Vector2i(-1, -1), "Eigener Befehl löscht den gemerkten Platz nicht")
+	var warnings := _count_events(state, "suffocating", 10.0)
+	check(state.layout.room_index_at(member.tile) == room, "Eigener Befehl wird vom Rückzug überstimmt")
+	check(warnings == 1, "Erstickungswarnung nicht genau einmal: %d" % warnings)
+	state.toggle_airlock(0)
+	_settle(state, 30.0)
+	check(member.air_order_room == -1, "Absicht bleibt, obwohl die Luft wieder reicht")
+	state.toggle_airlock(0)
+	_settle(state, 10.0)
+	check(state.layout.room_index_at(member.tile) != room, "Nach erholter Luft weicht die Crew wieder aus")
+
+
+func test_order_into_good_air_keeps_retreat() -> void:
+	var state := _quiet_state()
+	var room := state.layout.room_index_at(Vector2i(3, 1))
+	var member := state.add_crew("Posten", "mensch", Vector2i(0, 1))
+	check(state.order_move_to_tile(member, Vector2i(3, 1)), "Befehl abgelehnt")
+	check(member.air_order_room == -1, "Befehl in gute Luft darf den Rückzug nicht abschalten")
+	_settle(state, 5.0)
+	state.toggle_airlock(0)
+	_settle(state, 10.0)
+	check(state.layout.room_index_at(member.tile) != room, "Crew auf Posten weicht der schlechten Luft nicht aus")
+
+
+func test_crew_patches_breach_in_bad_air() -> void:
+	var state := _quiet_state()
+	var medbay := state.layout.room_index_by_id("medbay")
+	state.start_breach(Vector2i(2, 6))
+	state.oxygen[medbay] = ShipState.O2_RETREAT - 0.02
+	state.add_crew("Flicker", "mensch", Vector2i(3, 7))
+	_settle(state, 6.0)
+	check(state.breaches.is_empty(), "Crew gibt das Leck wegen schlechter Luft auf, statt es zu flicken")
+
+
+func test_suffocating_warns_once_without_refuge() -> void:
+	var state := _quiet_state()
+	while state.remove_power("lebenserhaltung"):
+		pass
+	for r in state.oxygen.size():
+		state.oxygen[r] = 0.05
+	var member := state.add_crew("Gefangen", "mensch", Vector2i(3, 1))
+	var warnings := _count_events(state, "suffocating", 5.0)
+	check(warnings == 1, "Erstickungswarnung ohne Ausweichraum nicht genau einmal: %d" % warnings)
+	check(member.tile == Vector2i(3, 1), "Crew läuft ohne Ausweichraum los")
+	check(state.is_suffocating(member), "is_suffocating erkennt Ersticken nicht")
+
+
+func test_suffocation_takes_over_thirty_seconds() -> void:
+	var state := _quiet_state()
+	state.auto_retreat = false
+	while state.remove_power("lebenserhaltung"):
+		pass
+	var member := state.add_crew("Zäh", "mensch", Vector2i(3, 1))
+	for r in state.oxygen.size():
+		state.oxygen[r] = 0.0
+	_settle(state, 30.0)
+	check(state.crew.has(member), "Mensch erstickt schneller als in 30 s")
+	_settle(state, 5.0)
+	check(not state.crew.has(member), "Mensch erstickt nicht in 35 s")
+	check(state.death_causes.get("Zäh", "") == "sauerstoff", "Todesursache nicht Sauerstoff")
+
+
+func test_crew_air_shows_worst_crewed_room() -> void:
+	var state := _quiet_state()
+	var room := state.layout.room_index_at(Vector2i(3, 1))
+	state.add_crew("Hier", "mensch", Vector2i(3, 1))
+	state.add_crew("Dort", "mensch", Vector2i(8, 2))
+	state.oxygen[room] = 0.2
+	check(state.average_oxygen() > 0.9, "Schnitt sollte einen leeren Raum kaum zeigen")
+	check(is_equal_approx(state.crew_air(), 0.2), "crew_air zeigt nicht den schlechtesten Raum mit Crew: %.2f" % state.crew_air())
+	var empty := _quiet_state()
+	empty.oxygen[0] = 0.0
+	check(is_equal_approx(empty.crew_air(), empty.average_oxygen()), "Ohne Crew sollte crew_air der Schnitt sein")
+
+
+func test_enemy_crew_does_not_auto_retreat() -> void:
+	var run := RunState.new(77, RunState.MODE_HUNT, BASE)
+	check(run.ship.auto_retreat, "Eigenes Schiff weicht schlechter Luft nicht aus")
+	check(not run.create_enemy().auto_retreat, "Gegner-Crew soll nicht selbst ausweichen (ihre KI stellt sie auf)")
 
 
 func test_medbay_heals() -> void:

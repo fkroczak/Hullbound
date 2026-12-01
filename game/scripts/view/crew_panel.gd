@@ -115,6 +115,11 @@ func _draw() -> void:
 		HudStyle.box(self, rect, COLOR_SELECTED if member == selected else HudStyle.COLOR_EDGE)
 		var ratio := member.hp / member.max_hp
 		var hp_color := HudStyle.COLOR_OK if ratio > 0.6 else (HudStyle.COLOR_WARN if ratio > 0.3 else HudStyle.COLOR_BAD)
+		var choking := state.crew.has(member) and state.is_suffocating(member)
+		if choking:
+			hp_color = HudStyle.COLOR_AIR  # erstickt: Balken violett wie der Raum
+			if fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3:
+				draw_rect(rect.grow(-1), HudStyle.COLOR_AIR, false, 1.0)
 		if compact:
 			CrewArt.draw_board_figure(self, member, Rect2(rect.position + Vector2(2, 1), Vector2(s.x - 4, s.y - 5)))
 			var hp_bar := Rect2(rect.position + Vector2(2, s.y - 4), Vector2(s.x - 4, 2))

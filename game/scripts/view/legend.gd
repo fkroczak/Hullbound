@@ -20,6 +20,12 @@ const CONTROLS := [
 	"Pause antippen (oder Leertaste) · halten: Auto-Pause an/aus (A)",  # i18n
 ]
 
+## Farbschlüssel für Räume: Art ("schaden" oder "luft") und Text.
+const COLOR_KEY := [
+	["schaden", "System beschädigt"],  # i18n
+	["luft", "wenig Luft · „O2“ blinkt: Crew erstickt"],  # i18n
+]
+
 var _icons := {}  # System-ID ("" = Erweiterung) -> AtlasTexture
 
 
@@ -55,6 +61,13 @@ func _draw() -> void:
 		draw_string(font, p + Vector2(17, 14), Loc.t(e[2]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 20, FONT_SIZE, COLOR_TEXT)
 	var y := 22 + per_col * ROW_H + 8
 	draw_line(Vector2(10, y - 5), Vector2(size.x - 10, y - 5), Color("#363E58"))
+	# Farben im Schiff: Schaden rot gerahmt, Luftmangel violett gestreift
+	var x := 10.0
+	for key: Array in COLOR_KEY:
+		_swatch(Rect2(x, y - 3, 10, 8), key[0])
+		draw_string(font, Vector2(x + 13, y + 4), Loc.t(key[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, COLOR_TEXT)
+		x += 13 + font.get_string_size(Loc.t(key[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 10
+	y += 11
 	for line in CONTROLS:
 		draw_string(font, Vector2(10, y + 4), Loc.t(line), HORIZONTAL_ALIGNMENT_LEFT, size.x - 20, FONT_SIZE, COLOR_TEXT)
 		y += 11
@@ -66,3 +79,20 @@ func _gui_input(event: InputEvent) -> void:
 		Sfx.play("ui_click")
 		closed.emit()
 		accept_event()
+
+
+## Kleines Farbmuster wie im Schiff (ShipView._draw_damage bzw. _draw_oxygen).
+func _swatch(rect: Rect2, kind: String) -> void:
+	draw_rect(rect, Color("#20263A"))
+	if kind == "schaden":
+		draw_rect(rect, Color(HudStyle.COLOR_BAD, 0.3))
+		draw_rect(rect, Color(HudStyle.COLOR_BAD, 0.8), false, 1.0)
+		return
+	draw_rect(rect, Color(HudStyle.COLOR_AIR, 0.2))
+	var c := rect.position.x + rect.position.y
+	while c < rect.end.x + rect.end.y:
+		var top := maxf(rect.position.y, c - rect.end.x)
+		var bottom := minf(rect.end.y, c - rect.position.x)
+		if bottom > top:
+			draw_line(Vector2(c - top, top), Vector2(c - bottom, bottom), Color(HudStyle.COLOR_AIR, 0.8), 1.0)
+		c += 4.0

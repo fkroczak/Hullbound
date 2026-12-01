@@ -51,6 +51,8 @@ var _phase := "ruhe"
 ## Selbst pausiert (bleibt, bis man fortsetzt) oder automatisch pausiert (endet mit dem Befehl).
 var _manual_pause := false
 var _auto_paused := false
+## Zeitpunkt (_time) des letzten Hinweises zum Rückzug aus schlechter Luft.
+var _retreat_hint_at := -100.0
 ## Für Sounds: Waffen bereit, Antrieb bereit, letzte Hüllenwarnung.
 var _weapons_ready: Array[bool] = []
 var _jump_was_ready := false
@@ -1035,6 +1037,15 @@ func _on_battle_event(e: Dictionary) -> void:
 			Sfx.play("crew_died", _side_db(e.own_ship))
 			effects.sparkle(pos, Color("#E24B4A"))
 			effects.float_text(pos + Vector2(0, -8), Loc.t("%s gefallen") % e.name, Color("#F7C1C1"))
+		"suffocating":
+			if e.own_ship:
+				_on_suffocating(e)
+		"crew_retreat":
+			if e.own_ship:
+				effects.float_text(_tile_pos(e) + Vector2(0, -8), Loc.t("LUFT!"), HudStyle.COLOR_AIR)
+				if _time - _retreat_hint_at > 10.0:
+					_retreat_hint_at = _time
+					_show_hint(Loc.t("%s: zu wenig Luft, geht raus · hinschicken = bleibt dort") % e.name, 3.5)
 		"intruder_died":
 			var pos := _tile_pos(e)
 			if not e.own_ship:  # Enterer auf dem Gegnerschiff sind immer eigene Leute
@@ -1230,6 +1241,17 @@ func _on_away_selected(member: CrewMember) -> void:
 		weapon_panel.select(-1)
 		_show_hint(Loc.t("%s: Raum am Gegnerschiff antippen, dort bleiben und kämpfen") % member.display_name, 3.0)
 	_on_order_selection(0 if member else -1)
+
+
+## Eigene Crew beginnt zu ersticken (ohne gerade hinauszugehen): Raum blinkt violett, Alarm,
+## Hinweis und im Kampf Auto-Pause wie bei der Enterwarnung.
+func _on_suffocating(e: Dictionary) -> void:
+	ship_view.warn_room(e.room, 2.0, HudStyle.COLOR_AIR)
+	Sfx.play("alarm")
+	_show_hint(Loc.t("%s erstickt! Leck flicken, Schleuse zu oder rausschicken") % e.name, 4.0)
+	if _phase == "kampf" and pause_button.auto_pause and not _manual_pause and not _auto_paused:
+		_auto_paused = true
+		_apply_pause()
 
 
 func _on_boarding_event(e: Dictionary) -> void:

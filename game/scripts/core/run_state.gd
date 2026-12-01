@@ -1575,6 +1575,7 @@ func create_enemy(id := -1) -> ShipState:
 		layout.display_name = spec.name
 	_last_enemy = layout.display_name
 	var enemy := ShipState.new(layout)
+	enemy.auto_retreat = false  # die Gegner-KI stellt ihre Leute selbst auf
 	enemy.max_hull += spec.hull_bonus
 	enemy.hull = enemy.max_hull
 	enemy.repair_speed = float(_enemy_table.get("repair_speed", 1.0)) * float(difficulty().get("enemy_repair_speed", 1.0))

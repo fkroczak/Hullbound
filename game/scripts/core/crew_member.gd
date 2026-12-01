@@ -37,6 +37,12 @@ var experience: Dictionary = {}
 var pinned := false
 ## Stammplatz (z. B. die eigene Konsole), zu dem die Gegner-KI nach Reparaturen zurückkehrt.
 var home_tile := Vector2i(-1, -1)
+## Platz, den die Figur wegen schlechter Luft verlassen hat (-1 = keiner); ShipState schickt sie
+## zurück, sobald die Luft dort wieder reicht.
+var retreat_tile := Vector2i(-1, -1)
+## Raum, in den der Spieler sie trotz schlechter Luft geschickt hat (-1 = keiner): Dort weicht sie
+## nicht aus.
+var air_order_room := -1
 var hp := MAX_HP
 ## Was die Figur gerade tut (für die Darstellung): "", "loeschen", "flicken", "reparieren", "heilen",
 ## "kaempfen", "aufbrechen" (Enterer an einer geschlossenen Tür).
