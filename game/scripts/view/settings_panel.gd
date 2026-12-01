@@ -2,7 +2,7 @@ class_name SettingsPanel
 extends Control
 ## Einstellungen als Überlagerung, im Hauptmenü und im Spiel (Knopf oben rechts).
 ## Jede Zeile hat Optionen zum Antippen; die Änderung gilt sofort und wird gespeichert.
-## Im Spiel kommen „Weiterspielen“ und „Hauptmenü“ dazu, im Tutorial „Tutorial beenden“.
+## Im Spiel kommen „Weiterspielen“ und „Hauptmenü“ dazu, im Prolog „Prolog beenden“.
 
 signal closed
 signal quit_requested
@@ -99,7 +99,7 @@ func _draw() -> void:
 	var bw := (box.size.x - 16 - 6) / 2.0
 	if in_game:
 		_action(Rect2(box.position.x + 8, y, bw, 18), Loc.t("WEITERSPIELEN"), HudStyle.COLOR_OK, "close")
-		_action(Rect2(box.position.x + 8 + bw + 6, y, bw, 18), Loc.t("TUTORIAL BEENDEN") if tutorial else Loc.t("HAUPTMENÜ"), HudStyle.COLOR_WARN, "quit")
+		_action(Rect2(box.position.x + 8 + bw + 6, y, bw, 18), Loc.t("PROLOG BEENDEN") if tutorial else Loc.t("HAUPTMENÜ"), HudStyle.COLOR_WARN, "quit")
 	else:
 		_action(Rect2(box.position.x + (box.size.x - bw) / 2.0, y, bw, 18), Loc.t("ZURÜCK"), HudStyle.COLOR_TEXT, "close")
 

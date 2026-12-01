@@ -285,6 +285,45 @@ Sektoren ohne Ende, die mit jeder Stufe schwerer werden; ohne Verfolger, aber mi
 - Greifst du sie an, wird sie feindlich und schickt Kopfgeldjäger
 - Motivation: Highscore (erreichter Sektor, Punkte) und Story-Fragmente, die nach und nach die Welt erklären
 
+## Prolog und Story-Bogen (Stand 1.12.2026)
+
+### Prolog (umgesetzt, ersetzt das Tutorial)
+
+Der Prolog erzählt den Anfang der Geschichte und lehrt dabei die Steuerung. Er wird beim ersten Start angeboten, steht im Hauptmenü unter PROLOG und speichert nie.
+
+1. **Keth-4, begehbare Planetenkarte:** Ein Notsignal führt das Außenteam (Mara Voss, Jonas Reil, Ilka Brandt) zu einer Rettungskapsel. Gelernt wird mit denselben Regeln wie an Bord: Figur wählen und laufen lassen, Pause, Giftgas umgehen (kostet Lebenspunkte), Brand löschen, verklemmte Luke aufbrechen, Leck flicken (danach strömt Luft nach), Heilen an der Medkit-Station. Erst wenn Brand und Luke erledigt sind, erreicht man die Überlebende.
+2. **Ssael Varen**, eine sterbende Veyari-Xenophysikerin, übergibt den Datenkristall: Der **Faltkern** der Jäger springt nicht durch den Raum, er faltet Welten übereinander, und bei jedem Sprung stirbt eine. Die Daten sollen nach **Haven Prime** zum **Konkordat der Spezies**, niemand darf sie allein besitzen.
+3. **Näherungsalarm:** abgefangener Funk der Jäger („Keine Zeugen“), 75 Sekunden Countdown zurück zum Schiff.
+4. **An Bord:** Energie, Türen, Kampf gegen einen Jäger-Späher, Flucht per Sprung, Sternenkarte. Danach „Kurs auf Haven Prime“.
+
+Drei Logbuch-Fundstücke von Ssael Varen liegen auf der Karte, eines davon abseits auf dem Umweg am Gas vorbei.
+
+### Story-Bogen der Jagd (Entwurf)
+
+Die Geschichte wird in Fragmenten erzählt, die im Lexikon (Reiter GESCHICHTE) über alle Runs hinweg bleiben (`data/story.json`). Ein Run muss nicht gewonnen werden, um weiterzukommen; jeder Sektor und jeder Boss schaltet ein Stück frei.
+
+| Abschnitt | Fragment | Enthüllung |
+| --- | --- | --- |
+| Prolog | Datenkristall, Ssael Varen, Faltkern, Konkordat, Logbücher 1–3, abgefangener Funk | Der Faltkern tötet Welten; auf dem Kristall stehen auch Namen aus dem Konkordat |
+| Sektor 2 | „Echos“ | Doppelte Sternsignaturen hinter den Jägern bestätigen Varens Messungen |
+| Sektor 3 | „Die Namen“ | Eine Werft des Konkordats beliefert die Jägerflotte |
+| Sektor 4 | „Haven Prime in Sicht“ | Haven Prime sendet dieselbe Kennung wie die Lieferlisten |
+| Boss S1 Rotzahn | Kopfgeld | Die Piraten jagen für Geld; Auftraggeber sitzt auf Haven Prime |
+| Boss S2 Schleier | Tarnung | Faltkern-Bauteile mit Konkordatsstempel |
+| Boss S3 Hornisse | Befehl | Der Kristall soll geborgen, nicht zerstört werden: Jemand will die Daten |
+| Boss S4 Flaggschiff | Finale | Das Flaggschiff fordert den Kristall persönlich; Entscheidung des Spielers |
+
+**Rolle der Bosse:** Jeder Boss trägt ein Stück der Verschwörung (Dialog vor dem Kampf, Fragment nach dem Sieg). Die Bosse selbst sind im Abschnitt „Eigene Bosse“ beschrieben (Phasen, Tarnung, Drohnen, Faltkern-Phase).
+
+**Zwei Enden im Finale** (nach dem Sieg über das Flaggschiff, an Haven Prime):
+
+- **Alle Stimmen:** Den Kristall dem Konkordat übergeben. Die Namen werden öffentlich, der Faltkern gehört niemandem allein. Varens Wunsch.
+- **Niemandes Kern:** Den Kristall zerstören. Keine Namen, kein Nachbau, aber auch keine Wahrheit.
+
+Beide Enden schalten ihr Fragment frei; welches „richtig“ ist, bleibt offen. Spätere Ideen: ein drittes Ende für Spieler, die alle Logbücher und Boss-Fragmente kennen (Hal-Imre stellen), und kurze Funksprüche der Jägerfront je Sektor als Ereignisse.
+
+**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss- und End-Fragmente sind angelegt, ihre Freischaltung gehört zu den Bossen bzw. zum Finale.
+
 ## Planeten erkunden
 
 Planeten sind kleine Roguelike-Quests in Textform: Ein Außenteam aus 1–3 Crewmitgliedern landet und durchläuft eine Kette von 3–6 Entscheidungen.
@@ -296,6 +335,7 @@ Planeten sind kleine Roguelike-Quests in Textform: Ein Außenteam aus 1–3 Crew
 
 - **Planetentypen (Entwurf):** Wüstenwelt mit Schmugglern, Dschungel mit Ruinen, Eiswelt mit Forschungsstation, Gasriese mit Schürfplattform, Anomalie-Welt
 - **Roguelike-Element:** Szenen werden zufällig aus Bausteinen zusammengesetzt; Folgen wirken über mehrere Sprünge nach, z. B. taucht ein geretteter Gefangener später als Verbündeter auf
+- **Begehbare Karte (seit dem Prolog):** `PlanetState` setzt Karten per Seed aus Bausteinen zusammen (Landeplatz, Gas, Höhle, Wrack, Kristalle, Fundstelle). Geplant: 1–2 Stufen einer Planeten-Ereigniskette als kurze begehbare Karte
 - **Im Jagd-Modus (Vorschlag):** Eine Landung kostet keinen Treibstoff, aber Zeit; jede zweite Landung rückt die Jäger um einen Sprung vor
 
 ## Meta-Fortschritt, Fraktionen und Ereignisse

@@ -170,7 +170,10 @@ func _setup_menu() -> void:
 	coach.visible = Game.tutorial
 	coach.check = _tutorial_done
 	coach.focus = _tutorial_focus
+	coach.step_started.connect(_on_coach_step)
 	hud.add_child(coach)
+	if Game.tutorial:
+		coach.start()
 	ship_panel = ShipPanel.new()
 	hud.add_child(ship_panel)
 	ship_panel.changed.connect(_on_refit)
@@ -251,6 +254,11 @@ func _discover() -> void:
 			fresh.append(Species.display_name(member.species))
 	if enemy and Codex.discover(Codex.KIND_SHIP, enemy.layout.id):
 		fresh.append(Loc.t(enemy.layout.display_name))
+	# Story: Fragmente zum erreichten Sektor der Jagd (data/story.json, "sector")
+	if run.is_hunt() and not Game.tutorial:
+		for id in Codex.story_for_sector(run.sector):
+			if Codex.discover(Codex.KIND_STORY, id):
+				fresh.append(Loc.t(str(Codex.story(id).get("title", id))))
 	if not fresh.is_empty():
 		_show_hint(Loc.t("Neu im Lexikon: ") + ", ".join(fresh), 3.0)
 
@@ -270,8 +278,10 @@ func _tutorial_done(id: String) -> bool:
 		"jump":
 			return map_view.visible or _phase != "ruhe"
 		"map":
-			return _phase == "kampf"
+			return run.total_jumps > 0 and _phase == "ruhe"
 		"target":
+			if battle == null:
+				_on_coach_step("scout")  # Späher kam noch nicht (Schiff war beim Schrittwechsel im Anflug)
 			return battle != null and battle.player_has_target()
 		"win":
 			return _tut_won or (battle == null and _phase == "ruhe" and run.total_jumps > 0)
@@ -290,14 +300,21 @@ func _tutorial_focus(id: String) -> Rect2:
 			return Rect2(pause_button.position, pause_button.size)
 		"jump":
 			return Rect2(jump_button.position, jump_button.size)
-		"battle":
+		"scout":
 			return Rect2(weapon_panel.position, weapon_panel.size)
 		"target":
 			if enemy_view.visible:
 				return Rect2(enemy_view.position, enemy_view.get_size())
-		"intro":
+		"aboard":
 			return Rect2(status_bar.position, Vector2(resource_bar.position.x + resource_bar.size.x - status_bar.position.x, 24))
 	return Rect2()
+
+
+## Prolog an Bord: Beim Schritt „scout“ stößt der Jäger-Späher herab (Kampf am Startknoten).
+func _on_coach_step(id: String) -> void:
+	if id == "scout" and battle == null and _phase == "ruhe":
+		run.pending_battle[run.current] = {}
+		_start_battle()
 
 
 # --- Ablauf ---
