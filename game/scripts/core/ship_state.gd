@@ -178,6 +178,14 @@ var boarding: Dictionary = {}
 var boarders: Array[CrewMember] = []
 ## Enterer -> Sekunden Sabotage im aktuellen Raum.
 var _sabotage := {}
+## Zähler aller Sabotage-Stufen durch Enterer an Bord (Boarding misst daran den Erfolg eines Kommandos).
+var intruder_sabotage := 0
+## Faktor auf SABOTAGE_TIME (Schwierigkeit: auf Leicht brauchen Enterer länger je Stufe).
+var sabotage_time_factor := 1.0
+## Todesursachen der eigenen Crew seit dem letzten Abholen (Name -> Ursache), fürs Run-Protokoll:
+## "entern" (Nahkampf mit Enterern), "treffer", "feuer", "sauerstoff", "drueben" (Außenteam auf dem
+## Gegnerschiff), sonst "ereignis".
+var death_causes := {}
 ## Enterer mit festem Zielraum (Befehl des Spielers an sein Außenteam): Enterer -> Raum. Sie gehen
 ## dorthin, kämpfen und sabotieren dort und ziehen nicht weiter.
 var _hold := {}
@@ -397,7 +405,7 @@ func take_hit(room_idx: int, amount: int, weapon: Weapon = null) -> int:
 			dealt = sys.apply_damage(amount)
 		for member: CrewMember in crew + intruders + bots:
 			if layout.room_index_at(member.current_tile()) == room_idx:
-				_hurt(member, HP_PER_HIT * amount)
+				_hurt(member, HP_PER_HIT * amount, "treffer")
 		var tiles := layout.room_tiles(room_idx)
 		if rng.randf() < (weapon.fire_chance if weapon else fire_chance):
 			start_fire(tiles[rng.randi() % tiles.size()])
@@ -647,11 +655,14 @@ func _update_crew_health(delta: float) -> void:
 		var t := member.current_tile()
 		var room := layout.room_index_at(t)
 		var damage := 0.0
+		var cause := "feuer"
 		if fires.has(t):
 			damage += HP_FIRE_TILE * member.fire_factor()
 		elif room >= 0 and not fires_in_room(room).is_empty():
 			damage += HP_FIRE_ROOM * member.fire_factor()
 		if room >= 0 and oxygen[room] < O2_LOW and member.breathes():
+			if damage <= 0.0:
+				cause = "sauerstoff"
 			damage += HP_SUFFOCATE
 		var heal := member.medbay_factor()
 		if room == medbay and room >= 0 and not member.is_moving() and level("medbay") > 0 and heal > 0.0 and crew.has(member):
@@ -662,12 +673,12 @@ func _update_crew_health(delta: float) -> void:
 		if regen > 0.0 and damage <= 0.0 and member.hp < member.max_hp:
 			member.hp = minf(member.hp + regen * delta, member.max_hp)  # Petrani wachsen nach
 		if damage > 0.0:
-			_hurt(member, damage * delta)
+			_hurt(member, damage * delta, cause)
 
 
 ## Verletzt ein Crewmitglied (z. B. bei einem Außeneinsatz); bei 0 LP stirbt es.
-func hurt(member: CrewMember, amount: float) -> void:
-	_hurt(member, amount)
+func hurt(member: CrewMember, amount: float, cause := "ereignis") -> void:
+	_hurt(member, amount, cause)
 
 
 ## Neue Crew auf die erste freie Kachel, bevorzugt in Räumen ohne System (Erweiterungen).
@@ -684,7 +695,7 @@ func add_crew_anywhere(p_name: String, species: String) -> CrewMember:
 	return null
 
 
-func _hurt(member: CrewMember, amount: float) -> void:
+func _hurt(member: CrewMember, amount: float, cause := "ereignis") -> void:
 	member.hp -= amount
 	if member.hp > 0.0:
 		return
@@ -692,6 +703,7 @@ func _hurt(member: CrewMember, amount: float) -> void:
 	_fighting.erase(member)
 	if crew.has(member):
 		crew.erase(member)
+		death_causes[member.display_name] = cause
 		events.append({"type": "crew_died", "name": member.display_name, "tile": member.tile_position(), "member": member})
 	elif intruders.has(member):
 		intruders.erase(member)
@@ -806,7 +818,7 @@ func _fight(delta: float) -> void:
 			var dps := CrewMember.MELEE_DPS_PER_POINT * BOT_MELEE if bots.has(attacker) else attacker.melee_dps()
 			hits.append([target, dps * delta])
 	for hit: Array in hits:
-		_hurt(hit[0], hit[1])
+		_hurt(hit[0], hit[1], "entern")
 
 
 func _rebalance() -> void:
@@ -1216,10 +1228,11 @@ func _intruder_ai(delta: float) -> void:
 		if sys and sys.usable() > 0:
 			member.set_activity("sabotieren", layout.rooms[room].pos)
 			_sabotage[member] = float(_sabotage.get(member, 0.0)) + delta
-			if _sabotage[member] >= SABOTAGE_TIME:
+			if _sabotage[member] >= SABOTAGE_TIME * sabotage_time_factor:
 				_sabotage[member] = 0.0
 				sys.apply_damage(1)
 				sys.repair_progress = 0.0
+				intruder_sabotage += 1
 				events.append({"type": "sabotage", "system": sys.id, "room": room, "tile": member.tile})
 				_rebalance()
 			continue

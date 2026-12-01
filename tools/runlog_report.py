@@ -110,6 +110,11 @@ def _time(v):
         return None
 
 
+# Todesursachen der Crew (Feld crew_causes, siehe ShipState.death_causes)
+CAUSES = {"entern": "Enterer", "treffer": "Treffer", "feuer": "Feuer", "sauerstoff": "Sauerstoff",
+          "drueben": "auf dem Gegnerschiff", "aussenteam": "Außeneinsatz", "ereignis": "Ereignis"}
+
+
 def parse_run(data, source: str) -> dict | None:
     """Bringt ein Protokoll (dict aus der Datei) in eine feste Form. None, wenn es keins ist.
     Nimmt auch einen Spielstand (savegame.json, Feld run.log)."""
@@ -141,6 +146,8 @@ def parse_run(data, source: str) -> dict | None:
             "fuel": _int(e.get("fuel")),
             "scrap": _int(e.get("scrap")),
             "crew_lost": [str(x) for x in _list(e.get("crew_lost"))],
+            "crew_causes": {str(k): str(v) for k, v in (e.get("crew_causes") or {}).items()}
+            if isinstance(e.get("crew_causes"), dict) else {},
             "crew_gained": [str(x) for x in _list(e.get("crew_gained"))],
             "distress": bool(e.get("distress", False)),
             "quest": str(e.get("quest", "")),
@@ -356,16 +363,19 @@ def analyze(runs: list[dict]) -> dict:
     # Crew-Verluste
     where = Counter()
     by_sector = Counter()
+    causes = Counter()
     names = []
     for r in runs:
         for e in r["entries"]:
             for name in e["crew_lost"]:
                 where[label(e)] += 1
                 by_sector[e["sector"]] += 1
+                cause = CAUSES.get(e["crew_causes"].get(name, ""), "unbekannt")
+                causes[cause] += 1
                 names.append({"run": Path(r["file"]).name, "name": name, "sector": e["sector"],
-                              "jump": e["jump"], "where": label(e)})
+                              "jump": e["jump"], "where": label(e), "cause": cause})
     away = [e["away"] for r in runs for e in r["entries"] if e["away"]]
-    s["crew"] = {"lost": sum(where.values()), "where": where.most_common(), "by_sector": sorted(by_sector.items()),
+    s["crew"] = {"lost": sum(where.values()), "where": where.most_common(), "causes": causes.most_common(), "by_sector": sorted(by_sector.items()),
                  "gained": sum(len(e["crew_gained"]) for r in runs for e in r["entries"]),
                  "away_missions": len(away), "away_dead": sum(_int(a.get("dead")) for a in away),
                  "away_failed": sum(1 for a in away if not a.get("success", True)), "list": names}
@@ -491,6 +501,8 @@ def report(s: dict, top: int = 10, filters: str = "") -> str:
         f" (gescheitert {c['away_failed']}, Tote {c['away_dead']})")
     if c["by_sector"]:
         add("  je Sektor: " + ", ".join(f"S{k}: {v}" for k, v in c["by_sector"]))
+    if c["causes"]:
+        add("  Ursachen: " + ", ".join(f"{k} {v}×" for k, v in c["causes"]) + "  (unbekannt = ältere Protokolle ohne Ursache)")
     L.extend([f"  {v:3d} × {k}" for k, v in c["where"][:top]])
 
     f = s["fuel"]
@@ -615,6 +627,9 @@ def selftest() -> int:
     check("Keine Runs" in report(analyze([])), "leerer Bericht falsch")
     json.dumps(s, ensure_ascii=False)
     check(parse_run({"entries": [{"battles": "kaputt", "events": None}]}, "x") is not None, "unvollständige Station")
+    caused = parse_run({"entries": [{"crew_lost": ["A", "B"], "crew_causes": {"A": "entern"}}]}, "x")
+    cs = analyze([caused])["crew"]
+    check(dict(cs["causes"]) == {"Enterer": 1, "unbekannt": 1}, f"Todesursachen falsch: {cs['causes']}")
     check(parse_run([1, 2], "x") is None and parse_run({"foo": 1}, "x") is None, "Fremddaten als Protokoll gelesen")
 
     if errors:

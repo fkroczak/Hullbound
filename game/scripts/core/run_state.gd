@@ -179,6 +179,11 @@ func hull_damage_factor() -> float:
 	return float(difficulty().get("hunter_damage", 1.0)) if hunter_battle else 1.0
 
 
+## Faktor auf die Zeit, die Enterer je Sabotage-Stufe brauchen (Leicht: langsamer).
+func sabotage_time_factor() -> float:
+	return float(difficulty().get("sabotage_time", 1.0))
+
+
 ## Sprünge, bis die Front den Ausgang erreicht (bei schnellerer Front weniger als HUNT_JUMPS).
 func hunt_jumps() -> int:
 	return ceili(HUNT_JUMPS * FRONT_STEP / front_step() - 0.001)
@@ -1343,7 +1348,7 @@ func _apply(effects: Dictionary) -> Array[String]:
 		if ship.crew.is_empty():
 			break
 		var member: CrewMember = ship.crew[_rng.randi() % ship.crew.size()]
-		ship.hurt(member, CrewMember.MAX_HP * 2.0)
+		ship.hurt(member, CrewMember.MAX_HP * 2.0, "ereignis")
 		parts.append(Loc.t("%s ist gestorben") % member.display_name)
 	for i in int(effects.get("crew_add", 0)):
 		if ship.crew.size() >= MAX_CREW:
@@ -1619,7 +1624,7 @@ func _boarding_spec(ship_id: String, depth: int, boss: bool, hunter: bool) -> Di
 	if boss:
 		if sector >= int(b.get("boss_from_sector", 99)):
 			out = {"party": int(b.get("party", 2)) + (1 if sector >= int(b.get("boss_large_from_sector", 99)) else 0),
-				"waves": int(b.get("boss_waves", 1))}
+				"waves": maxi(int(b.get("boss_waves", 1)) + int(difficulty().get("boss_boarding_waves", 0)), 1)}
 		out["self_destruct"] = true
 		if not out.has("waves"):
 			out["waves"] = 0
@@ -1815,7 +1820,7 @@ func finish_away(success: bool, hp: Dictionary, found := 0) -> void:
 			continue
 		var left := float(hp[member.display_name])
 		if left <= 0.0:
-			ship.hurt(member, member.hp + CrewMember.MAX_HP * 2.0)
+			ship.hurt(member, member.hp + CrewMember.MAX_HP * 2.0, "aussenteam")
 			parts.append(Loc.t("%s ist gestorben") % member.display_name)
 		elif left < member.hp - 0.5:
 			parts.append(Loc.t("%s verletzt (%d LP)") % [member.display_name, roundi(left)])

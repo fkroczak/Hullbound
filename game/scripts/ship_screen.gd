@@ -439,6 +439,7 @@ func _start_battle() -> void:
 	enemy = run.create_enemy()
 	battle = Battle.new(state, enemy)
 	state.hull_damage_factor = run.hull_damage_factor()
+	state.sabotage_time_factor = run.sabotage_time_factor()
 	battle.flee_chance = run.enemy_flee_chance()
 	battle.flee_hull = run.enemy_flee_hull()
 	battle.enemy_may_flee = battle.flee_chance > 0.0
@@ -1266,6 +1267,9 @@ func _on_boarding_event(e: Dictionary) -> void:
 		"self_destruct":
 			Sfx.play("alarm")
 			_show_hint(Loc.t("Selbstzerstörung in %d s! Außenteam zurückbeamen") % int(e.time), 5.0)
+		"boarders_returned":
+			Sfx.play("warp_in", -4.0, 1.3)
+			_show_hint(Loc.t("Die Enterer haben genug Schaden angerichtet und beamen zurück"), 3.0)
 		"intruders_surrender":
 			_show_hint(Loc.t("Die Enterer an Bord ergeben sich"), 3.0)
 		"away_lost":
