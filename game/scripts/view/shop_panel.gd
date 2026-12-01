@@ -36,6 +36,8 @@ func _ready() -> void:
 func open(p_run: RunState) -> void:
 	run = p_run
 	page = "vorraete"
+	for id: String in run.shop_goods().get("modules", []):
+		Codex.discover(Codex.KIND_TECH, id)  # Lexikon: Modul gesehen
 	_say(Loc.t("Ein Handelsposten der Gilde. Bezahlt wird in Rohstoffen oder Treibstoff."))
 	visible = true
 	queue_redraw()

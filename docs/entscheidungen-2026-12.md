@@ -58,3 +58,38 @@ Durchgesehen: `run_state.gd`, `ship_state.gd`, `ship_system.gd`, `battle.gd`, `w
 - **Treibstoff gegen Hülle beim letzten Treibstoff:** Händler und Reparaturstation tauschen auch den letzten Treibstoff gegen Hülle. Das ist erlaubt (Notsignal bleibt), könnte aber eine Warnung vertragen.
 - **Crew anheuern ohne freie Kachel:** Händler zieht die Rohstoffe vor dem Einsteigen ab; scheitert das Einsteigen, wären sie weg. Mit höchstens 8 Personen und mehr freien Kacheln derzeit nicht erreichbar, nur zur Kenntnis.
 - **Für Entern Schritt 2:** Enterer (`ShipState.intruders`) werden nicht gespeichert und bleiben nach Kampfende an Bord; beim Kampfende bzw. Sprung sollte festgelegt werden, was mit ihnen passiert.
+
+## Entern Schritte 2–5
+
+Umgesetzt in `game/scripts/core/boarding.gd` (neu), `battle.gd`, `ship_state.gd`, `run_state.gd`, `ship_screen.gd` und den Ansichten; Tests am Ende von `game/tests/run_tests.gd` (Abschnitt „Entern Schritte 2–5“), Rauchtest `game/tests/smoke_boarding.gd`.
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Teleporterraum der Gegner | Plünderer: Reaktorraum (1×3) geteilt in Teleporter oben (1×1) und Reaktor (1×2). Schwerer Kutter: Reaktorraum (2×2) geteilt in Reaktor oben und Teleporter unten (je 2×1). Die neue Wand zeichnet `ShipView` (`wall` im Raum), die Sprites bleiben | Schiffs-Sprites neu zu erzeugen braucht shapely und rsvg, die hier fehlten; die Räume werden ohnehin je Gegner neu verteilt | `data/ships/pluenderer.json`, `piraten_kutter_schwer.json`; für neue Sprites `tools/artgen/ship_enemies.py` anpassen |
+| Teleporterraum ohne Entern | Heißt „Lager“ und hat kein System | Gleicher Grundriss für alle Plünderer, nur wer entert, bekommt den Teleporter | `RunState.equip_boarding` |
+| Wer entert | Plünderer ab Stufe 6, Schwerer Kutter ab 10 (Stufe = Fortschritt wie `from_jump`), Bosse ab Sektor 2; Jäger nie | Wie im GDD; „Stufe“ als Gegnerfortschritt gelesen | `boarding` in `data/enemies.json` |
+| Größe der Kommandos | 2 Leute, ab Stufe 14 drei; Bosse 2 Kommandos, ab Sektor 3 je 3 Leute | GDD „2, später 3“; Bosse sollen länger Druck machen | `party`, `party_large`, `large_from_depth`, `boss_waves`, `boss_large_from_sector` |
+| Takt | Gegner-Teleporter lädt 18 s; neues Kommando erst, wenn das vorige tot ist; Enterer warten zusätzlich zur Crew im Teleporterraum | Nie zwei Kommandos gleichzeitig, auf dem Handy beherrschbar | `Boarding.ENEMY_CHARGE_TIME` |
+| Vorwarnung | Zielraum (zufällig Waffen, Schilde oder Reaktor, heil bevorzugt) blinkt 2 s rot; Auto-Pause greift (wenn an) | GDD | `Boarding.WARNING_TIME`, `TARGETS` |
+| Teleporter getroffen | Einmal beschädigt, bleibt er für den ganzen Kampf aus, auch nach Reparatur | GDD „wird er getroffen, bleiben weitere aus“; ein gezielter Treffer soll sich lohnen | `Boarding.enemy_teleporter_ok` |
+| Sabotage | 1 Stufe je 4 s, danach zum nächsten heilen System (kürzester Weg, bei Gleichstand Waffen, Schilde, Reaktor, Teleporter, Antrieb …) | GDD; Nähe zuerst, damit Enterer nicht quer durchs Schiff rennen | `ShipState.SABOTAGE_TIME`, `SABOTAGE_PRIORITY` |
+| Lebenserhaltung der Gegner | Kein eigener Raum: Die vorhandene Luftnachfüllung (`oxygen_regen`) fällt aus, wenn der Reaktor ganz zerstört ist | Kein Platz für einen weiteren Raum ohne neue Sprites; Luft und Ersticken wirken trotzdem in beide Richtungen | `ShipState._update_oxygen` |
+| Gegner-Crew | Namen aus den Namenslisten der Spezies (keine Dopplung mit der eigenen Crew); Piraten 4:2:1:1 Mensch/Kith’ra/Ormok/Androide, Jäger 3:2:1 Androide/Mensch/Veyari | GDD „benannte Crew mit Spezies“; Jäger technischer | `crew` in `data/enemies.json` |
+| Abwehr durch Gegner | Bei Enterern an Bord laufen alle außer dem Piloten zum ersten Enterer, danach zurück an ihren Platz | Gegner sollen sich wehren, aber nicht steuerlos werden | `Battle._enemy_defend` |
+| Enterer beim Kampfende | Sie ergeben sich und verschwinden, egal wie der Kampf endet (auch bei Flucht). Nie Enterer nach dem Kampf, beim Sprung oder im Spielstand | Hinweis des Logikfehler-Agenten; einfachste Lösung ohne Speicherformat für Enterer | `Boarding.on_battle_end`, `ShipState.end_combat` |
+| Eigener Teleporter: Bedienung | Knopf TELEPORTER über der Türleiste (unten rechts), schickt alle, die im Teleporterraum stehen (bis zur Kapazität), keine Einzelauswahl; TELEPORTER erneut = abbrechen | Weniger Tippen auf dem Handy; Auswahl geschieht, indem man Leute in den Raum schickt | `ship_screen.gd` (`_on_teleporter_pressed`) |
+| Außenteam drüben | Handelt selbst wie Gegner-Enterer (kämpfen, sabotieren, weiterziehen), keine Befehle drüben | Eine zweite Schiffssteuerung wäre auf dem Handy zu fummelig | `ShipState._intruder_ai` |
+| Während Leute drüben sind | Knopf heißt ZURÜCKBEAMEN, kein zweites Hinüberbeamen, bis alle zurück sind | Einfacher Zustand, klare Anzeige | `ship_screen._update_teleporter_button` |
+| Leute drüben bei Kampfende | Kaperung: kommen zurück. Zerstörung, Selbstzerstörung, Flucht, Gegner springt weg: verloren (Infozeile nennt Namen) | GDD (Zerstörung); Flucht wie in FTL | `Boarding.on_battle_end` |
+| Crew tot? | Die eigene Crew gilt erst als tot, wenn auch niemand mehr drüben ist | Wer drüben ist, kann zurückbeamen | `ShipState.is_crew_dead` |
+| Teleporter-Preis und Stufen | 50 Rohstoffe, Stufe 2 für 30, Stufe 3 für 60 im Schiffsausbau; 50 % der Händler ab Sektor 2 | GDD „ca. 50“ | `modules`, `systems.teleporter` in `data/upgrades.json` |
+| Teleporter als Beute | 15 % nach gewonnenen Ereignis- und Auftragskämpfen ab Sektor 2, nur wenn er eingebaut werden kann | GDD „selten aus Aufträgen“; Auftragskämpfe laufen als Ereigniskämpfe | `quest_chance`, `RunState._quest_module_bonus` |
+| Kith’ra-Kaperschiff | Nicht umgesetzt (das Schiff gibt es noch nicht) | – | später in `data/loadout.json` |
+| Kaperung | Ganze Crew an Bord tot = gekapert (vorher „Sieg – Besatzung ausgeschaltet“). Beute: Rohstoffe ×1,5, +2 Treibstoff, 50 % eine Gegnerwaffe | GDD | `capture` in `data/run.json` |
+| Selbstzerstörung | Jäger und Bosse 10 s nach Crew-Tod; danach normaler Sieg mit Boss- bzw. Jägerbeute | GDD | `Boarding.SELF_DESTRUCT_TIME` |
+| Tutorial-Hinweis | Kein Tutorial-Schritt (der Prolog ersetzt das Tutorial), sondern eine längere Infozeile beim ersten Enterkommando, das zugleich den Lexikoneintrag freischaltet | Vorgabe | `ship_screen._on_boarding_event` |
+| Lexikon | Neuer Reiter TECHNIK mit Enterkommandos, Teleporter, Kaperung, Droiden-Bay | Mechaniken nachlesbar | `data/codex_tech.json` |
+| Droiden-Bay | Modul ab Sektor 2 (40 % der Händler, 45 Rohstoffe), je Energiebalken ein Abwehrbot (höchstens 2, Stufe 2 für 25); Bot 60 LP, Kampfwert 3, nur im Kampf unterwegs; zerstörte Bots kosten beim Händler 15 | GDD: zuerst Abwehrbots, Reparaturbots folgen später | `modules.droiden`, `ShipState.BOT_*` |
+| Spielstand | Version 7 (`module_rooms`, `bot_stock`, Händlermodule) | Neue Daten | `save_game.gd` |
+
+**Offen:** Reparaturbots der Droiden-Bay; Einzelauswahl fürs Hinüberbeamen; Befehle an das Außenteam drüben; Gegner-Teleporter als eigener Raum im Sprite (artgen).
