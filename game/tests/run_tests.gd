@@ -2098,3 +2098,16 @@ func test_flight_target_reachable_during_battle() -> void:
 	var target: int = run.node().links[0]
 	check(not run.can_jump_to(target), "Ohne Kampf-Flucht darf der Sprung am Kampfknoten nicht gehen")
 	check(run.can_jump_to(target, true), "Fluchtziel im Kampf nicht erreichbar")
+
+
+## Fehler: Jäger hinter der Front an einem Kampfknoten besiegt, danach wartete der alte Gegner
+## weiter (needs_battle), ohne dass ein Kampf begann: Kein Sprung und kein Notsignal möglich.
+func test_hunter_win_on_battle_node_does_not_block() -> void:
+	var run := RunState.new(3)
+	var target: int = run.node().links[0]
+	run.map.node(target).type = "kampf"
+	run.front = 5.0  # alles hinter der Front
+	check(run.jump_to(target) and run.hunter_battle, "Jäger greifen nicht an")
+	run.finish_battle("sieg")
+	check(not run.needs_battle(), "Nach dem Sieg über die Jäger wartet noch ein Kampf")
+	check(run.can_jump_to(run.node().links[0]), "Nach dem Sieg über die Jäger kein Sprung möglich")

@@ -493,6 +493,8 @@ func finish_battle(outcome: String) -> void:
 			if hunter_battle:
 				hunter_battle = false
 				parts = _apply(_roll_loot(_enemy_table.get("hunter", {}).get("reward", {})))
+				if node().type != "boss":
+					cleared[current] = outcome  # die Jäger haben das System besetzt, der alte Gegner ist weg
 			elif is_boss_battle():
 				parts = _apply(_roll_loot(_enemy_table.get("boss", {}).get("reward", {})))
 				cleared[current] = outcome
