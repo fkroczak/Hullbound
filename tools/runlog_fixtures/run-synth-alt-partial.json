@@ -1,0 +1,36 @@
+{
+	"mode": "jagd",
+	"result": "verloren",
+	"cause": "Crew tot",
+	"partial": true,
+	"entries": [
+		{
+			"kind": "start",
+			"sector": 2
+		},
+		{
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 5,
+			"type": "kampf",
+			"battles": [
+				{
+					"enemy": "Plünderer"
+				}
+			],
+			"hull": -6,
+			"fuel": -1,
+			"crew_lost": [
+				"Tess Okafor"
+			]
+		},
+		{
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 6,
+			"events": [
+				"ionensturm"
+			]
+		}
+	]
+}

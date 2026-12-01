@@ -575,6 +575,25 @@ func needs_battle() -> bool:
 	return (type == "kampf" or type == "boss") and not cleared.has(current)
 
 
+## Chance, dass der wartende Gegner einmal flieht, sobald seine Hülle auf enemy_flee_hull() fällt.
+## Jäger (auch der Prolog-Späher) und Bosse fliehen nie; in Sektor 1 seltener (data/enemies.json,
+## flee.chance_by_sector, der letzte Wert gilt danach und ist die Obergrenze), mal flee_factor
+## der Schwierigkeit, höchstens bis zu dieser Obergrenze.
+func enemy_flee_chance() -> float:
+	if hunter_battle or is_boss_battle() or bool(enemy_spec().get("hunter", false)):
+		return 0.0
+	var by_sector: Array = (_enemy_table.get("flee", {}) as Dictionary).get("chance_by_sector", [0.35])
+	if by_sector.is_empty():
+		return 0.0
+	var cap := float(by_sector[-1])
+	var base := float(by_sector[clampi(sector - 1, 0, by_sector.size() - 1)])
+	return clampf(base * float(difficulty().get("flee_factor", 1.0)), 0.0, cap)
+
+
+func enemy_flee_hull() -> float:
+	return float((_enemy_table.get("flee", {}) as Dictionary).get("hull", 0.25))
+
+
 ## Der wartende Gegner ist der Boss (nicht die Jäger und kein Ereigniskampf davor).
 func is_boss_battle() -> bool:
 	return needs_battle() and not hunter_battle and not pending_battle.has(current) and node().type == "boss"

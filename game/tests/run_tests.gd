@@ -1523,8 +1523,12 @@ func test_every_species_has_crew_art() -> void:
 	for id in Species.ids():
 		check(ResourceLoader.exists(CrewArt.SHEET % id), "Figur fehlt: %s" % id)
 		check(ResourceLoader.exists(CrewArt.PORTRAIT % id), "Porträt fehlt: %s" % id)
-		var crop := CrewArt.square_crop(id)
-		check(Rect2(0, 0, 40, 44).encloses(crop) and Rect2(0, 0, 40, 44).encloses(CrewArt.head_crop(id)), "Porträtausschnitt ragt heraus: %s" % id)
+		var pic := CrewArt.portrait(id)
+		var fig := CrewArt.figure_rect(pic)
+		check(Rect2(Vector2.ZERO, pic.get_size()).encloses(fig) and fig.size.x >= 20.0, "Figurfläche im Porträt falsch: %s" % id)
+		# Crew-Liste: ganze Figur im 20 × 14 großen Feld, nicht größer als halbe Größe
+		var sc := CrewArt.figure_scale(pic, Vector2(CrewPanel.FIGURE_W, 14))
+		check(sc <= 0.5 and fig.size.x * sc <= CrewPanel.FIGURE_W + 0.01 and fig.size.y * sc <= 14.01, "Figur passt nicht in die Crew-Liste: %s" % id)
 	check(CrewArt.sheet("unbekannt") == CrewArt.sheet("mensch"), "Unbekannte Spezies ohne Rückfall")
 
 
@@ -2860,7 +2864,31 @@ func test_prolog_ship_run() -> void:
 	run.pending_battle[run.current] = {}
 	var enemy := run.create_enemy()
 	check(enemy.layout.id == "jaeger_spaeher" and enemy.weapons.size() == 1, "Späher falsch gebaut")
+	var pilot := run.ship.operator_of_system("cockpit")
+	check(pilot != null and pilot.display_name == "Mara Voss", "Mara sitzt beim Prolog-Start nicht an der Cockpit-Konsole")
+	check(run.ship.can_charge_jump(), "Sprungantrieb lädt beim Prolog-Start nicht")
 
+
+
+func test_enemy_flee_chance() -> void:
+	var run := RunState.new(20261201, RunState.MODE_HUNT)
+	var id := -1
+	for n in run.map.nodes:
+		if n.type == "kampf":
+			id = n.id
+			break
+	check(id >= 0, "Keine Kampfknoten auf der Karte")
+	run.current = id
+	run.sector = 1
+	check(is_equal_approx(run.enemy_flee_chance(), 0.15), "Sektor 1: Fluchtchance %s statt 0.15" % run.enemy_flee_chance())
+	run.sector = 2
+	check(is_equal_approx(run.enemy_flee_chance(), 0.35), "Sektor 2: Fluchtchance %s statt 0.35" % run.enemy_flee_chance())
+	run.sector = 4
+	check(is_equal_approx(run.enemy_flee_chance(), 0.35), "Sektor 4: letzter Wert gilt weiter")
+	run.hunter_battle = true
+	check(run.enemy_flee_chance() == 0.0, "Jäger dürfen nicht fliehen")
+	var prolog := Prolog.ship_run(20261124)
+	check(prolog.enemy_flee_chance() == 0.0, "Der Prolog-Späher darf nicht wegspringen")
 
 
 # --- Planeten im Run ---

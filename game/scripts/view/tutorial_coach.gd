@@ -42,6 +42,19 @@ var last_label := "ZUM MENÜ"  # i18n
 
 ## Liefert true, wenn die Aufgabe des Schritts erledigt ist: func(step_id: String) -> bool
 var check: Callable
+## Geführter Modus: Nur der Kasten und die freigegebenen Flächen nehmen Taps an, der Rest ist
+## abgedunkelt; ein Tipp daneben lässt den Kasten aufleuchten. So kann man den Anweisungen
+## genau folgen und nichts anderes auslösen.
+var strict := true
+## Freigegebene Flächen eines Schritts (Bildschirmkoordinaten): func(step_id: String) -> Array
+## von Rect2. Ungültig oder null: der Rahmen aus `focus`. Info-Schritte (WEITER): nur der Kasten.
+var allowed: Callable
+## Immer freigegeben (z. B. das Menü ≡, um den Prolog zu beenden): func() -> Array von Rect2.
+var always: Callable
+## Sperre ausgesetzt (z. B. Einstellungen offen): func() -> bool
+var bypass: Callable
+## In diesen Schritten ist die Leertaste (Pause) erlaubt; Escape geht immer.
+var key_steps := ["pause", "unpause"]
 ## Rahmen um das Bedienelement des Schritts (leer = keiner): func(step_id: String) -> Rect2
 var focus: Callable
 ## Linke Kante für Kästen mit at = "left" (rechts neben der Crew-Liste).
@@ -53,6 +66,11 @@ var _time := 0.0
 var _box := Rect2()
 var _next_rect := Rect2()
 var _quit_rect := Rect2()
+## Rückmeldung nach einem gesperrten Tipp (Sekunden).
+var _nudge := 0.0
+
+const DIM := Color(0.02, 0.02, 0.06, 0.65)
+const COLOR_NUDGE := Color("#FFF2D6")
 
 
 func _ready() -> void:
@@ -79,6 +97,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	_nudge = maxf(_nudge - delta, 0.0)
 	if step < steps.size() and not steps[step][3] and check.is_valid() and check.call(current_id()):
 		_advance()
 	queue_redraw()
@@ -98,15 +117,26 @@ func _draw() -> void:
 		return
 	var s: Array = steps[step]
 	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
+	var lines := HudStyle.wrap_text(Loc.t(s[2]), W - 12)
+	var h := 16.0 + lines.size() * LINE + 24.0
+	var x := left_x if s[4] == "left" else size.x - W - 4.0
+	var shake := roundf(sin(_nudge * 50.0) * 2.0) if _nudge > 0.0 else 0.0
+	_box = Rect2(Vector2(x + shake, top_y).floor(), Vector2(W, h))
+	if strict and not _bypassed():
+		var lit := _open_rects() + [_box.grow(3)]
+		if focus.is_valid():
+			lit.append((focus.call(s[0]) as Rect2).grow(3))  # erklärtes Element bleibt hell (bei Info-Schritten nur zum Ansehen)
+		_draw_dim(lit)
 	if focus.is_valid():
 		var r: Rect2 = focus.call(s[0])
 		if r.has_area():
 			draw_rect(r.grow(2), Color(COLOR_EDGE, 0.35 + 0.65 * pulse), false, 1.0)
-	var lines := HudStyle.wrap_text(Loc.t(s[2]), W - 12)
-	var h := 16.0 + lines.size() * LINE + 24.0
-	var x := left_x if s[4] == "left" else size.x - W - 4.0
-	_box = Rect2(Vector2(x, top_y).floor(), Vector2(W, h))
-	HudStyle.box(self, _box, COLOR_EDGE, Color("#0A0B16", 0.94))
+			draw_rect(r.grow(3), Color(COLOR_EDGE, 0.15 + 0.3 * pulse), false, 1.0)
+	# Kasten hervorheben: Leuchtrand, beim gesperrten Tipp hell aufblitzend
+	var glow := COLOR_NUDGE if _nudge > 0.0 else COLOR_EDGE
+	draw_rect(_box.grow(2), Color(glow, 0.25 + 0.35 * pulse + _nudge), false, 1.0)
+	draw_rect(_box.grow(1), Color(glow, 0.6 + 0.4 * pulse), false, 1.0)
+	HudStyle.box(self, _box, COLOR_NUDGE if _nudge > 0.0 else COLOR_EDGE, Color("#0A0B16", 0.96))
 	HudStyle.text(self, _box.position + Vector2(6, 11), Loc.t(s[1]), COLOR_TITLE)
 	var count := "%d/%d" % [step + 1, steps.size()]
 	HudStyle.text(self, Vector2(_box.end.x - 6 - HudStyle.text_width(count), _box.position.y + 11), count, HudStyle.COLOR_DIM)
@@ -127,15 +157,90 @@ func _draw() -> void:
 	HudStyle.button(self, _next_rect, label, color)
 
 
+## Freigegebene Flächen des aktuellen Schritts (ohne den Kasten).
+func _open_rects() -> Array:
+	var out: Array = []
+	if always.is_valid():
+		out.append_array(always.call())
+	if step >= steps.size() or steps[step][3]:
+		return out  # Info-Schritt: nur WEITER/BEENDEN
+	var id := current_id()
+	var rects: Variant = allowed.call(id) if allowed.is_valid() else null
+	if rects == null:
+		rects = [focus.call(id)] if focus.is_valid() else []
+	for r: Rect2 in rects:
+		if r.has_area():
+			out.append(r)
+	return out
+
+
+func _bypassed() -> bool:
+	return bypass.is_valid() and bypass.call()
+
+
+## Abdunkeln außer in den Löchern: Bildschirm an allen Kanten der Löcher in Zellen teilen und jede
+## Zelle außerhalb der Löcher füllen (wenige Rechtecke, also wenige Zellen).
+func _draw_dim(holes: Array) -> void:
+	var xs := [0.0, size.x]
+	var ys := [0.0, size.y]
+	for r: Rect2 in holes:
+		xs.append_array([clampf(r.position.x, 0.0, size.x), clampf(r.end.x, 0.0, size.x)])
+		ys.append_array([clampf(r.position.y, 0.0, size.y), clampf(r.end.y, 0.0, size.y)])
+	xs.sort()
+	ys.sort()
+	for i in xs.size() - 1:
+		for j in ys.size() - 1:
+			var cell := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+			if not cell.has_area():
+				continue
+			var mid := cell.get_center()
+			var open := false
+			for r: Rect2 in holes:
+				if r.has_point(mid):
+					open = true
+					break
+			if not open:
+				draw_rect(cell, DIM)
+
+
+
+func _deny() -> void:
+	if _nudge <= 0.2:
+		Sfx.play("ui_deny")
+	_nudge = 0.45
+
+
 func _input(event: InputEvent) -> void:
 	if not visible or step >= steps.size():
 		return
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+	if strict and event is InputEventKey and event.pressed and not _bypassed():
+		if event.is_action_pressed("ui_cancel"):
+			return
+		if event.keycode == KEY_SPACE and current_id() in key_steps and not steps[step][3]:
+			return
+		get_viewport().set_input_as_handled()
+		if not event.echo:
+			_deny()
+		return
+	if not (event is InputEventMouseButton):
 		return
 	var pos := (make_input_local(event) as InputEventMouseButton).position
 	var on_next := _next_rect.grow(2).has_point(pos)
 	var on_quit := _quit_rect.has_area() and _quit_rect.grow(2).has_point(pos)
 	if not (on_next or on_quit or _box.has_point(pos)):
+		if strict and not _bypassed():
+			var open := false
+			for r: Rect2 in _open_rects():
+				if r.has_point(pos):
+					open = true
+					break
+			if not open:
+				get_viewport().set_input_as_handled()  # gesperrt: nur Kasten und freigegebene Flächen
+				if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					_deny()
+		return
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()  # Kasten schluckt Taps (auch das Loslassen)
 	if not event.pressed:

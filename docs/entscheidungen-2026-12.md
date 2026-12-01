@@ -199,7 +199,7 @@ Planeten-Ereignisketten mit begehbaren Stufen (Mischform aus den Rückfragen). K
 
 Prüfen: `godot --headless --path game --script res://tests/run_tests.gd` (Planeten-Tests nach den Prolog-Tests) und der Rauchtest `godot --headless --path game --script res://tests/smoke_planet.gd` (mit `xvfb-run` und Ordner nach `--` speichert er Bildschirmfotos, siehe `docs/bilder/planeten/`).
 
-**Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; ~~die Sensorstufe zeigt noch nichts über den Planeten vorab~~ (Planeten-Scan umgesetzt, 3 Ketten und 5 Bausteine dazu, siehe unten); weitere Ketten und Bausteine nach Testspielen; der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht.
+**Offen:** eigene Grafiken für Kisten, Kristallader und Wrack auf der Planetenkarte; ~~die Sensorstufe zeigt noch nichts über den Planeten vorab~~ (Planeten-Scan umgesetzt, 3 Ketten und 5 Bausteine dazu, siehe unten); weitere Ketten und Bausteine nach Testspielen; ~~der Grund für den hängenden Prolog-Durchlauf mit Mara an der Konsole ist nicht untersucht~~ (gefunden, siehe „Prolog-Hänger, Gegner-Flucht, Crew-Liste“).
 
 ## Integrations-Prüfung
 
@@ -283,3 +283,18 @@ Umgesetzt nach der Liste „nächste Schritte“: Reparaturbots, Einzelauswahl b
 Prüfen: neue Tests in `game/tests/run_tests.gd` (Teleporter-Energie, Einzelauswahl, Befehle, Reparaturbots, Sensoren, Planeten-Scan, Bausteine, `upgrade`, Bossbeute, Hangar-Reparatur, Lexikon-Blättern) und die vier Rauchtests. Bildschirmfotos unter xvfb angesehen: Karte mit Sensoren und Planeten-Scan, Schiffsausbau mit KAUF, Teleporter-Auswahl 1/2, Befehl an das Außenteam, Lexikon Seite 1 und 2.
 
 **Offen:** Bot-Grafik ist weiter die des Androiden; Planeten-Scan zeigt keine Spezies-Optionen vorab; Balancing der Bossbeute und des Teleporterpreises im Schiffsausbau nach Testspielen.
+
+## Prolog-Hänger, Gegner-Flucht, Crew-Liste (Wunsch Spielleiter, 1.12.2026 nachmittags)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Ursache des Prolog-Hängers | Trifft der Späher den Antrieb (oder das Cockpit) bis zur Zerstörung, repariert ihn niemand von selbst: Jonas und Ilka sitzen an Waffen und Schilden, im Antriebsraum steht keiner. Der Antrieb lädt nie, der Schritt „Weg hier“ sagte dazu nichts. Mit Mara an der Konsole trat das nur zufällig häufiger auf (nachgestellt mit absichtlich zerstörtem Antrieb) | – | – |
+| Lösung | Im Schritt „Weg hier“ zeigt der blinkende Rahmen bei zerstörtem Antrieb oder Cockpit auf den Raum, dazu der Hinweis „Antrieb zerstört: jemanden zum Reparieren in den Antriebsraum schicken“. Derselbe Hinweis gilt im ganzen Spiel beim Tippen auf SPRUNG und auf der Karte (vorher „Der Antrieb braucht Energie“, was bei zerstörtem Antrieb irreführte). Der automatische Durchlauf schickt dann Jonas hin | Spieler sollen nie ohne Erklärung festsitzen | `_broken_jump_system`, `_broken_jump_hint` in `ship_screen.gd`; `tests/drive_prolog.gd` |
+| Mara an der Konsole | Sitzt beim Start an Bord gleich an der Cockpit-Konsole, der Antrieb lädt sofort, kein „Pilot?“ mehr | Der frühere Grund dagegen (Hänger) war ein anderer | `Prolog._seat_pilot`, Test `test_prolog_ship_run` |
+| Gegner-Flucht | Sektor 1: 15 %, ab Sektor 2: 35 % wie bisher (Obergrenze). Jäger, Bosse und der Prolog-Späher fliehen nie (der Späher floh vorher, weil er kein „Jäger hinter der Front“ war) | Am Anfang soll die Mechanik seltener vorkommen | `flee` in `data/enemies.json`, `flee_factor` je Schwierigkeit, `RunState.enemy_flee_chance`, Test `test_enemy_flee_chance` |
+| Schwierigkeitsgrade | Übersicht aller Stellschrauben je Stufe, abgeleitete Werte und Einschätzung zu Wahnsinn | Werte anpassen ohne Code zu lesen | `docs/schwierigkeitsgrade.md` |
+| Crew-Liste | Ganze Figur statt Kopfausschnitt (die Sprites sind Draufsichten, der Ausschnitt schnitt Schultern und Arme ab). Halbe Größe, Kith’ra kleiner, Liste 4 px breiter | Meldung „Spielerfiguren werden abgeschnitten“ | `CrewArt.draw_figure`, `crew_panel.gd`, `shop_panel.gd` |
+| Run-Protokoll auswerten | `tools/runlog_report.py`: Siegquote je Modus und Schwierigkeit, Ursachen, Verlauf je Sektor, teuerste Gegner und Ereignisse, Crew-Verluste, Treibstoff-Engpässe; `--csv`, `--json` | Testspiele sollen sofort Zahlen liefern | `tools/runlog_report.py` |
+| Geführter Prolog (Wunsch Spielleiter) | Nur antippbar, was der Kasten nennt; alles andere abgedunkelt (65 %), Fehltipp: Kasten blitzt hell, wackelt, Ton „ui_deny“. Freie Flächen je Schritt: Laufbefehle auf dem Planeten = Crew-Namen, Figuren und Ziel mit Nachbarkacheln („Zur Kapsel“: ganze Karte, damit man um das Gas herumführen kann); „Durchhalten“ = alles für den Kampf außer SPRUNG, KARTE, SCHIFF; „Weg hier“ = SPRUNG, bei zerstörtem Antrieb oder leerem Cockpit zusätzlich Crew und Schiff; „Sternenkarte“ = Karte, SPRUNG und KARTE (Ausweg nach ZURÜCK). Menü ≡ und Escape gehen immer (Prolog beenden) | Spieler sollen den Anweisungen genau folgen können und nichts anderes auslösen | `TutorialCoach.strict/allowed/always`, `_step_allowed`, `_tutorial_allowed`; Test `tests/smoke_prolog_gate.gd` |
+
+**Offen:** `face` in `data/species.json` wird nicht mehr genutzt.

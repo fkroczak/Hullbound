@@ -1,6 +1,7 @@
 class_name CrewPanel
 extends Control
-## Crew-Liste links (wie im Mockup): je Person ein Kasten mit Porträt, Name und Lebensbalken.
+## Crew-Liste links (wie im Mockup): je Person ein Kasten mit der ganzen Figur (Draufsicht, halbe
+## Größe, CrewArt.draw_figure), Name und Lebensbalken.
 ## Der Captain trägt einen goldenen Stern, das Porträt zeigt die Spezies (CrewArt).
 ## Oben rechts im Kasten das Symbol der Tätigkeit (löschen, flicken, reparieren, geheilt werden).
 ## Antippen wählt die Person aus. Ist `expanded` gesetzt, erscheint direkt unter ihrem Eintrag
@@ -11,7 +12,9 @@ extends Control
 
 signal crew_selected(member: CrewMember)
 
-const WIDE := Vector2(54, 18)
+const WIDE := Vector2(58, 18)
+## Platz für die Figur links im breiten Eintrag; Name und Balken beginnen dahinter.
+const FIGURE_W := 20.0
 const NARROW := Vector2(24, 26)
 const GAP := 2.0
 const COLOR_SELECTED := Color("#5DCAA5")
@@ -114,16 +117,16 @@ func _draw() -> void:
 		var ratio := member.hp / member.max_hp
 		var hp_color := HudStyle.COLOR_OK if ratio > 0.6 else (HudStyle.COLOR_WARN if ratio > 0.3 else HudStyle.COLOR_BAD)
 		if compact:
-			var crop := CrewArt.square_crop(member.species)
-			draw_texture_rect_region(portrait, Rect2(rect.position + Vector2(2, 1), crop.size), crop)
+			CrewArt.draw_figure(self, portrait, Rect2(rect.position + Vector2(2, 1), Vector2(s.x - 4, s.y - 5)))
 			var hp_bar := Rect2(rect.position + Vector2(2, s.y - 4), Vector2(s.x - 4, 2))
 			draw_rect(hp_bar, HudStyle.COLOR_OFF)
 			draw_rect(Rect2(hp_bar.position, Vector2(roundf(hp_bar.size.x * ratio), 2)), hp_color)
 		else:
-			draw_texture_rect_region(portrait, Rect2(rect.position + Vector2(1, 2), Vector2(14, 10)), CrewArt.head_crop(member.species))
+			CrewArt.draw_figure(self, portrait, Rect2(rect.position + Vector2(1, 1), Vector2(FIGURE_W, s.y - 2)))
+			var tx := FIGURE_W + 2.0
 			var first := member.display_name.split(" ")[0]
-			HudStyle.text(self, rect.position + Vector2(17, 9), first, HudStyle.COLOR_TEXT, s.x - 19)
-			var hp_bar := Rect2(rect.position + Vector2(17, 12), Vector2(s.x - 20, 3))
+			HudStyle.text(self, rect.position + Vector2(tx, 9), first, HudStyle.COLOR_TEXT, s.x - tx - 2)
+			var hp_bar := Rect2(rect.position + Vector2(tx, 12), Vector2(s.x - tx - 3, 3))
 			draw_rect(hp_bar, HudStyle.COLOR_OFF)
 			draw_rect(Rect2(hp_bar.position, Vector2(roundf(hp_bar.size.x * ratio), 3)), hp_color)
 		if member.is_captain():

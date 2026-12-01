@@ -51,6 +51,9 @@ var boarding: Boarding
 var boss: BossMechanic
 ## Darf der Gegner fliehen? (nicht Boss und Jäger)
 var enemy_may_flee := true
+## Fluchtschwelle und -chance; ship_screen.gd setzt sie aus RunState (Sektor, Schwierigkeit).
+var flee_hull := FLEE_HULL
+var flee_chance := FLEE_CHANCE
 ## Gegner hat sich zur Flucht entschieden und lädt den Sprungantrieb.
 var enemy_fleeing := false
 var _flee_decided := false
@@ -118,9 +121,9 @@ func _enemy_flight() -> void:
 	if not enemy_fleeing:
 		enemy.jump_charge = 0.0  # ohne Fluchtabsicht lädt er nicht
 		if enemy_may_flee and not _flee_decided and enemy.max_hull > 0 \
-				and float(enemy.hull) / enemy.max_hull <= FLEE_HULL and not enemy.is_destroyed():
+				and float(enemy.hull) / enemy.max_hull <= flee_hull and not enemy.is_destroyed():
 			_flee_decided = true
-			if _rng.randf() < FLEE_CHANCE:
+			if _rng.randf() < flee_chance:
 				enemy_fleeing = true
 				_emit({"type": "enemy_flee"})
 		return

@@ -21,4 +21,19 @@ static func ship_run(seed_value: int, crew_hp := {}) -> RunState:
 	for member in run.ship.crew:
 		if crew_hp.has(member.display_name):
 			member.hp = clampf(float(crew_hp[member.display_name]), member.max_hp * MIN_HP_SHARE, member.max_hp)
+	_seat_pilot(run.ship)
 	return run
+
+
+## Mara sitzt beim Start schon an der Cockpit-Konsole, damit der Sprungantrieb sofort lädt und
+## kein „Pilot?“ erscheint. Nur wenn die Konsole frei ist und sie im Cockpitraum steht.
+static func _seat_pilot(ship: ShipState) -> void:
+	var cockpit := ship.layout.room_of_system("cockpit")
+	var console: Variant = ship.layout.console_of(cockpit) if cockpit >= 0 else null
+	if console == null or ship.crew.is_empty() or ship.crew_at_tile(console) != null:
+		return
+	var pilot: CrewMember = ship.crew[0]
+	if ship.layout.room_index_at(pilot.tile) != cockpit or pilot.is_moving():
+		return
+	pilot.tile = console
+	pilot.home_tile = console

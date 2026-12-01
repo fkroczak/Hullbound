@@ -1,0 +1,254 @@
+{
+	"started": "2026-12-01T10:00:00",
+	"ended": "2026-12-01T10:40:00",
+	"mode": "jagd",
+	"seed": 1234,
+	"loadout": {
+		"ship": "frachter",
+		"difficulty": "normal",
+		"crew": [
+			"mensch",
+			"mensch"
+		],
+		"weapons": [
+			"pulslaser"
+		],
+		"perks": []
+	},
+	"play_time": 2400.0,
+	"result": "geschafft",
+	"cause": "alle Sektoren geschafft",
+	"partial": false,
+	"open": false,
+	"start": {
+		"hull": 14,
+		"fuel": 5,
+		"scrap": 92,
+		"crew": [
+			"Mara Voss",
+			"Jonas Reil",
+			"Ilka Brandt"
+		]
+	},
+	"entries": [
+		{
+			"step": 0,
+			"kind": "start",
+			"sector": 1,
+			"jump": 0,
+			"node": -1,
+			"type": "",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": 0,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 1,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 1,
+			"node": 1,
+			"type": "kampf",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Piratenkutter",
+					"kind": "kampf",
+					"outcome": "entkommen"
+				}
+			],
+			"hull": -4,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 2,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 2,
+			"node": 2,
+			"type": "ereignis",
+			"events": [
+				"wrack_frachter"
+			],
+			"battles": [],
+			"hull": -2,
+			"fuel": -1,
+			"scrap": 8,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 3,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 3,
+			"node": 3,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Rotzahn",
+					"kind": "boss",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -6,
+			"fuel": 2,
+			"scrap": 20,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 4,
+			"kind": "sektor",
+			"sector": 1,
+			"jump": 3,
+			"node": 4,
+			"type": "boss",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 5,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 5,
+			"node": 5,
+			"type": "kampf",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Piratenkutter",
+					"kind": "kampf",
+					"outcome": "gegner_entkommen"
+				}
+			],
+			"hull": -3,
+			"fuel": -1,
+			"scrap": 5,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 6,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 6,
+			"node": 6,
+			"type": "reparatur",
+			"events": [],
+			"battles": [],
+			"hull": 8,
+			"fuel": -1,
+			"scrap": -16,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 7,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 7,
+			"node": 7,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Schleier",
+					"kind": "boss",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -5,
+			"fuel": 2,
+			"scrap": 25,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 8,
+			"kind": "sektor",
+			"sector": 2,
+			"jump": 7,
+			"node": 8,
+			"type": "boss",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 9,
+			"kind": "sprung",
+			"sector": 3,
+			"jump": 9,
+			"node": 9,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Hornisse",
+					"kind": "boss",
+					"outcome": "gekapert"
+				}
+			],
+			"hull": -4,
+			"fuel": 1,
+			"scrap": 20,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 10,
+			"kind": "sektor",
+			"sector": 3,
+			"jump": 9,
+			"node": 10,
+			"type": "boss",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 11,
+			"kind": "sprung",
+			"sector": 4,
+			"jump": 11,
+			"node": 11,
+			"type": "boss",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Flaggschiff der Jägerflotte",
+					"kind": "boss",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -4,
+			"fuel": -1,
+			"scrap": 30,
+			"crew_lost": [],
+			"crew_gained": [],
+			"quest": "finale"
+		}
+	]
+}

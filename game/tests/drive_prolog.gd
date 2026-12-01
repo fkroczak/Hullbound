@@ -110,6 +110,10 @@ func _drive() -> void:
 	await _until(func() -> bool: return sc.current_id() == "win", 10, "target")
 	await _until(func() -> bool: return sc.current_id() == "jump", 240, "win")
 	await _snap("ship_won")
+	# Zerstörte Sprungsysteme repariert nur, wer im Raum steht (sonst hinge der Antrieb)
+	for sys_id in ["antrieb", "cockpit"]:
+		if ship.state.systems[sys_id].usable() <= 0:
+			ship.state.order_move(ship.state.crew[1], ship.state.layout.room_of_system(sys_id))
 	if ship.state.operator_of_system("cockpit") == null:
 		ship.state.order_move(ship.state.crew[0], ship.state.layout.room_of_system("cockpit"))
 	await _until(func() -> bool: return ship.state.jump_ready(), 120, "charge")

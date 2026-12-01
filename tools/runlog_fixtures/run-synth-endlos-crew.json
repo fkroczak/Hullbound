@@ -1,0 +1,136 @@
+{
+	"started": "2026-12-01T10:00:00",
+	"ended": "2026-12-01T10:40:00",
+	"mode": "endlos",
+	"seed": 1234,
+	"loadout": {
+		"ship": "frachter",
+		"difficulty": "leicht",
+		"crew": [
+			"mensch",
+			"mensch"
+		],
+		"weapons": [
+			"pulslaser"
+		],
+		"perks": []
+	},
+	"play_time": 900.0,
+	"result": "verloren",
+	"cause": "Crew tot",
+	"partial": false,
+	"open": false,
+	"start": {
+		"hull": 28,
+		"fuel": 1,
+		"scrap": 29,
+		"crew": [
+			"Mara Voss",
+			"Ilka Brandt",
+			"Hrask"
+		]
+	},
+	"entries": [
+		{
+			"step": 0,
+			"kind": "start",
+			"sector": 1,
+			"jump": 0,
+			"node": -1,
+			"type": "",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": 0,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 1,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 1,
+			"node": 1,
+			"type": "planet",
+			"events": [
+				"p_kristallwelt"
+			],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [
+				"Jonas Reil"
+			],
+			"crew_gained": [],
+			"landed": true,
+			"away": {
+				"success": false,
+				"found": 0,
+				"team": 2,
+				"dead": 1
+			}
+		},
+		{
+			"step": 2,
+			"kind": "sprung",
+			"sector": 1,
+			"jump": 2,
+			"node": 2,
+			"type": "ereignis",
+			"events": [
+				"wrack_frachter"
+			],
+			"battles": [],
+			"hull": -2,
+			"fuel": -1,
+			"scrap": 4,
+			"crew_lost": [],
+			"crew_gained": [
+				"Hrask"
+			]
+		},
+		{
+			"step": 3,
+			"kind": "sektor",
+			"sector": 1,
+			"jump": 2,
+			"node": 3,
+			"type": "ausgang",
+			"events": [],
+			"battles": [],
+			"hull": 0,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [],
+			"crew_gained": []
+		},
+		{
+			"step": 4,
+			"kind": "sprung",
+			"sector": 2,
+			"jump": 4,
+			"node": 4,
+			"type": "kampf",
+			"events": [],
+			"battles": [
+				{
+					"enemy": "Piratenkutter",
+					"kind": "kampf",
+					"outcome": "sieg"
+				}
+			],
+			"hull": -5,
+			"fuel": -1,
+			"scrap": 0,
+			"crew_lost": [
+				"Ilka Brandt",
+				"Hrask",
+				"Mara Voss"
+			],
+			"crew_gained": [],
+			"distress": true
+		}
+	]
+}

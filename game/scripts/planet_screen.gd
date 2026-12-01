@@ -75,6 +75,7 @@ func _ready() -> void:
 	coach.steps = STEPS
 	coach.check = _step_done
 	coach.focus = _step_focus
+	coach.allowed = _step_allowed
 	coach.quit_action = func() -> void: Game.end_tutorial()
 	coach.last_action = _to_ship
 	coach.step_started.connect(_on_step)
@@ -186,6 +187,38 @@ func _step_focus(id: String) -> Rect2:
 				r = _tile_rect(t) if not r.has_area() else r.merge(_tile_rect(t))
 			return r
 	return Rect2()
+
+
+## Was in einem Schritt antippbar ist (der Rest ist gesperrt und abgedunkelt). Für Laufbefehle:
+## Crew (Namen oben und Figuren) und das Ziel samt Nachbarkacheln. null = nur der Rahmen.
+func _step_allowed(id: String) -> Variant:
+	match id:
+		"select":
+			return _crew_rects()
+		"move", "reach":
+			# „reach“: ganze Karte, damit man das Team in Etappen um das Gas herumführen kann
+			return _crew_rects() + [Rect2(view.position, view.get_size())]
+		"fire", "door", "breach", "person":
+			var r := _step_focus(id)
+			return _crew_rects() + ([r.grow(PlanetState.TILE)] if r.has_area() else [Rect2(view.position, view.get_size())])
+		"back":
+			var out := _crew_rects()
+			for t in planet.ship_tiles:
+				out.append(_tile_rect(t).grow(PlanetState.TILE))
+			for t in planet.medkits:
+				out.append(_tile_rect(t))
+			return out
+	return null
+
+
+## Crew-Namen oben und die Figuren auf der Karte.
+func _crew_rects() -> Array:
+	var out: Array = []
+	for c in _chips:
+		out.append((c.rect as Rect2).grow(1))
+	for m in planet.crew:
+		out.append(Rect2(view.position + m.tile_position() * PlanetState.TILE, Vector2(PlanetState.TILE, PlanetState.TILE)).grow(2))
+	return out
 
 
 func _tile_rect(t: Vector2i) -> Rect2:
