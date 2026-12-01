@@ -20,7 +20,18 @@ Jede Entscheidung mit Begründung und wo man sie ändert. Abschnitte mit „(Rü
 | --- | --- | --- |
 | Im Kampf kein Fluchtsprung möglich, obwohl der Antrieb geladen und das Cockpit besetzt ist | `RunState.can_jump_to` verlangte `not needs_battle()`, am Kampfknoten ist das während des Kampfs immer wahr; die Karte zeigte darum kein erreichbares Ziel | `can_jump_to(id, flight)`: Die Karte weiß über `MapView.in_flight`, dass sie aus dem Kampf geöffnet wurde. Test `test_flight_target_reachable_during_battle` |
 
-## Umsetzung (wird laufend ergänzt)
+## Umsetzung (Überblick)
+
+| Teil | Abschnitt unten | Stand |
+| --- | --- | --- |
+| Logikfehler im Bestand | Logikfehler-Prüfung | 8 Fehler behoben, 4 Grenzfälle entschieden |
+| Entern Schritte 2–5 | Entern Schritte 2–5 | umgesetzt; Reparaturbots, Einzelauswahl beim Beamen und Kith’ra-Kaperschiff offen |
+| Prolog (ersetzt Tutorial) | Prolog und Planetenkarte | umgesetzt, automatischer Durchlauf `game/tests/drive_prolog.gd` |
+| Run-Protokoll | Run-Protokoll und Kleinentscheidungen | umgesetzt (`user://runlogs/`) |
+| Bosse je Sektor, Finale | Bosse je Sektor | umgesetzt; eigene Sprites und Beute-Balancing offen |
+| Planeten im Run | Planeten im Run | umgesetzt, 6 Ketten; Planeten-Scan und Sprites offen |
+| Zusammenspiel | Integrations-Prüfung | geprüft, Fehler behoben |
+| Faltantrieb / Systemerkundung | `docs/konzept-faltantrieb.md` | nur Konzept |
 
 ## Logikfehler-Prüfung
 
