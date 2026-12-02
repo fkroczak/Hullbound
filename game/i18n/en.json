@@ -1343,5 +1343,13 @@
   "%s: zu wenig Luft, geht raus · hinschicken = bleibt dort": "%s: not enough air, moving out · send them back = they stay",
   "%s erstickt! Leck flicken, Schleuse zu oder rausschicken": "%s is suffocating! Patch the breach, close the airlock or move them out",
   "System beschädigt": "System damaged",
-  "wenig Luft · „O2“ blinkt: Crew erstickt": "low air · blinking “O2”: crew suffocating"
+  "wenig Luft · „O2“ blinkt: Crew erstickt": "low air · blinking “O2”: crew suffocating",
+  "wird anonym geteilt": "shared anonymously",
+  "Protokolle anonym teilen? Hilft beim Balancing (ohne Namen, ohne Geräte-ID).": "Share run logs anonymously? Helps with balancing (no names, no device ID).",
+  "ANONYM TEILEN": "SHARE ANONYMOUSLY",
+  "NICHT TEILEN": "DON'T SHARE",
+  "Danke! Protokolle werden anonym geteilt.": "Thanks! Run logs are shared anonymously.",
+  "Nicht geteilt. Änderbar in den Einstellungen.": "Not shared. You can change this in the settings.",
+  "Protokolle teilen": "Share logs",
+  "Run-Protokolle anonym für das Balancing senden (ohne Namen, ohne Geräte-ID)": "Send run logs anonymously for balancing (no names, no device ID)"
 }

@@ -3799,3 +3799,42 @@ func test_planet_blocks_weighted_and_one_more() -> void:
 	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
 	run._start_away({"middle": 2}, "Test")
 	check(int(run.away.middle) == 3, "Kein Stück mehr je Planet: %s" % run.away.middle)
+
+
+func test_run_share_encodes_and_tracks_sent_logs() -> void:
+	# Kurz bleibt lesbar, lang wird komprimiert; beides kommt unverändert zurück
+	check(RunShare.encode("{\"a\":1}") == "{\"a\":1}", "Kurzes Protokoll wird verändert")
+	var long := JSON.stringify({"entries": range(12000)})
+	var packed := RunShare.encode(long)
+	check(packed.begins_with(RunShare.GZ_PREFIX) and packed.length() < long.length(), "Langes Protokoll nicht komprimiert")
+	check(RunShare.decode(packed) == long, "Komprimiertes Protokoll kommt nicht zurück")
+	var value := RunShare.payload("{\"result\":\"verloren\"}", "0.3.31", "Windows")
+	var data: Variant = JSON.parse_string(RunShare.decode(value))
+	check(data is Dictionary and data.result == "verloren" and data.client.version == "0.3.31" and data.client.platform == "Windows",
+		"Version und Plattform fehlen im geteilten Protokoll")
+	check(RunShare.payload("kaputt", "1", "x") == "", "Unlesbares Protokoll wird gesendet")
+	check(RunShare.body("a b&c").begins_with(RunShare.FIELD + "=") and not RunShare.body("a b&c").contains(" "), "Formularrumpf nicht kodiert")
+	# Zustimmung: Ältere Protokolle bleiben privat, nur das genannte geht raus
+	var old_share: Variant = Settings.get_value("share_logs")
+	check(str(Settings.DEFAULTS["share_logs"]) == RunShare.ASK, "Teilen ist anfangs nicht auf „fragen“")
+	RunLog.dir = "user://test_share_logs"
+	DirAccess.make_dir_recursive_absolute(RunLog.dir)
+	for f in DirAccess.get_files_at(RunLog.dir):
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	for n in ["run-2000-01-01T00-00-01.json", "run-2000-01-01T00-00-02.json"]:
+		var f := FileAccess.open(RunLog.dir.path_join(n), FileAccess.WRITE)
+		f.store_string("{}")
+		f.close()
+	var newest := RunLog.dir.path_join("run-2000-01-01T00-00-02.json")
+	RunShare.set_consent(true, newest)
+	var open := RunShare.pending()
+	check(RunShare.enabled() and open.size() == 1 and open[0] == newest, "Nach Zustimmung falsche Protokolle offen: %s" % [RunShare.pending()])
+	RunShare.mark_sent(newest)
+	check(RunShare.pending().is_empty(), "Gesendetes Protokoll bleibt offen")
+	RunShare.set_consent(false)
+	check(not RunShare.enabled() and RunShare.asked(), "Ablehnen wird nicht gespeichert")
+	for f in DirAccess.get_files_at(RunLog.dir):
+		DirAccess.remove_absolute(RunLog.dir.path_join(f))
+	RunLog.dir = RunLog.DIR
+	Settings.set_value("share_logs", old_share)
+	Loc.set_language("de")  # set_value wendet die Sprache aus den Einstellungen an
