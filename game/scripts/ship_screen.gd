@@ -86,6 +86,8 @@ var _card_member: CrewMember
 @onready var banner: Label = $HUD/Banner
 ## Am Run-Ende unter dem Banner: legt das Run-Protokoll in die Zwischenablage.
 var log_button: HudButton
+## Am Run-Ende einmalig: Protokolle anonym teilen? (RunShare)
+var share_buttons: Array[HudButton] = []
 var _log_file := ""
 @onready var legend: Legend = $HUD/Legend
 @onready var help_button: HelpButton = $HUD/HelpButton
@@ -1636,6 +1638,8 @@ func _show_run_over() -> void:
 	_can_leave_at = _time + 0.8
 	if _log_file != "":
 		_show_log_button()
+		if not RunShare.asked():
+			_show_share_question()
 
 
 ## Knopf über dem Ende-Banner (eigener Knoten danach, damit er das Antippen vor dem Banner bekommt).
@@ -1676,7 +1680,54 @@ func _run_log_summary() -> String:
 		text += "\n" + Loc.t("Größte Verluste: ") + " · ".join(lines)
 	if file != "":
 		text += "\n" + Loc.t("Protokoll: %s") % file.get_file()
+		if RunShare.enabled():
+			RunUpload.flush()
+			text += " · " + Loc.t("wird anonym geteilt")
+		elif not RunShare.asked():
+			text += "\n" + Loc.t("Protokolle anonym teilen? Hilft beim Balancing (ohne Namen, ohne Geräte-ID).")
 	return text
+
+
+## Zwei Knöpfe über dem Protokoll-Knopf: TEILEN / NICHT TEILEN. Später in den Einstellungen änderbar.
+func _show_share_question() -> void:
+	for b in share_buttons:
+		b.queue_free()
+	share_buttons.clear()
+	var labels := [[Loc.t("ANONYM TEILEN"), HudStyle.COLOR_OK, true], [Loc.t("NICHT TEILEN"), HudStyle.COLOR_DIM, false]]
+	var total := 0.0
+	for l: Array in labels:
+		total += HudStyle.text_width(l[0]) + 16.0
+	total += 6.0
+	var x := floorf((get_viewport_rect().size.x - total) / 2.0)
+	for l: Array in labels:
+		var b := HudButton.new()
+		$HUD.add_child(b)
+		$HUD.move_child(b, banner.get_index() + 1)
+		b.label = l[0]
+		b.accent = l[1]
+		b.size = Vector2(HudStyle.text_width(b.label) + 16.0, 22)
+		b.position = Vector2(x, log_button.position.y - 26.0)
+		x += b.size.x + 6.0
+		var yes: bool = l[2]
+		b.pressed.connect(_on_share_answer.bind(yes))
+		share_buttons.append(b)
+
+
+func _on_share_answer(yes: bool) -> void:
+	Sfx.play("ui_click")
+	RunShare.set_consent(yes, _log_file)
+	for b in share_buttons:
+		b.queue_free()
+	share_buttons.clear()
+	if yes:
+		RunUpload.flush()
+	var lines := banner.text.split("\n")
+	var ask := Loc.t("Protokolle anonym teilen? Hilft beim Balancing (ohne Namen, ohne Geräte-ID).")
+	var answer := Loc.t("Danke! Protokolle werden anonym geteilt.") if yes else Loc.t("Nicht geteilt. Änderbar in den Einstellungen.")
+	for i in lines.size():
+		if lines[i] == ask:
+			lines[i] = answer
+	banner.text = "\n".join(lines)
 
 
 func _on_banner_input(event: InputEvent) -> void:

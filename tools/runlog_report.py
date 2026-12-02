@@ -11,6 +11,7 @@ Nur Python-Standardbibliothek.
   python3 tools/runlog_report.py                       # Standardordner von Godot
   python3 tools/runlog_report.py pfad/zu/runlogs datei.json
   python3 tools/runlog_report.py handy.json   # Bündel aus „ALLE PROTOKOLLE KOPIEREN“ (vom Handy eingefügt)
+  python3 tools/runlog_report.py antworten.csv  # geteilte Protokolle: Google Tabelle als CSV heruntergeladen
   python3 tools/runlog_report.py --modus jagd --schwierigkeit schwer
   python3 tools/runlog_report.py --csv stationen.csv   # zusätzlich je Station eine Zeile
   python3 tools/runlog_report.py --json                # Auswertung als JSON statt Text
@@ -20,7 +21,9 @@ Nur Python-Standardbibliothek.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import gzip
 import json
 import os
 import re
@@ -193,9 +196,50 @@ def _reconstruct(run: dict, start: dict) -> None:
             value = e[k + "_before"]
 
 
+GZ_PREFIX = "gz1:"  # lange Protokolle aus dem Spiel: gzip + Base64 (game/scripts/core/run_share.gd)
+
+
+def decode_shared(value: str) -> str:
+    value = value.strip()
+    if value.startswith(GZ_PREFIX):
+        return gzip.decompress(base64.b64decode(value[len(GZ_PREFIX):])).decode("utf-8")
+    return value
+
+
+def load_csv(f: Path) -> tuple[list[dict], list[str]]:
+    """Geteilte Protokolle: Antworten-Tabelle des Google Formulars als CSV (Datei → Herunterladen →
+    CSV). Spalte „log“ (sonst die letzte), je Zeile ein Protokoll, gzip-Einträge werden entpackt."""
+    runs, problems = [], []
+    csv.field_size_limit(10_000_000)
+    try:
+        rows = list(csv.DictReader(f.open(encoding="utf-8-sig", newline="")))
+    except (OSError, csv.Error) as err:
+        return [], [f"{f.name}: nicht lesbar ({err.__class__.__name__})"]
+    for i, row in enumerate(rows, start=2):  # Zeile 1 = Kopf
+        value = row.get("log")
+        if value is None and row:
+            value = list(row.values())[-1]
+        try:
+            data = json.loads(decode_shared(value or ""))
+        except (ValueError, OSError, EOFError) as err:
+            problems.append(f"{f.name} Zeile {i}: nicht lesbar ({err.__class__.__name__})")
+            continue
+        run = parse_run(data, f"{f.name}#Zeile{i}") if isinstance(data, dict) else None
+        if run is None:
+            problems.append(f"{f.name} Zeile {i}: kein Run-Protokoll")
+        else:
+            runs.append(run)
+    return runs, problems
+
+
 def load_runs(files: list[Path]) -> tuple[list[dict], list[str]]:
     runs, problems = [], []
     for f in files:
+        if f.suffix.lower() == ".csv":
+            r, p = load_csv(f)
+            runs.extend(r)
+            problems.extend(p)
+            continue
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError) as err:
@@ -577,6 +621,18 @@ def selftest() -> int:
         check([Path(r["file"]).name for r in b_runs] == ["run-echt-jagd-schwer.json", "run-synth-endlos-crew.json"],
               f"Bündel falsch gelesen: {[r['file'] for r in b_runs]}")
         check(len(b_problems) == 1, f"kaputter Eintrag im Bündel nicht gemeldet: {b_problems}")
+
+        # Geteilte Protokolle: CSV aus der Google Tabelle (ein Eintrag lesbar, einer gzip, einer kaputt)
+        table = Path(tmp) / "antworten.csv"
+        plain = json.dumps(items[0])
+        packed = GZ_PREFIX + base64.b64encode(gzip.compress(json.dumps(items[1]).encode("utf-8"))).decode("ascii")
+        with table.open("w", encoding="utf-8", newline="") as out:
+            w = csv.writer(out)
+            w.writerow(["Zeitstempel", "log"])
+            w.writerows([["1.12.2026 10:00:00", plain], ["1.12.2026 10:05:00", packed], ["1.12.2026 10:06:00", "probe"]])
+        c_runs, c_problems = load_runs(find_files([str(table)]))
+        check(len(c_runs) == 2 and c_runs[1].get("mode") == "endlos", f"CSV falsch gelesen: {[r['file'] for r in c_runs]}")
+        check(len(c_problems) == 1, f"kaputte CSV-Zeile nicht gemeldet: {c_problems}")
 
     # echtes Protokoll aus dem Spiel: Rückrechnung muss beim Startschiff (30 Hülle) beginnen und bei 0 enden
     real = by_name.get("run-echt-jagd-schwer.json")

@@ -11,6 +11,7 @@ extends RefCounted
 ## - muted: Ton aus (Sfx liest und schreibt ihn hier mit).
 ## - music_track: Musik "off", "auto" (Stück je Situation) oder ein festes Stück (siehe Music).
 ## - language: "de", "en" oder leer (= Systemsprache), siehe Loc.
+## - share_logs: Run-Protokolle anonym teilen, "ask" (noch nicht gefragt), "ja" oder "nein" (RunShare).
 
 const PATH := "user://settings.json"
 const DEFAULTS := {
@@ -22,6 +23,7 @@ const DEFAULTS := {
 	"muted": false,
 	"music_track": "auto",
 	"language": "",
+	"share_logs": "ask",
 }
 
 static var _data: Dictionary = {}

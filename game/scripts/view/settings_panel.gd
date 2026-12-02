@@ -46,6 +46,8 @@ func _rows() -> Array:
 			"note": Loc.t("Kampf hält an, solange Crew oder Waffe ausgewählt ist")},
 		{"key": "shake", "label": Loc.t("Wackeln"), "options": [[true, Loc.t("An")], [false, Loc.t("Aus")]],
 			"note": Loc.t("Bildschirm wackelt bei Treffern und Explosionen")},
+		{"key": "share_logs", "label": Loc.t("Protokolle teilen"), "options": [[RunShare.YES, Loc.t("An")], [RunShare.NO, Loc.t("Aus")]],
+			"note": Loc.t("Run-Protokolle anonym für das Balancing senden (ohne Namen, ohne Geräte-ID)")},
 	]
 	if Settings.has_fullscreen():
 		rows.append({"key": "fullscreen", "label": Loc.t("Vollbild"), "options": [[true, Loc.t("An")], [false, Loc.t("Aus")]], "note": Loc.t("Nur am Computer")})
@@ -74,7 +76,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), COLOR_DIM_BG)
 	var rows := _rows()
 	var has_logs := not RunLog.files().is_empty()
-	var h := 30.0 + rows.size() * ROW_H + 22.0 + 26.0
+	# Zeilen rücken zusammen, wenn der Kasten sonst nicht auf den Bildschirm passt
+	var row_h := clampf(floorf((size.y - 4.0 - 30.0 - 22.0 - 26.0) / rows.size()), 15.0, ROW_H)
+	var h := 30.0 + rows.size() * row_h + 22.0 + 26.0
 	var box := Rect2(((size - Vector2(BOX.x, h)) / 2.0).floor(), Vector2(BOX.x, h))
 	HudStyle.box(self, box, HudStyle.COLOR_EDGE_HI)
 	HudStyle.text(self, box.position + Vector2(8, 15), Loc.t("EINSTELLUNGEN"), COLOR_TITLE, -1, 11)
@@ -93,12 +97,12 @@ func _draw() -> void:
 		var x := box.end.x - 8 - opts.size() * (ow + 3) + 3
 		var current: Variant = row.get("current", Settings.get_value(row.key))
 		for opt: Array in opts:
-			var r := Rect2(x, y + 1, ow, ROW_H - 4)
+			var r := Rect2(x, y + 1, ow, row_h - 4)
 			var active := _same(current, opt[0])
 			HudStyle.button(self, r, opt[1], HudStyle.COLOR_OK if active else HudStyle.COLOR_DIM, active)
 			_hits.append({"rect": r, "key": row.key, "value": opt[0]})
 			x += ow + 3
-		y += ROW_H
+		y += row_h
 	if _note != "":
 		HudStyle.text(self, Vector2(box.position.x + 8, y + 10), _note, HudStyle.COLOR_DIM, box.size.x - 16)
 	y += 22.0
@@ -143,6 +147,10 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				visible = false
 				closed.emit()
+		elif hit.key == "share_logs":
+			RunShare.set_consent(hit.value == RunShare.YES)
+			RunUpload.flush()
+			_note = Loc.t("Run-Protokolle anonym für das Balancing senden (ohne Namen, ohne Geräte-ID)")
 		else:
 			Settings.set_value(hit.key, hit.value)
 			# Hinweis neu holen: Nach dem Umstellen der Sprache gleich in der neuen Sprache

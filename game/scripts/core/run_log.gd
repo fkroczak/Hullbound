@@ -3,7 +3,8 @@ extends RefCounted
 ## Run-Protokoll für das Balancing: je Station (Start, jeder Sprung) ein Eintrag mit Ziel, Ereignissen,
 ## Kämpfen und den Änderungen an Hülle, Treibstoff, Rohstoffen und Crew. Am Run-Ende kommen Ergebnis,
 ## Ursache und Spielzeit dazu, und das Protokoll landet als JSON in user://runlogs/ (die letzten
-## KEEP Dateien bleiben). Läuft mit dem Spielstand mit (SaveGame Version 8). Kein Netzwerk.
+## KEEP Dateien bleiben). Läuft mit dem Spielstand mit (SaveGame Version 8). Selbst sendet es nichts;
+## mit Zustimmung teilt der Autoload RunUpload die Dateien anonym (RunShare).
 
 const DIR := "user://runlogs"
 const KEEP := 20
