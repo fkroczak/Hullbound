@@ -32,4 +32,4 @@ Protokolle sind anonym; trotzdem keine Rohdaten ins Repo committen.
 
 ## Letzte Prüfung
 
-- 02.12.2026 19:28:30 (1 Run)
+- 02.12.2026 20:46:14 (4 Runs)
