@@ -2036,6 +2036,12 @@ func test_enemies_get_stronger_deep_in_the_universe() -> void:
 	var boss := hunt.enemy_spec(hunt.map.exit_id())
 	check(boss.ship.ends_with("boss_flaggschiff.json") and boss.weapons.has("torpedo"), "Boss in Sektor 4 ist nicht das Flaggschiff mit Torpedo")
 	check(hunt.create_enemy(hunt.map.exit_id()).max_shield_layers() == 2, "Flaggschiff ohne zwei Schildschichten")
+	# Normal: Die Hornisse verliert ihre Zusatzschicht, das Flaggschiff behält seine zwei
+	var easy := RunState.new(12, RunState.MODE_HUNT, {"difficulty": "normal"})
+	easy.sector = 3
+	check(easy.create_enemy(easy.map.exit_id()).max_shield_layers() == 1, "Normal: Hornisse mit mehr als einer Schildschicht")
+	easy.sector = 4
+	check(easy.create_enemy(easy.map.exit_id()).max_shield_layers() == 2, "Normal: Flaggschiff ohne zwei Schildschichten")
 
 
 func test_sensors_reveal_enemy_step_by_step() -> void:

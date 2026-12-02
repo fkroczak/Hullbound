@@ -886,7 +886,7 @@ func _layout() -> void:
 	jump_button.position = map_button.position - Vector2(jump_button.size.x + 2, 0)
 	ship_button.position = jump_button.position - Vector2(ship_button.size.x + 2, 0)
 	var res_left := status_bar.position.x + status_bar.size.x + 3
-	resource_bar.size.x = clampf(ship_button.position.x - res_left - 3, 56.0, 130.0)
+	resource_bar.size.x = minf(resource_bar.content_width(), maxf(ship_button.position.x - res_left - 3, 56.0))
 	resource_bar.position = Vector2(res_left, 2)
 	crew_panel.position = Vector2(2, TOP + 2.0)
 	crew_panel.max_height = BOTTOM_PANEL_Y - 3.0 - crew_panel.position.y
@@ -949,6 +949,8 @@ func _place_crew_card() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	ship_button.enabled = _phase == "ruhe" and run.can_refit()
+	if not is_equal_approx(resource_bar.position.x, status_bar.position.x + status_bar.size.x + 3):
+		_layout()  # Statusanzeige ist gewachsen (Ausbau): Kasten daneben nachrücken, nichts überdecken
 	_update_info()
 	_place_crew_card()
 	enemy_view.show_jump = battle != null and battle.enemy_fleeing
@@ -1359,6 +1361,9 @@ func _ambient_effects(view: ShipView, delta: float) -> void:
 			var p := view.position + ship.layout.tile_center(Vector2(t))
 			effects.puff(p, Vector2.from_angle(randf() * TAU) * randf_range(8, 20), Color("#D3E6F8", 0.8), 0.5)
 	for member in ship.crew:
+		# Gegnerschiff: Löschen, Reparieren und Heilen nur, wenn man hineinsehen kann (Sensoren)
+		if view.hostile and not view.sees_inside(ship.layout.room_index_at(member.current_tile())):
+			continue
 		var pos := view.position + ship.layout.tile_center(member.tile_position())
 		match member.activity:
 			"loeschen":

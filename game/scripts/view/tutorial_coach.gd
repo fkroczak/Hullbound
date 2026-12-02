@@ -21,7 +21,7 @@ const COLOR_TITLE := Color("#FDE6BF")
 ## Prolog an Bord: nach der Planetenkarte (Bewegen, Pause, Löschen, Flicken, Luke, Heilen schon
 ## gelernt). Beim Schritt „scout“ startet ship_screen.gd den Kampf gegen den Jäger-Späher.
 const SHIP_STEPS := [
-	["aboard", "Zurück an Bord", "Alle sind an Bord. Oben links Hülle und Schilde, daneben Treibstoff und Rohstoffe. Links deine Crew: an Bord gelten dieselben Befehle wie auf dem Planeten.", true, "right"],  # i18n
+	["aboard", "Zurück an Bord", "Alle sind an Bord. Oben links Hülle und Schilde, daneben Treibstoff und Rohstoffe, darunter Luft (O2) und Ausweichchance. Links deine Crew: an Bord gelten dieselben Befehle wie auf dem Planeten.", true, "right"],  # i18n
 	["power", "Energie verteilen", "Unten links: Spalte antippen gibt +1 Energie, gedrückt halten nimmt 1 weg. Gib den Waffen Energie, der Späher ist gleich da!", false, "right"],  # i18n
 	["doors", "Türen und Schleusen", "Türen unten rechts oder direkt im Schiff antippen. Offene Schleusen saugen die Luft ab und ersticken so Feuer. Wie an der Kapsel: Crew löscht, flickt und repariert, wo sie steht.", true, "right"],  # i18n
 	["scout", "Feindkontakt!", "Ein Jäger-Späher stößt aus dem Orbit herab. Solange dieser Kasten offen ist, steht der Kampf. Deine Waffen laden unten, sobald sie Energie haben.", true, "left"],  # i18n

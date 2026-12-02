@@ -19,7 +19,7 @@ Leere Zellen (–) = Grundwert. „Schwer“ ist die Stufe ohne Abweichungen (da
 | `enemy_repair_speed` | 0.7 (−30 %) | 0.8 (−20 %) | – | – | 1.2 (+20 %) | 1.0 |
 | `front_step` | – | – | – | – | 0.12 (+20 %) | 0.1 |
 | `price_factor` | – | – | – | – | 1.25 (+25 %) | 1.0 |
-| `boss_shield_bonus` | – | – | – | – | 2 (+1 Schicht) | 0 |
+| `boss_shield_bonus` | −2 | −2 | – | – | 2 (+1 Schicht) | 0 |
 | `hunter_damage` | – | – | – | – | 2.0 (×2) | 1.0 |
 | `flee_factor` | – | – | – | – | – | 1.0 |
 | `own_record` | – | – | – | – | ja | nein |
@@ -36,7 +36,7 @@ Leere Zellen (–) = Grundwert. „Schwer“ ist die Stufe ohne Abweichungen (da
 | `enemy_repair_speed` | Faktor auf das Tempo der Gegner-Crew beim Löschen, Flicken und Reparieren. | 1.0 | Wird mit `repair_speed` 0.9 aus `enemies.json` multipliziert. |
 | `front_step` | Vorrücken der Jägerfront je Sprung (Kartenbreite 0..1). | `FRONT_STEP` = 0.1 (`run_state.gd`) | Auch Notsignal und Landung lassen die Front einen Schritt vorrücken. |
 | `price_factor` | Faktor auf Preise bei Händler (Treibstoff, Hülle, Waffen, Crew, Module, Bots) und Reparaturstation. | 1.0 | Nicht auf den Systemausbau im Schiffsausbau. Ergebnis wird gerundet. |
-| `boss_shield_bonus` | Zusätzliche Schildbalken der Bosse. 2 Balken = 1 Schicht. | 0 | Gerade Zahlen verwenden, sonst bringt der Balken keine ganze Schicht. |
+| `boss_shield_bonus` | Zusätzliche Schildbalken der Bosse. 2 Balken = 1 Schicht. Negativ hebt den eigenen `shield_bonus` eines Bosses auf (nie unter die Schilde des Schiffs). | 0 | Gerade Zahlen verwenden, sonst bringt der Balken keine ganze Schicht. Leicht/Normal −2: Die Hornisse hat dort nur 1 Schicht (Run-Protokoll: Normal-Run mit Startwaffen scheiterte an ihr, Dezember 2026). |
 | `hunter_damage` | Faktor auf den Hüllenschaden am eigenen Schiff, nur im Kampf gegen die Jäger. | 1.0 | Systemschaden, Feuer und Lecks bleiben gleich. |
 | `flee_factor` | Faktor auf die Fluchtchance normaler Gegner, gekappt auf die Obergrenze. | 1.0 | Neu, noch in keiner Stufe gesetzt. Siehe Abschnitt 3. |
 | `own_record` | Eigener Rekord dieser Stufe im Hauptmenü. | nein | Kein Einfluss auf das Spiel. |
@@ -97,7 +97,7 @@ Hülle = Schiffshülle + `hull_bonus` des Bosses + `enemy_hull`. Schildbalken = 
 | --- | --- | --- | --- | --- | --- |
 | Rotzahn (1): Hülle / Schichten | 21 / 1 | 24 / 1 | 26 / 1 | 29 / 1 | 32 / **2** |
 | Schleier (2): Hülle / Schichten | 21 / 1 | 24 / 1 | 26 / 1 | 29 / 1 | 32 / **2** |
-| Hornisse (3): Hülle / Schichten | 23 / 2 | 26 / 2 | 28 / 2 | 31 / 2 | 34 / **3** |
+| Hornisse (3): Hülle / Schichten | 23 / **1** | 26 / **1** | 28 / 2 | 31 / 2 | 34 / **3** |
 | Flaggschiff (4): Hülle / Schichten | 27 / 2 | 30 / 2 | 32 / 2 | 35 / 2 | 38 / **3** |
 
 Das Flaggschiff trägt zusätzlich einen Torpedo und füllt mit dem Faltkern ab 50 % Hülle die Schilde und dann alle 20 s erneut. Rotzahn holt ab 33 % Hülle Torpedo und Salvenlaser heraus.
