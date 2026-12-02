@@ -204,6 +204,27 @@ Weitere kleinere Punkte: Plünderer entern auf Wahnsinn fast überall schon in S
 ### So misst man es
 
 1. Wahnsinn-Runs im echten Spiel spielen. Jeder Run schreibt ein Protokoll nach `user://runlogs/run-<Zeit>.json` (die letzten 20 bleiben). Es enthält die Startauswahl samt Schwierigkeit, jeden Kampf mit Ausgang, Hülle, Treibstoff und Rohstoffe je Station sowie Ergebnis und Ursache.
-2. Die Protokolle mit `tools/runlog_report.py` auswerten (in Arbeit). Es soll die Siegquote je Schwierigkeit ausgeben.
+2. Die Protokolle mit `tools/runlog_report.py` auswerten; es gibt die Siegquote je Modus und Schwierigkeit aus. Geteilte Protokolle der Spieler landen in der Google Tabelle „Hullbound Runlogs (Antworten)“; „Logs prüfen“ holt und wertet sie aus (`.claude/skills/logs-pruefen/SKILL.md`).
 3. Worauf achten: In welchem Sektor endet der Run, und woran (Rotzahn, Flaggschiff, Jäger, Treibstoff)? Wie viele Rohstoffe hatte man vor dem Boss? Welche Startauswahl gewinnt?
 4. Faustregel zum Nachsteuern: Enden mehr als die Hälfte der Wahnsinn-Runs an Rotzahn, ist Risiko 1 ein No-win-Fall und `boss_shield_bonus` muss für Sektor 1 weg.
+
+### Erste geteilte Wahnsinn-Runs (2.12.2026): Jägerfront
+
+4 Runs (Android, 0.3.32), alle Jagd auf Wahnsinn, alle verloren, **alle durch die Jäger-Fregatte** (3× Sektor 1, 1× Sektor 2; Frachter 3×, Schlepper 1×). Die Karten wurden aus den Seeds in Godot nachgebaut und jeder Sprung mit der Lage der Front verglichen.
+
+| Run | Wie eingeholt |
+| --- | --- |
+| 1 | 2. Sprung **seitwärts** (x 0,09 → 0,09), Front schon bei 0,12 |
+| 2 | **Landung** auf einem Planeten bei x 0,22: Landen rückt die Front einen Sprung vor (0,14 → 0,26) |
+| 3 | Sektor 1 knapp geschafft (am Boss Front 0,04 dahinter), in Sektor 2 nach 4 Sprüngen eingeholt |
+| 4 | Fünf Sprünge nach rechts, aber mit kleinen Schritten; Planet bei x 0,49, Front 0,50 |
+
+Befund: Die Fregatte selbst ist nicht der Fehler, sie ist die Strafe fürs Eingeholtwerden – und die ist auf Wahnsinn sicher tödlich. Die Front ist nach 9 Sprüngen am Boss, der kürzeste Weg hat 7: **2 Sprünge Spielraum**, eine Landung kostet einen davon. Eingeholt trifft man in Sektor 1 auf 28 Hülle, 3 Waffen und doppelten Hüllenschaden; der Frachter hat 30 Hülle. Keiner der 4 Kämpfe endete mit Flucht oder Sieg (Ø −28,5 Hülle je Kampf). Bestätigt Risiko 3 oben. Ob der Spieler die Warnung „Jäger holen dich hier ein!“ auf der Karte gesehen hat, zeigen die Protokolle nicht; die Meldung „Die Jäger rücken einen Sprung vor“ beim Landen kommt erst danach.
+
+Mögliche Änderungen (**zurückgestellt**, Entscheidung Spielleiter 2.12.2026: erst mehr Runs abwarten):
+
+1. Vor dem Landen warnen, wenn die Landung die Front über das Schiff schiebt (empfohlen; ändert das Balancing nicht).
+2. Fregatte auf Wahnsinn in Sektor 1 abschwächen: `hunter_damage` 1.5 statt 2.0 oder nur 2 Waffen, damit Flucht möglich bleibt.
+3. Mehr Spielraum: `front_step` 0.11 statt 0.12 (10 statt 9 Sprünge).
+
+Noch nicht belastbar: 4 Runs, vermutlich ein Spieler, nur Wahnsinn. Nächster Schritt: Runs auf Normal und weitere Wahnsinn-Runs abwarten, dann entscheiden.
