@@ -2,7 +2,7 @@
   "id": "boss_hornisse",
   "name": "Hornisse",
   "role": "Boss Sektor 3",
-  "description": "Ein Träger der Jägerflotte. Aus seinem Hangar startet alle 30 Sekunden eine Jäger-Drohne, die eine Weile mitschießt. Ein paar Treffer in den Hangar, und es kommen keine mehr.",
+  "description": "Ein Träger der Jägerflotte. Aus seinem Hangar startet alle 30 Sekunden eine Jäger-Drohne, die eine Weile mitschießt. Der Hangar steuert die Drohnen: Ein paar Treffer dort, und alle fallen aus, bis die Crew ihn ganz repariert hat.",
   "sprite": "res://assets/ships/boss_hornisse.png",
   "tile_size": 14,
   "grid_origin": [24, 24],

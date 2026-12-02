@@ -2036,6 +2036,12 @@ func test_enemies_get_stronger_deep_in_the_universe() -> void:
 	var boss := hunt.enemy_spec(hunt.map.exit_id())
 	check(boss.ship.ends_with("boss_flaggschiff.json") and boss.weapons.has("torpedo"), "Boss in Sektor 4 ist nicht das Flaggschiff mit Torpedo")
 	check(hunt.create_enemy(hunt.map.exit_id()).max_shield_layers() == 2, "Flaggschiff ohne zwei Schildschichten")
+	# Normal: Die Hornisse verliert ihre Zusatzschicht, das Flaggschiff behält seine zwei
+	var easy := RunState.new(12, RunState.MODE_HUNT, {"difficulty": "normal"})
+	easy.sector = 3
+	check(easy.create_enemy(easy.map.exit_id()).max_shield_layers() == 1, "Normal: Hornisse mit mehr als einer Schildschicht")
+	easy.sector = 4
+	check(easy.create_enemy(easy.map.exit_id()).max_shield_layers() == 2, "Normal: Flaggschiff ohne zwei Schildschichten")
 
 
 func test_sensors_reveal_enemy_step_by_step() -> void:
@@ -3398,12 +3404,24 @@ func test_hornisse_launches_drones_until_hangar_is_hit() -> void:
 	for i in 3:
 		boss.on_hit(boss.hangar_room(), 1)
 	check(boss.hangar_down, "Hangar fällt nach 3 Treffern nicht aus")
-	var before := boss.drones.size()
+	check(boss.drones.is_empty(), "Drohnen fliegen trotz zerstörtem Hangar weiter")
+	check(battle.events.any(func(ev: Dictionary) -> bool: return ev.type == "hangar_down" and int(ev.drones) == 1), "Abgeschaltete Drohne nicht gemeldet")
+	shots = battle.projectiles.size()
 	boss.update(60.0)
-	check(boss.drones.size() <= before, "Ohne Hangar starten neue Drohnen")
+	check(boss.drones.is_empty() and battle.projectiles.size() == shots, "Ohne Hangar starten oder schießen Drohnen")
+	# Ein reparierter Balken reicht nicht: erst ganz heil gehen die Drohnen wieder los
+	var sys := boss.hangar()
+	sys.damage = 1
+	boss.update(0.1)
+	check(boss.hangar_down, "Halb reparierter Hangar startet wieder")
+	sys.damage = 0
+	boss.update(0.1)
+	check(not boss.hangar_down, "Ganz reparierter Hangar bleibt aus")
+	boss.update(12.1)
+	check(boss.drones.size() == 1, "Nach der Reparatur keine Drohne")
 	for i in 10:
 		boss.update(5.0)
-	check(boss.drones.is_empty(), "Drohnen kehren nach ihren Schüssen nicht um")
+	check(boss.drones.size() <= 2, "Mehr Drohnen als erlaubt")
 
 
 func test_each_boss_has_its_own_loot() -> void:

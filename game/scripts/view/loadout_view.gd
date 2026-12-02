@@ -407,7 +407,7 @@ static func difficulty_lines(d: Dictionary) -> Array[String]:
 	if not is_equal_approx(float(d.get("price_factor", 1.0)), 1.0):
 		lines.append(Loc.t("Preise %+d %%") % roundi((float(d.price_factor) - 1.0) * 100.0))
 	if int(d.get("boss_shield_bonus", 0)) != 0:
-		lines.append(Loc.t("Bosse: Schildschicht +%d") % ceili(int(d.boss_shield_bonus) / 2.0))
+		lines.append(Loc.t("Bosse: Schildschicht %+d") % (int(d.boss_shield_bonus) / 2))
 	if not is_equal_approx(float(d.get("hunter_damage", 1.0)), 1.0):
 		lines.append(Loc.t("Jäger: Hüllenschaden ×%s") % HudStyle.factor(float(d.hunter_damage)))
 	if int(d.get("boss_boarding_waves", 0)) != 0:
