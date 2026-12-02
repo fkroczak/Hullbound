@@ -14,7 +14,7 @@ const ENTRIES := [
 	["sensoren", "Sensoren", "mehr Energie = mehr Sicht (Gegner, Karte, Planeten)"],  # i18n
 	["teleporter", "Teleporter", "beamt Crew hinüber; mehr Energie lädt schneller"],  # i18n
 	["droiden", "Droiden-Bay", "je Balken ein Bot: Abwehr, sonst Reparatur"],  # i18n
-	["hangar", "Hangar", "startet Jäger-Drohnen; Crew repariert ihn"],  # i18n
+	["hangar", "Hangar", "steuert die Jäger-Drohnen; zerstört fallen alle aus"],  # i18n
 	["", "Erweiterung", "freier Platz für spätere Module"],  # i18n
 ]
 

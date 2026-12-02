@@ -2,6 +2,7 @@ class_name DroneSwarm
 extends Node2D
 ## Jäger-Drohnen der Hornisse als eigene Figuren: starten aus dem Hangar, schweben vor dem
 ## Trägerschiff, blitzen bei jedem Schuss und fliegen ab, wenn ihre Schüsse aufgebraucht sind.
+## Fällt der Hangar aus, verlieren sie die Steuerung: dunkel, taumelnd nach unten weg.
 ## Reine Darstellung von BossMechanic.drones; Kind der gegnerischen ShipView (deren Koordinaten).
 
 const TEXTURE := preload("res://assets/ships/jaeger_drohne.png")
@@ -12,7 +13,7 @@ const MAX_SLOTS := 3
 
 var mechanic: BossMechanic
 var view: ShipView
-## {ref (Drohne aus mechanic.drones), slot, pos, from, t, leaving, shots, flash}
+## {ref (Drohne aus mechanic.drones), slot, pos, from, t, leaving, dead, shots, flash}
 var _visuals: Array[Dictionary] = []
 var _last_shot := Vector2.INF
 var _time := 0.0
@@ -40,20 +41,23 @@ func advance(delta: float) -> void:
 			var hangar := mechanic.hangar_room()
 			var from := view.room_center(hangar) if hangar >= 0 else view.mount_point()
 			_visuals.append({"ref": d, "slot": _free_slot(), "pos": from, "from": from, "t": 0.0,
-				"leaving": false, "shots": int(d.shots), "flash": 0.0})
+				"leaving": false, "dead": false, "shots": int(d.shots), "flash": 0.0})
 	for v in _visuals:
 		v.t += delta
 		v.flash = maxf(0.0, v.flash - delta)
 		if v.leaving:
 			var k: float = clampf(v.t / LEAVE_TIME, 0.0, 1.0)
-			v.pos = v.from + Vector2(60, -70) * k * k
+			var away := Vector2(-14, 50) if v.dead else Vector2(60, -70)  # ohne Steuerung: abstürzen
+			v.pos = v.from + away * k * k
 			continue
 		if not _is_live(v.ref):
 			v.leaving = true
 			v.t = 0.0
 			v.from = v.pos
-			v.flash = FLASH_TIME  # letzter Schuss, dann ab
-			_last_shot = _muzzle(v.pos)
+			v.dead = mechanic.hangar_down
+			if not v.dead:
+				v.flash = FLASH_TIME  # letzter Schuss, dann ab
+				_last_shot = _muzzle(v.pos)
 			continue
 		if int(v.ref.shots) < v.shots:
 			v.shots = int(v.ref.shots)
@@ -76,6 +80,11 @@ func _draw() -> void:
 	for v in _visuals:
 		var p: Vector2 = (v.pos as Vector2).round()
 		var alpha: float = 1.0 - clampf(v.t / LEAVE_TIME, 0.0, 1.0) if v.leaving else 1.0
+		if v.dead:  # abgeschaltet: kein Triebwerk, dunkel, Funken
+			draw_texture(TEXTURE, p - (size / 2.0).floor(), Color(0.45, 0.45, 0.5, alpha))
+			if fmod(_time * 9.0 + v.slot, 1.0) < 0.4:
+				draw_rect(Rect2(p + Vector2(-1, -size.y / 2.0 - 1), Vector2(2, 2)), Color("#FDE6BF", alpha))
+			continue
 		# Triebwerksglühen hinten (rechts), flackernd
 		var glow := 2.0 + (1.0 if fmod(_time * 12.0 + v.slot, 1.0) < 0.5 else 0.0)
 		draw_rect(Rect2(p + Vector2(size.x / 2.0 - 2.0, -1), Vector2(glow, 2)), Color("#FAC775", 0.8 * alpha))

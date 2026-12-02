@@ -1867,14 +1867,18 @@ func _on_boss_event(e: Dictionary) -> bool:
 			var pos := enemy_view.position + (enemy_view.room_center(e.room) if e.room >= 0 else enemy_view.mount_point())
 			effects.sparkle(pos, Color("#FAC775"))
 			effects.float_text(pos + Vector2(0, -10), Loc.t("JÄGER-DROHNE"), Color("#FAC775"))
-			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar zerstören, dann kommen keine mehr"), 3.0)
+			_show_hint(Loc.t("Jäger-Drohne gestartet · Hangar zerstören schaltet alle Drohnen ab"), 3.0)
 		"drone_gone":
 			pass
 		"hangar_down":
 			var pos := enemy_view.position + enemy_view.room_center(e.room)
 			effects.explosion(pos, 2)
 			effects.float_text(pos + Vector2(0, -10), Loc.t("HANGAR ZERSTÖRT"), Color("#C0DD97"))
-			_show_hint(Loc.t("Hangar zerstört: keine neuen Drohnen, bis die Crew ihn repariert"), 3.0)
+			if int(e.get("drones", 0)) > 0:
+				_drones.advance(0.0)  # abgeschaltete Drohnen sofort abstürzen lassen
+				_show_hint(Loc.t("Hangar zerstört: alle Drohnen abgeschaltet, bis die Crew ihn ganz repariert"), 3.0)
+			else:
+				_show_hint(Loc.t("Hangar zerstört: keine Drohnen, bis die Crew ihn ganz repariert"), 3.0)
 		"hangar_up":
 			Sfx.play("alarm", -6.0)
 			var pos := enemy_view.position + enemy_view.room_center(e.room)
