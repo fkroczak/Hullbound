@@ -26,14 +26,19 @@ Neu (passt zu allem Bisherigen, nichts wird zurückgenommen):
 
 ## Arbeitsschritte
 
-- [ ] 1. Story-Fragmente (Kapitel „Der Faltkern“) in `data/story.json`, drittes End-Fragment
-- [ ] 2. Zwischensequenzen: Datenformat `data/cutscenes.json`, Ansicht `CutscenePlayer` (Letterbox, gezeichnete
+- [x] 1. Story-Fragmente (Kapitel „Der Faltkern“) in `data/story.json`, drittes End-Fragment
+- [x] 2. Zwischensequenzen: Datenformat `data/cutscenes.json`, Ansicht `CutscenePlayer` (Letterbox, gezeichnete
       Pixelszenen mit vorhandenen Sprites, Sprecher, Schreibmaschinentext, Antippen = weiter, ÜBERSPRINGEN)
-- [ ] 3. Auslöser: Start einer Jagd, Sektor 2–4, nach jedem Boss, vor dem Finale, je Ende. Einmal gesehen wird
-      gemerkt (Lexikon); Einstellung „Zwischensequenzen: neue / immer / aus“
-- [ ] 4. Faltkern-Ereignisse (Pool `faltkern`, `from_sector`): je Sektor der Jagd genau eines auf der Karte,
+- [x] 3. Auslöser: Start einer Jagd, Sektor 2–4, nach jedem Boss, vor dem Finale, je Ende. Einmal gesehen wird
+      gemerkt (Lexikon); ~~Einstellung „Zwischensequenzen: neue / immer / aus“~~ (verworfen, siehe Entscheidungen)
+- [x] 4. Faltkern-Ereignisse (Pool `faltkern`, `from_sector`): je Sektor der Jagd genau eines auf der Karte,
       bevorzugt mit noch unbekanntem Fragment
-- [ ] 5. Finale: drittes Ende mit Bedingung `requires.story` (fehlende Beweise ausgegraut mit Zähler)
-- [ ] 6. Lexikon: Zwischensequenzen aus dem Reiter GESCHICHTE erneut ansehen
-- [ ] 7. Übersetzungen (en), Tests, Rauchtests, Bildschirmfotos unter xvfb
-- [ ] 8. Doku: GDD (Story-Bogen), Entscheidungen, README, Konzept Faltantrieb (Bezug zur Stillfaltung)
+- [x] 5. Finale: drittes Ende mit Bedingung `requires.story` (fehlende Beweise ausgegraut mit Zähler)
+- [x] 6. Lexikon: Zwischensequenzen aus dem Reiter GESCHICHTE erneut ansehen
+- [x] 7. Übersetzungen (en), Tests, Rauchtests, Bildschirmfotos unter xvfb
+- [x] 8. Doku: GDD (Story-Bogen), Entscheidungen, README, Konzept Faltantrieb (Bezug zur Stillfaltung)
+
+## Stand 3.12.2026 früh
+
+Alle Schritte erledigt (Commits auf `ccr-458850f6-bhzmgw`). Was wo steht: `docs/entscheidungen-2026-12.md`,
+Abschnitt „Faltkern-Story und Zwischensequenzen“. Offene Punkte stehen dort unter **Offen**.

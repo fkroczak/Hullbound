@@ -24,6 +24,7 @@ Idee vom 1.12.2026, noch nicht umgesetzt. Ziel: Das Spiel soll nicht nur aus Kä
 - **Endlos-Modus:** Hier lohnt sich die Erkundung am meisten. Ohne Front ist die Systemebene der Kern des Modus und gibt ihm den Inhalt, der ihm laut Überarbeitung fehlt.
 - **Freischaltung:** Faltantrieb erst nach dem Sieg über das Jäger-Flaggschiff (Sektor 4) oder als seltener Fund ab Sektor 3; im Endlos-Modus z. B. ab Sektor 2. Alternativ als Freischaltung über Runs hinweg (nach erstem Sieg im Jagd-Modus von Anfang an im Endlos-Modus verfügbar).
 - **Story:** Das Ende „Kristall nach Haven Prime“ könnte den Faltantrieb für das Konkordat und damit für den Endlos-Modus freischalten.
+- **Stillfaltung (Story seit 3.12.2026):** Auf dem Kristall liegt Varens unfertige Rechnung für einen Faltsprung, bei dem keine Welt reißt (Fragment „Die Stillfaltung“). Ein eigener Faltantrieb sollte genau darauf aufbauen: Er faltet „still“, also ohne Opfer, aber unvollständig (etwa nur kurze Faltsprünge oder mit Risiko). Nach dem Ende „Die Namen der Welten“ liegt die Stillfaltung beim Rat; das wäre die passende Freischaltung für den Endlos-Modus. Die Gefalteten (Besatzungen der Jäger) könnten in der Systemebene als Begegnungen auftauchen.
 
 ## Offene Fragen
 
