@@ -118,6 +118,8 @@ var _away: AwayMission
 ## Tutorial: Energie wurde verteilt, Tür oder Schleuse geschaltet, Kampf gewonnen.
 var _tut_power := false
 var _tut_won := false
+## Zwischensequenzen (data/cutscenes.json) über allem, eigene Ebene.
+var cutscene: CutscenePlayer
 
 
 func _ready() -> void:
@@ -169,9 +171,40 @@ func _ready() -> void:
 	_on_selection_changed(null, -1)
 	_discover()
 	starfield.reseed(hash([run.seed_value, run.sector, run.current]))
+	_setup_cutscenes()
+	if run.is_hunt() and not Game.tutorial and run.sector == 1 and run.total_jumps == 0:
+		_play_cutscenes(["aufbruch"])  # neue Jagd: Aufbruch von Keth-4 (nur beim ersten Mal von selbst)
 	# Ankunft: Schiff fliegt herein, dann gilt, was am Knoten wartet
 	_phase = "warp"
 	_warp_in(_enter_node)
+
+
+# --- Zwischensequenzen ---
+
+
+func _setup_cutscenes() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 60  # über Außeneinsatz (50) und HUD
+	add_child(layer)
+	cutscene = CutscenePlayer.new()
+	cutscene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cutscene)
+	var outside := state.layout.sprite_path.get_basename() + "_aussen.png"
+	cutscene.player_ship = outside if ResourceLoader.exists(outside) else state.layout.sprite_path
+	cutscene.finished.connect(func() -> void: _layout())
+
+
+## Zwischensequenzen der Geschichte abspielen (nur in der Jagd, nicht im Prolog; jede nur beim
+## ersten Mal von selbst). Das Spiel steht, solange eine läuft.
+func _play_cutscenes(ids: Array) -> void:
+	if cutscene == null or Game.tutorial or not run.is_hunt():
+		return
+	for m in state.crew:
+		if m.is_captain():
+			cutscene.captain = m.display_name.get_slice(" ", 0)
+	ship_view.select(null)
+	weapon_panel.select(-1)
+	cutscene.play(ids)
 
 
 # --- Menü, Einstellungen, Tutorial, Lexikon ---
@@ -447,6 +480,7 @@ func _start_battle() -> void:
 	battle.flee_chance = run.enemy_flee_chance()
 	battle.flee_hull = run.enemy_flee_hull()
 	battle.enemy_may_flee = battle.flee_chance > 0.0
+	battle.enemy_hold = Game.tutorial  # Prolog: der Späher schießt erst, wenn du ein Ziel gewählt hast
 	var boss_intro := _setup_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
@@ -671,6 +705,7 @@ func _sector_jump() -> void:
 		Game.save()
 		var note := run.quest_note
 		_arrive()
+		_play_cutscenes(["sektor_%d" % run.sector])
 		var text: String = Loc.t("Sektor %d · neue Karte, die Jäger beginnen von vorn") % run.sector if run.is_hunt() else Loc.t("Sektor %d") % run.sector
 		_show_hint(text + (" · " + note if note != "" else ""), 4.0))
 
@@ -711,6 +746,8 @@ func _warp_in(done: Callable) -> void:
 func _music_situation() -> String:
 	if _phase == "ende":
 		return "ende"
+	if cutscene and cutscene.visible:
+		return "ereignis"
 	if _phase == "kampf":
 		return "jaeger" if run.hunter_battle else "piraten"
 	if shop_panel.visible or (dialog.visible and str(run.dialog.get("scene", "")) == "station"):
@@ -962,11 +999,13 @@ func _process(delta: float) -> void:
 	_update_sound_loops()
 	Music.situation(_music_situation())
 	if legend.visible or is_paused() or dialog.visible or map_view.visible or _phase == "ende" or _away != null \
-			or settings_panel.visible or ship_panel.visible or shop_panel.visible or coach.wants_pause():
+			or (cutscene and cutscene.visible) or settings_panel.visible or ship_panel.visible or shop_panel.visible or coach.wants_pause():
 		return  # Spiel steht, Befehle gehen trotzdem
 	run.run_log.play_time += delta
 	delta *= Settings.speed()
 	if battle:
+		if battle.enemy_hold and (battle.player_has_target() or not coach.current_id() in ["scout", "target"]):
+			battle.enemy_hold = false
 		battle.update(delta)
 		for e in battle.take_events():
 			_on_battle_event(e)
@@ -1627,6 +1666,8 @@ func _show_run_over() -> void:
 	Sfx.play("run_complete" if run.result == "geschafft" else "defeat", 0.0, 1.0, 0.0)
 	if run.result == "geschafft":
 		text = _ending_text()
+		if run.ending != "":
+			_play_cutscenes(["ende_" + run.ending])
 	else:
 		text = Loc.t("Schiff verloren") if state.is_destroyed() else Loc.t("Die ganze Crew ist tot")
 		text += "\n" + Loc.t("Sektor %d, %d Sprünge insgesamt") % [run.sector, run.total_jumps]
@@ -1800,7 +1841,7 @@ func _update_info() -> void:
 				info.text += ": " + SystemInfo.describe(system)
 			elif system == "" and state.layout.rooms[room].size == Vector2i(2, 2):
 				info.text += ": " + SystemInfo.describe("")
-		elif _phase == "kampf":
+		elif _phase == "kampf" and battle != null:  # nach dem Sieg kurz ohne Kampf (etwa während einer Zwischensequenz)
 			info.text = Loc.t("Gegnerraum: alle Waffen zielen · Waffenkarte: einzeln") if not battle.player_has_target() else Loc.t("Energie: antippen +1, halten −1 · ? = Symbole")
 		elif _phase == "ruhe":
 			var left := run.ship_damage_count()
@@ -1882,6 +1923,10 @@ func _boss_defeated() -> void:
 	var story := str(run.boss_def().get("story", ""))
 	if story != "" and Codex.discover(Codex.KIND_STORY, story):
 		_show_hint(Loc.t("Neu im Lexikon: ") + Loc.t(str(Codex.story(story).get("title", ""))), 4.0)
+	var scenes := ["boss_" + str(run.boss_def().get("id", ""))]
+	if not run.dialog.is_empty() and run.events.get_event(str(run._ctx.get("id", ""))).get("pool", "") == "finale":
+		scenes.append("finale")  # Haven Prime: vor der Entscheidung
+	_play_cutscenes(scenes)
 
 
 ## Text am Run-Ende nach dem Finale (je Ende) bzw. ohne Finale.
@@ -1893,6 +1938,9 @@ func _ending_text() -> String:
 		"zerstoert":
 			Codex.discover(Codex.KIND_STORY, "ende_zerstoert")
 			return Loc.t("Ende: Niemandes Kern\nDer Kristall ist zerstört. Kein Faltkern wird nachgebaut.")
+		"anklage":
+			Codex.discover(Codex.KIND_STORY, "ende_anklage")
+			return Loc.t("Ende: Die Namen der Welten\nHal-Imre steht vor dem Rat. Die Gefalteten dürfen gehen.")
 	return Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
 
 

@@ -49,6 +49,13 @@ func _ready() -> void:
 	_loadout.started.connect(_on_loadout_started)
 	for overlay: Control in [_codex, _loadout, _settings]:
 		add_child(overlay)
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	add_child(layer)
+	var player := CutscenePlayer.new()
+	player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(player)
+	_codex.cutscene_requested.connect(func(id: String) -> void: player.play([id], true))
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	Music.situation("titel")

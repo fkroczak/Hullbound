@@ -3,6 +3,9 @@ extends Control
 ## Ereignis-Dialog (GDD, Mockup hud_ereignis_pixel.png): links eine kleine Szene, rechts Titel und
 ## Text, darunter die Optionen als große Touch-Flächen. Ansehens-Optionen sind blau, nicht
 ## bezahlbare grau. Zeigt jedes Dictionary {title, text, scene, choices: [{text, enabled, special}]}.
+## Gespräche (`talk`: [{who, line, own}]) stehen unter dem Text wie ein Interview: links der
+## Sprecher, daneben seine Zeile mit hängendem Einzug; eigene Zeilen (Captain) grün, die
+## Gegenseite orange.
 
 signal chosen(index: int)
 
@@ -28,6 +31,14 @@ const COLOR_CHOICE_EDGE := Color("#363E58")
 const COLOR_SPECIAL := Color("#85B7EB")
 const COLOR_OFF := Color("#5A6370")
 const COLOR_ART_BG := Color("#0A0B16")
+const COLOR_WHO_OTHER := Color("#EF9F27")
+const COLOR_WHO_OWN := Color("#5DCAA5")
+const COLOR_LINE_OWN := Color("#E6EAF0")
+## Abstand zwischen Text und Gespräch bzw. zwischen zwei Gesprächszeilen.
+const TALK_GAP := 4.0
+const TALK_LINE_GAP := 2.0
+## Sprecherspalte höchstens so breit (Anteil der Textbreite), längere Namen werden gekürzt.
+const WHO_MAX := 0.32
 
 var data: Dictionary = {}
 var _lock := 0.0
@@ -74,7 +85,7 @@ func _panel_rect() -> Rect2:
 	var width := minf(size.x - 24.0, 380.0)
 	var font := ThemeDB.fallback_font
 	var text_w := width - _art_size().x - PAD * 3.0
-	var text_h := font.get_multiline_string_size(data.get("text", ""), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE).y
+	var text_h := _body_height(text_w)
 	var top_h := maxf(ART, LINE + 4.0 + text_h)
 	var count: int = data.get("choices", []).size()
 	var room := size.y - 20.0 - (PAD + top_h + PAD + PAD) + CHOICE_GAP
@@ -102,8 +113,7 @@ func _draw() -> void:
 	var tx := art.end.x + PAD
 	var text_w := panel.end.x - PAD - tx
 	draw_string(font, Vector2(tx, panel.position.y + PAD + 8.0), Loc.t(data.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE + 1, COLOR_TITLE)
-	draw_multiline_string(font, Vector2(tx, panel.position.y + PAD + LINE + 12.0), Loc.t(data.get("text", "")),
-		HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE, -1, COLOR_TEXT)
+	_draw_body(Vector2(tx, panel.position.y + PAD + LINE + 12.0), text_w)
 	_choice_rects.clear()
 	var choices: Array = data.get("choices", [])
 	var y := panel.end.y - PAD - choices.size() * (_choice_h + CHOICE_GAP) + CHOICE_GAP
@@ -120,6 +130,59 @@ func _draw() -> void:
 		draw_rect(rect.grow(-0.5), edge, false, 1.0)
 		draw_string(font, rect.position + Vector2(6, roundf(_choice_h / 2.0 + 3.0)), "%d. %s" % [i + 1, Loc.t(c.text)], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10.0, FONT_SIZE, color)
 		y += _choice_h + CHOICE_GAP
+
+
+func _text() -> String:
+	return Loc.t(data.get("text", ""))
+
+
+func _talk() -> Array:
+	return data.get("talk", [])
+
+
+## Breite der Sprecherspalte: der längste Name, höchstens WHO_MAX der Textbreite.
+func _who_width(text_w: float) -> float:
+	var font := ThemeDB.fallback_font
+	var w := 0.0
+	for t: Dictionary in _talk():
+		w = maxf(w, font.get_string_size(str(t.who) + ":", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	return minf(ceilf(w) + 4.0, floorf(text_w * WHO_MAX))
+
+
+## Höhe von Text und Gespräch zusammen.
+func _body_height(text_w: float) -> float:
+	var font := ThemeDB.fallback_font
+	var h := 0.0
+	if _text() != "":
+		h = font.get_multiline_string_size(_text(), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE).y
+	var who_w := _who_width(text_w)
+	for i in _talk().size():
+		var t: Dictionary = _talk()[i]
+		if h > 0.0:
+			h += TALK_GAP if i == 0 else TALK_LINE_GAP
+		h += font.get_multiline_string_size(str(t.line), HORIZONTAL_ALIGNMENT_LEFT, text_w - who_w, FONT_SIZE).y
+	return h
+
+
+## Text, darunter das Gespräch als Interview (Sprecher links, Zeile mit hängendem Einzug).
+func _draw_body(pos: Vector2, text_w: float) -> void:
+	var font := ThemeDB.fallback_font
+	var y := pos.y
+	if _text() != "":
+		draw_multiline_string(font, pos, _text(), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE, -1, COLOR_TEXT)
+		y += font.get_multiline_string_size(_text(), HORIZONTAL_ALIGNMENT_LEFT, text_w, FONT_SIZE).y
+	var who_w := _who_width(text_w)
+	var first := true
+	for t: Dictionary in _talk():
+		if y > pos.y:
+			y += TALK_GAP if first else TALK_LINE_GAP
+		first = false
+		var own := bool(t.get("own", false))
+		draw_string(font, Vector2(pos.x, y), str(t.who) + ":", HORIZONTAL_ALIGNMENT_LEFT, who_w - 3.0, FONT_SIZE,
+			COLOR_WHO_OWN if own else COLOR_WHO_OTHER)
+		draw_multiline_string(font, Vector2(pos.x + who_w, y), str(t.line), HORIZONTAL_ALIGNMENT_LEFT, text_w - who_w,
+			FONT_SIZE, -1, COLOR_LINE_OWN if own else COLOR_TEXT)
+		y += font.get_multiline_string_size(str(t.line), HORIZONTAL_ALIGNMENT_LEFT, text_w - who_w, FONT_SIZE).y
 
 
 func _art_size() -> Vector2:

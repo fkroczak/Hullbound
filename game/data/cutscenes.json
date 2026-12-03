@@ -1,0 +1,123 @@
+{
+  "_doc": "Zwischensequenzen (CutscenePlayer). Jede läuft von selbst nur beim ersten Mal (gemerkt im Lexikon, Art cutscenes), danach über das Lexikon (Reiter GESCHICHTE, Knopf beim verknüpften Fragment story). title: Überschrift oben links. shots: Bilder nacheinander; art: gezeichnete Szene (CutscenePlayer.ART), params je Szene (ship: Schiffs-ID für wrack/flaggschiff, bruch: Kristall zerbricht, color: Funkfarbe). lines: [Sprecher, Text]; Sprecher leer = Erzähler, @du = eigener Captain. Antippen: Text ganz zeigen, dann nächste Zeile, nach der letzten das nächste Bild. Auslöser in ship_screen.gd: aufbruch (neue Jagd), sektor_2..4 (Sektorsprung), boss_<id> (Sieg über den Boss), finale (vor der Entscheidung), ende_<ende> (nach der Entscheidung).",
+  "cutscenes": [
+    {"id": "aufbruch", "title": "Kurs auf Haven Prime", "story": "kristall", "shots": [
+      {"art": "planet_abflug", "lines": [
+        ["", "Keth-4 fällt hinter euch zurück. Im Orbit hängt noch die Sprungspur des Spähers."]
+      ]},
+      {"art": "kristall", "lines": [
+        ["@du", "Er pulsiert. Wie ein Herz, das aus dem Takt geraten ist."],
+        ["", "Vier Sektoren bis Haven Prime. Ssael Varen hat gesagt: Niemand darf ihn allein besitzen."]
+      ]},
+      {"art": "jaeger", "lines": [
+        ["", "Hinter euch erwacht die Jägerflotte. Ihre Schiffe springen nicht durch den Raum. Sie falten ihn."],
+        ["Jägerflotte", "Der Kern hat Vorrang vor allem anderen."]
+      ]},
+      {"art": "sprung", "lines": [
+        ["@du", "Kurs auf Haven Prime. Sprung!"]
+      ]}
+    ]},
+    {"id": "sektor_2", "title": "Sektor 2 · Echos", "story": "sektor2", "shots": [
+      {"art": "echos", "lines": [
+        ["", "Hinter den Sprungspuren der Jäger flackert der Raum."],
+        ["Sensoren", "Doppelte Signatur. Derselbe Stern, zweimal. Der zweite verblasst."],
+        ["@du", "Das hat Varen gemessen. Eine Welt, die für einen Augenblick neben unserer lag."]
+      ]},
+      {"art": "faltung", "lines": [
+        ["", "Zwei Welten liegen übereinander, nur für einen Herzschlag. Dann reißt die Naht, und eine ist fort."],
+        ["", "Zweihundertzwölf Mal, hat Ssael Varen gezählt. Und die Flotte springt weiter."]
+      ]}
+    ]},
+    {"id": "sektor_3", "title": "Sektor 3 · Die Namen", "story": "sektor3", "shots": [
+      {"art": "kristall", "lines": [
+        ["", "Eine zweite Schicht des Kristalls öffnet sich: Listen, Stempel, Unterschriften."],
+        ["@du", "Reaktorteile, Kristallgitter, Kühlmittel. Geliefert von einer Werft des Konkordats. An die Jägerflotte."]
+      ]},
+      {"art": "funk", "params": {"color": "#FAC775"}, "lines": [
+        ["Werftkommission", "Lieferung nach Plan. Der Kristall hat Vorrang. Unbeschädigt."],
+        ["@du", "Haven Prime baut die Flotte, die uns jagt."]
+      ]}
+    ]},
+    {"id": "sektor_4", "title": "Sektor 4 · Haven Prime", "story": "sektor4", "shots": [
+      {"art": "station", "lines": [
+        ["", "Haven Prime. Die Station des Konkordats, Sitz aller Stimmen."],
+        ["Haven Prime", "Willkommen, Reisende. Alle Spezies sind hier zu Hause."]
+      ]},
+      {"art": "tor", "lines": [
+        ["", "Vor dem Sprungtor wartet das Flaggschiff der Jägerflotte. Sein Faltkern läuft."],
+        ["Flaggschiff", "Ihr tragt, was uns gehört."]
+      ]}
+    ]},
+    {"id": "boss_rotzahn", "title": "Rotzahn", "story": "boss_rotzahn", "shots": [
+      {"art": "wrack", "params": {"ship": "boss_rotzahn"}, "lines": [
+        ["", "Rotzahns Kanonenboot bricht auseinander."],
+        ["Rotzahn", "Ein Kopfgeld von Haven Prime, Kleine. Ihr seid mehr wert, als ihr glaubt."],
+        ["", "Im Wrack treibt der Vertrag: ausgestellt auf eine Adresse in Haven Prime."]
+      ]}
+    ]},
+    {"id": "boss_schleier", "title": "Schleier", "story": "boss_schleier", "shots": [
+      {"art": "wrack", "params": {"ship": "boss_schleier"}, "lines": [
+        ["", "Die Tarnung des Schleiers flackert ein letztes Mal und erlischt."],
+        ["", "Im Laderaum: Faltkern-Bauteile, sauber verpackt. Auf jeder Kiste der Stempel des Konkordats."],
+        ["@du", "Sie schmuggeln nicht für die Jäger. Sie beliefern sie."]
+      ]}
+    ]},
+    {"id": "boss_hornisse", "title": "Hornisse", "story": "boss_hornisse", "shots": [
+      {"art": "wrack", "params": {"ship": "boss_hornisse"}, "lines": [
+        ["", "Die letzten Drohnen der Hornisse treiben antriebslos davon."],
+        ["Datenspeicher", "Befehl der Kommission: Kristall unbeschädigt bergen. Besatzung entbehrlich."],
+        ["@du", "Sie wollen ihn nicht zerstören. Sie wollen ihn haben."]
+      ]}
+    ]},
+    {"id": "boss_flaggschiff", "title": "Das Flaggschiff", "story": "boss_flaggschiff", "shots": [
+      {"art": "flaggschiff_fall", "params": {"ship": "boss_flaggschiff"}, "lines": [
+        ["Flaggschiff", "Zweihundertzwölf Welten. Wir waren auf ihnen zu Hause."],
+        ["Flaggschiff", "Der Kristall ist alles, was von ihnen bleibt. Er gehört uns."],
+        ["", "Dann schweigt der Faltkern. Auf dem Wrack hängt eine Plakette: gebaut auf der Werft des Konkordats."]
+      ]}
+    ]},
+    {"id": "finale", "title": "Haven Prime", "story": "konkordat", "shots": [
+      {"art": "station", "lines": [
+        ["", "Das Sprungtor ist frei. Haven Prime ruft euch auf allen Frequenzen."]
+      ]},
+      {"art": "saal", "lines": [
+        ["", "Der große Saal. Menschen, Veyari, Kith'ra, Ormok, Petrani und Androiden, alle sind gekommen."],
+        ["Rat", "Ihr bringt den Kristall von Ssael Varen. Sprecht."]
+      ]},
+      {"art": "kristall", "lines": [
+        ["", "Der Kristall pulsiert schneller als je zuvor. Was jetzt geschieht, entscheidet ihr."]
+      ]}
+    ]},
+    {"id": "ende_konkordat", "title": "Ende: Alle Stimmen", "story": "ende_konkordat", "shots": [
+      {"art": "saal", "lines": [
+        ["", "Der Kristall wird vor allen Spezies geöffnet."],
+        ["Rat", "Lest die Namen vor. Alle."]
+      ]},
+      {"art": "station", "lines": [
+        ["", "Der Faltkern gehört jetzt niemandem allein. Und jeder weiß, was er kostet."]
+      ]}
+    ]},
+    {"id": "ende_zerstoert", "title": "Ende: Niemandes Kern", "story": "ende_zerstoert", "shots": [
+      {"art": "kristall", "params": {"bruch": true}, "lines": [
+        ["", "Ein Schlag mit dem Werkzeug. Ein letztes Flackern."]
+      ]},
+      {"art": "station", "lines": [
+        ["", "Haven Prime schweigt. Kein Name wird genannt, kein Kern wird nachgebaut."],
+        ["", "Manche Welten bleiben ungefaltet. Andere bleiben vergessen."]
+      ]}
+    ]},
+    {"id": "ende_anklage", "title": "Ende: Die Namen der Welten", "story": "ende_anklage", "shots": [
+      {"art": "saal", "lines": [
+        ["@du", "Direktor Hal-Imre. Der Rat sollte sich diese Aufnahme anhören."],
+        ["Hal-Imre", "Das ist aus dem Zusammenhang gerissen. Die Stillfaltung hätte alles gerechtfertigt."],
+        ["Rat", "Lest die Namen der Welten vor. Jede einzelne."]
+      ]},
+      {"art": "jaeger", "params": {"ruhe": true}, "lines": [
+        ["", "Vor dem Sprungtor schalten die Jägerschiffe ihre Faltkerne ab, eines nach dem anderen."]
+      ]},
+      {"art": "gefalteter", "lines": [
+        ["Gefalteter", "Ihr habt unsere Welten beim Namen genannt. Jetzt können wir gehen."]
+      ]}
+    ]}
+  ]
+}

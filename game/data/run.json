@@ -8,5 +8,6 @@
   "shop": {"fuel_price": 3, "hull_amount": 5, "hull_price": 8, "hull_for_fuel": 3},
   "repair_station": {"price_per_hull": 1, "price_per_system": 2, "patch_amount": 5, "patch_price": 5, "hull_per_fuel": 4},
   "guild_discount": 0.25,
-  "bad_reputation_markup": 0.15
+  "bad_reputation_markup": 0.15,
+  "encounters": {"_doc": "Begegnungen bei Ankunft (RunState._place_encounters): empty_chance je leerem System für ein fremdes Schiff (Pool begegnung), battle_chance je Kampfknoten (ohne Elite) für einen Funkspruch mit Verhandlung vor dem Kampf (Pool verhandlung), sector_chance bei Ankunft in einem neuen Sektor für ein fremdes Schiff am Startpunkt.", "empty_chance": 0.7, "battle_chance": 0.35, "sector_chance": 0.5}
 }

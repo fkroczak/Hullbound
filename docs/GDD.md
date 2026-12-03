@@ -300,7 +300,7 @@ Jeder Sektor der Jagd hat einen eigenen Boss mit eigenem Kniff (`boss.list` in `
 
 **Beute je Boss:** Rotzahn bringt eine Brandkanone, Schleier die Ausweichdüsen (Perk, aus seiner Tarntechnik), Hornisse eine Droiden-Bay, das Flaggschiff repariert die Hülle vor dem Finale; dazu jeweils eigene Rohstoff- und Treibstoffspannen (`reward`, `bonus` im Bosseintrag). Was schon an Bord ist, wird zu Rohstoffen.
 
-**Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit zwei Enden (Kristall dem Konkordat übergeben oder zerstören), siehe Story-Bogen. Erst die Wahl beendet den Run.
+**Finale (Jagd):** Nach dem Flaggschiff öffnet sich der Dialog „Haven Prime“ mit drei Enden (Kristall dem Konkordat übergeben, zerstören oder, mit genug Beweisen, Hal-Imre vor dem Rat stellen), siehe Story-Bogen. Erst die Wahl beendet den Run.
 
 **Endlos-Modus:** keine Bosse (Entscheidung Spielleiter, 1.12.2026). Stattdessen zwischendurch **Elite-Gegner**: je Sektor 2 markierte Kampfknoten (alle 3 Sektoren einer mehr, höchstens 4) mit stärkerem Gegner (Stufe +4, Hülle +6 plus 1 je Sektor, +1 Schildschicht) und besserer Beute (Rohstoffe ×1,6, +1 Treibstoff). Am Ausgang ist der Sektor wie bisher geschafft, weiter mit eigenem Sprung.
 
@@ -334,14 +334,30 @@ Die Geschichte wird in Fragmenten erzählt, die im Lexikon (Reiter GESCHICHTE) �
 
 **Rolle der Bosse:** Jeder Boss trägt ein Stück der Verschwörung (Dialog vor dem Kampf, Fragment nach dem Sieg). Die Bosse selbst sind im Abschnitt „Eigene Bosse“ beschrieben (Phasen, Tarnung, Drohnen, Faltkern-Phase).
 
-**Zwei Enden im Finale** (nach dem Sieg über das Flaggschiff, an Haven Prime):
+**Der Faltkern (Story-Erweiterung, Dez. 2026):** Eigene Ereignisse (Pool `faltkern`, je Sektor der Jagd genau eines auf der Karte) erzählen, was hinter dem Antrieb steckt:
+
+| Ereignis | ab Sektor | Fragment | Enthüllung |
+| --- | --- | --- | --- |
+| Eine Stimme im Rauschen | 1 | „Die Stimme im Rauschen“ | Funkspruch aus Orrem, einer Welt, die gerade gefaltet wird |
+| Der doppelte Stern | 2 | „Metall aus einer anderen Welt“ | Trümmer aus einer gefalteten Welt verschwinden mit ihr |
+| Ein Wrack ohne Herkunft | 2 | „Die Gefalteten“ | Die Besatzungen der Jäger sind Überlebende gefalteter Welten, an den Kern gebunden. Darum klingt die Flotte „weder wie ein Mensch noch wie eine Maschine“, darum „Ihr tragt, was uns gehört“: Varens Messung ist das einzige Zeugnis ihrer Welten |
+| Der Funk der Jäger | 3 | „Die Stillfaltung“ | Auf dem Kristall liegt Varens unfertige Rechnung für einen Faltsprung ohne Opfer. Ohne sie ist der Kern unverkäuflich, darum „unbeschädigt bergen“ |
+| Die versteckte Forscherin | 3 | „Iyen Thal“ (+ Stillfaltung) | Varens Kollegin; kann als Veyari an Bord kommen |
+| Ein Angebot über Funk | 3 | „Direktor Hal-Imre“, „Die Aufnahme“ | Hal-Imre (Werftkommission) bietet Rohstoffe für die Position. Wer heimlich aufzeichnet (Risiko: Kampf; Androide sicher), hat einen Beweis |
+
+Bevorzugt kommt ein Ereignis, das noch ein unbekanntes Fragment freischalten kann; so sieht man über mehrere Runs alle.
+
+**Drei Enden im Finale** (nach dem Sieg über das Flaggschiff, an Haven Prime):
 
 - **Alle Stimmen:** Den Kristall dem Konkordat übergeben. Die Namen werden öffentlich, der Faltkern gehört niemandem allein. Varens Wunsch.
 - **Niemandes Kern:** Den Kristall zerstören. Keine Namen, kein Nachbau, aber auch keine Wahrheit.
+- **Die Namen der Welten:** Hal-Imre vor dem Rat stellen. Nur mit drei Beweisen im Lexikon (Logbuch Varen 1, Die Gefalteten, Die Aufnahme, über Runs hinweg gesammelt); sonst ausgegraut mit „Beweise: x von 3“. Die 212 Welten werden benannt, die Jägerschiffe schalten ihre Faltkerne ab.
 
-Beide Enden schalten ihr Fragment frei; welches „richtig“ ist, bleibt offen. Spätere Ideen: ein drittes Ende für Spieler, die alle Logbücher und Boss-Fragmente kennen (Hal-Imre stellen), und kurze Funksprüche der Jägerfront je Sektor als Ereignisse.
+Alle Enden schalten ihr Fragment frei; zwischen den ersten beiden bleibt offen, welches „richtig“ ist. Das dritte ist der Lohn fürs Sammeln.
 
-**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss-Fragmente kommen mit dem Sieg über den Boss (`story` im Bosseintrag), End-Fragmente mit dem gewählten Ende.
+**Zwischensequenzen:** Kurze Bildfolgen mit Letterbox, gezeichnet aus vorhandenen Sprites (Kristall, Schiffe, Station, Saal, Faltung), mit Sprecher und Schreibmaschinentext: Aufbruch, Sektor 2–4, nach jedem Boss, vor dem Finale und je Ende (`data/cutscenes.json`, `CutscenePlayer`). Jede läuft von selbst nur beim ersten Mal; antippen = weiter, ÜBERSPRINGEN beendet sie. Im Lexikon (GESCHICHTE) zeigt das zugehörige Fragment SZENE ANSEHEN.
+
+**Technik:** `Codex.discover(Codex.KIND_STORY, id)` schaltet ein Fragment frei; Fragmente mit `sector` kommen beim Erreichen des Sektors in der Jagd. Boss-Fragmente kommen mit dem Sieg über den Boss (`story` im Bosseintrag), End-Fragmente mit dem gewählten Ende, Faltkern-Fragmente über den Effekt `story` (eine ID oder Liste) der Ereignisse. Bedingung `requires.story` macht eine Option von bekannten Fragmenten abhängig.
 
 ## Planeten erkunden
 

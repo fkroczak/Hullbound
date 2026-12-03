@@ -30,6 +30,9 @@ func _process(_delta: float) -> bool:
 	if screen._auto_paused:
 		screen._auto_paused = false
 		screen._apply_pause()
+	if screen.cutscene and screen.cutscene.visible:
+		print("Zwischensequenz übersprungen")
+		screen.cutscene.skip()
 	if screen.dialog.visible and screen._phase != "ende":
 		print("Dialog: ", screen.run.dialog.get("title", ""), " · Optionen ", screen.run.dialog.get("choices", []).size())
 		screen._on_choice(0)

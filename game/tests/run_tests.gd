@@ -3510,16 +3510,106 @@ func test_flagship_folds_at_half_hull() -> void:
 	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and not ev.first), "Keine weitere Faltung nach 20 s")
 
 
-func test_finale_has_two_endings() -> void:
-	for pick in 2:
+func test_finale_has_three_endings() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	var evidence := ["logbuch_flucht", "die_gefalteten", "hal_imre_aufnahme"]
+	for sid in evidence:
+		Codex._known[Codex.KIND_STORY].erase(sid)
+	Codex._known[Codex.KIND_STORY]["logbuch_flucht"] = true
+	for pick in 3:
 		var run := RunState.new(8)
 		run.sector = RunState.HUNT_SECTORS
 		run.current = run.map.boss_id()
 		run.finish_battle("sieg")
-		check(run.dialog.choices.size() == 2, "Finale ohne zwei Enden")
+		check(run.dialog.choices.size() == 3, "Finale ohne drei Enden")
+		if pick == 2:
+			check(not run.dialog.choices[2].enabled and "1 von 3" in run.dialog.choices[2].text,
+				"Drittes Ende ohne Beweise nicht ausgegraut: %s" % run.dialog.choices[2].text)
+			check(not run.choose(2), "Ausgegrautes Ende wählbar")
+			for sid in evidence:
+				Codex._known[Codex.KIND_STORY][sid] = true
+			run = RunState.new(8)
+			run.sector = RunState.HUNT_SECTORS
+			run.current = run.map.boss_id()
+			run.finish_battle("sieg")
+			check(run.dialog.choices[2].enabled, "Drittes Ende mit allen Beweisen ausgegraut")
 		run.choose(pick)
-		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert"][pick], "Ende %d nicht gesetzt" % pick)
+		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert", "anklage"][pick], "Ende %d nicht gesetzt" % pick)
 		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
+		check(Cutscenes.exists("ende_" + run.ending), "Zwischensequenz zum Ende %s fehlt" % run.ending)
+	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
+
+
+## Jede Jagd-Sektorkarte hat genau ein Faltkern-Ereignis auf einem Ereignisknoten, passend zum Sektor;
+## im Endlosmodus keines.
+func test_faltkern_event_in_every_hunt_sector() -> void:
+	for seed_value in [3, 17, 99]:
+		for sector in range(1, RunState.HUNT_SECTORS + 1):
+			var run := RunState.new(seed_value)
+			run.sector = sector
+			run._setup_sector()
+			var found: Array[String] = []
+			for nid: int in run.node_events:
+				var e := run.events.get_event(run.node_events[nid])
+				if e.get("pool", "") == "faltkern":
+					found.append(e.id)
+					check(run.map.node(nid).type == "ereignis", "Faltkern-Ereignis nicht auf Ereignisknoten")
+					check(int(e.get("from_sector", 1)) <= sector, "%s zu früh in Sektor %d" % [e.id, sector])
+			check(found.size() == 1, "Sektor %d: %d Faltkern-Ereignisse" % [sector, found.size()])
+	var endless := RunState.new(3, RunState.MODE_ENDLESS)
+	for nid: int in endless.node_events:
+		check(endless.events.get_event(endless.node_events[nid]).get("pool", "") != "faltkern", "Faltkern-Ereignis im Endlosmodus")
+
+
+## Bevorzugt Ereignisse mit noch unbekanntem Fragment; sind alle bekannt, kommt trotzdem eines.
+func test_faltkern_prefers_unknown_fragments() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	var run := RunState.new(5)
+	for id in run.events.ids_in_pool("faltkern"):
+		for sid in run.events.story_reveals(id):
+			Codex._known[Codex.KIND_STORY][sid] = true
+	Codex._known[Codex.KIND_STORY].erase("hal_imre_aufnahme")
+	var rng := RandomNumberGenerator.new()
+	for i in 20:
+		rng.seed = i
+		check(run.pick_faltkern(4, rng) == "f_hal_imre", "Unbekanntes Fragment nicht bevorzugt")
+	Codex._known[Codex.KIND_STORY]["hal_imre_aufnahme"] = true
+	check(run.pick_faltkern(1, rng) == "f_echo_stimme", "Sektor 1 ohne Faltkern-Ereignis, wenn alles bekannt ist")
+	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
+
+
+## Effekt story als Liste, crew_add mit festem Namen (Iyen Thal).
+func test_story_list_and_named_recruit() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	Codex._known[Codex.KIND_STORY].erase("varen_kollegin")
+	Codex._known[Codex.KIND_STORY].erase("stillfaltung")
+	var run := RunState.new(4)
+	while run.ship.crew.size() >= RunState.MAX_CREW:
+		run.ship.crew.pop_back()
+	var parts: Array = run._apply({"story": ["varen_kollegin", "stillfaltung"], "crew_add": 1, "species": "veyari", "name": "Iyen Thal"})
+	check(Codex.is_known(Codex.KIND_STORY, "varen_kollegin") and Codex.is_known(Codex.KIND_STORY, "stillfaltung"), "Fragment-Liste nicht freigeschaltet")
+	check(run.ship.crew.any(func(m: CrewMember) -> bool: return m.display_name == "Iyen Thal" and m.species == "veyari"), "Iyen Thal nicht an Bord")
+	check(parts.size() >= 3, "Meldungen fehlen: %s" % str(parts))
+	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
+
+
+## Zwischensequenzen: gültiges Format, bekannte Szenen, je Boss und Ende eine, Gesehen-Merker.
+func test_cutscenes_are_valid() -> void:
+	var errors := Cutscenes.validate()
+	check(errors.is_empty(), "Zwischensequenzen: %s" % ", ".join(errors))
+	for id in ["aufbruch", "sektor_2", "sektor_3", "sektor_4", "finale", "boss_rotzahn", "boss_schleier", "boss_hornisse", "boss_flaggschiff"]:
+		check(Cutscenes.exists(id), "Zwischensequenz %s fehlt" % id)
+	var saved: Dictionary = Codex._known.get(Codex.KIND_CUTSCENE, {}).duplicate()
+	Codex._known[Codex.KIND_CUTSCENE].erase("sektor_2")
+	check(Cutscenes.is_new("sektor_2") and Cutscenes.for_story("sektor2") == "", "Ungesehene Szene nicht neu oder im Lexikon")
+	Codex._known[Codex.KIND_CUTSCENE]["sektor_2"] = true
+	check(not Cutscenes.is_new("sektor_2") and Cutscenes.for_story("sektor2") == "sektor_2", "Gesehene Szene nicht gemerkt")
+	check(not Cutscenes.is_new("gibt_es_nicht"), "Unbekannte Szene gilt als neu")
+	Codex._known[Codex.KIND_CUTSCENE] = saved
+	Codex.save()
 
 
 
@@ -3533,8 +3623,15 @@ func test_codex_story_list_pages_instead_of_shrinking() -> void:
 	check(per_page < count and per_page >= 10, "Story-Liste blättert nicht oder zeigt zu wenig: %d" % per_page)
 	check(per_page * HudStyle.CODEX_MIN_ITEM_H + HudStyle.CODEX_ARROW_H <= room, "Seite plus Pfeile passt nicht")
 	check(HudStyle.codex_page_size(room, 5) == 5, "Kurze Liste blättert unnötig")
-	check(HudStyle.codex_scroll(0, 1, room, count) == count - per_page, "Blättern landet nicht auf der letzten Seite")
-	check(HudStyle.codex_scroll(count - per_page, -1, room, count) == 0, "Zurückblättern landet nicht am Anfang")
+	check(HudStyle.codex_scroll(0, 1, room, count) == mini(per_page, count - per_page), "Blättern springt nicht um eine Seite")
+	var last := 0
+	for i in 5:
+		last = HudStyle.codex_scroll(last, 1, room, count)
+	check(last == count - per_page, "Blättern landet nicht auf der letzten Seite")
+	var back := last
+	for i in 5:
+		back = HudStyle.codex_scroll(back, -1, room, count)
+	check(back == 0, "Zurückblättern landet nicht am Anfang")
 	check(HudStyle.codex_page_size(216.0 - 42.0 - 4.0, count) >= 8, "Auf 4:3 zu wenige Einträge je Seite")
 
 
@@ -3702,8 +3799,8 @@ func test_event_ships_show_exterior() -> void:
 	var with_ship := 0
 	for e: Dictionary in data.events:
 		var ship_id := str(e.get("ship", ""))
-		if ship_id == "":
-			continue
+		if ship_id == "" or ship_id == RunState.ENEMY_SHIP:
+			continue  # @gegner: der Gegner am Kampfknoten (test_parley_shows_enemy_and_peace_skips_battle)
 		with_ship += 1
 		var path := "res://data/ships/%s.json" % ship_id
 		check(FileAccess.file_exists(path), "Ereignis %s: Schiff %s fehlt" % [e.id, ship_id])
@@ -3838,3 +3935,154 @@ func test_run_share_encodes_and_tracks_sent_logs() -> void:
 	RunLog.dir = RunLog.DIR
 	Settings.set_value("share_logs", old_share)
 	Loc.set_language("de")  # set_value wendet die Sprache aus den Einstellungen an
+
+
+# --- Begegnungen, Verhandlungen, Gespräche ---
+
+
+## Erster Kampfknoten ohne Elite, als aktueller Knoten (unbesucht, nicht geschafft).
+func _at_battle_node(run: RunState) -> int:
+	var elite := run.elite_ids()
+	for n: Dictionary in run.map.nodes:
+		if n.type == "kampf" and not elite.has(n.id):
+			run.current = n.id
+			return n.id
+	return -1
+
+
+func test_encounters_placed_on_empty_and_battle_nodes() -> void:
+	var empty := 0
+	var battle := 0
+	for seed_value in 12:
+		var run := RunState.new(seed_value, RunState.MODE_HUNT, BASE)
+		var elite := run.elite_ids()
+		check(not run.node_events.has(run.current), "Begegnung am Startknoten")
+		for id: int in run.node_events:
+			var n: Dictionary = run.map.node(id)
+			var pool := str(run.events.get_event(run.node_events[id]).get("pool", ""))
+			if n.type == "leer":
+				check(pool == "begegnung", "Leeres System mit Ereignis aus Pool %s" % pool)
+				empty += 1
+			elif n.type == "kampf":
+				check(pool == "verhandlung", "Kampfknoten mit Ereignis aus Pool %s" % pool)
+				check(not elite.has(id), "Verhandlung an einem Elite-Knoten")
+				battle += 1
+	check(empty >= 6 and battle >= 6, "Zu wenige Begegnungen: %d leer, %d Kampf" % [empty, battle])
+
+
+func test_encounter_opens_on_arrival_at_empty_node() -> void:
+	var run: RunState
+	var target := -1
+	for seed_value in 20:
+		run = RunState.new(seed_value, RunState.MODE_ENDLESS, BASE)
+		for id: int in run.node_events:
+			if run.map.node(id).type == "leer":
+				target = id
+		if target >= 0:
+			break
+	check(target >= 0, "Keine Begegnung auf der Karte")
+	if target < 0:
+		return
+	run.visited.erase(target)
+	run.current = target
+	run._open_node_dialog()
+	check(not run.dialog.is_empty() and str(run.dialog.get("ship", "")) != "", "Begegnung zeigt kein Schiff")
+	check(not run.needs_battle(), "Begegnung im leeren System erzwingt einen Kampf")
+
+
+func test_parley_shows_enemy_and_peace_skips_battle() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var id := _at_battle_node(run)
+	var enemy_ship := str(run.enemy_spec().ship).get_file().get_basename()
+	run.fuel = 5
+	run._open_event("v_tauschhandel")
+	check(run.dialog.get("ship", "") == enemy_ship, "Verhandlung zeigt nicht den Gegner (%s statt %s)" % [run.dialog.get("ship", ""), enemy_ship])
+	check(not run.needs_battle(), "Kampf beginnt, bevor die Verhandlung vorbei ist")
+	check(run.choose(0), "Tausch nicht wählbar")  # 1 Treibstoff gegen Ersatzteile: Frieden
+	check(run.dialog.choices[0].text == "Weiter", "Nach dem Frieden steht %s statt Weiter" % run.dialog.choices[0].text)
+	run.choose(0)
+	check(run.cleared.has(id) and not run.needs_battle(), "Frieden erspart den Kampf nicht")
+
+
+func test_parley_failure_starts_node_battle() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var id := _at_battle_node(run)
+	run._open_event("v_wegezoll")
+	var attack := -1
+	for i in run.dialog.choices.size():
+		if run.dialog.choices[i].text == "Angreifen":
+			attack = i
+	check(attack >= 0, "Option Angreifen fehlt")
+	run.choose(attack)
+	check(run.dialog.choices[0].text == "Kampf!", "Gescheiterte Verhandlung kündigt keinen Kampf an")
+	run.choose(0)
+	check(run.needs_battle() and not run.cleared.has(id) and not run.pending_battle.has(id),
+		"Nach der Verhandlung kein normaler Kampf gegen den Gegner am Knoten")
+
+
+func test_talk_shows_captain_for_own_lines() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var captain := ""
+	for m in run.ship.crew:
+		if m.is_captain():
+			captain = m.display_name.get_slice(" ", 0)
+	run._open_event("piratenzoll")
+	var talk: Array = run.dialog.get("talk", [])
+	check(talk.size() == 3, "Gespräch hat %d Zeilen" % talk.size())
+	if talk.size() == 3:
+		check(not talk[0].own and talk[0].who == "Kutter-Kapitän", "Gegenseite falsch: %s" % talk[0].who)
+		check(talk[1].own and talk[1].who == captain, "Eigene Zeile nicht beim Captain (%s)" % talk[1].who)
+	var book := EventBook.load_default()
+	check(book.validate().is_empty(), "Ereignisse: %s" % ", ".join(book.validate()))
+
+
+func test_prolog_hazards_barely_hurt() -> void:
+	var p := _prolog_planet()
+	p.hurt_scale = PlanetState.PROLOG_HURT_SCALE
+	p.calm = true
+	var m: CrewMember = p.crew[0]
+	var gas := Vector2i(-1, -1)
+	for y in p.size.y:
+		for x in p.size.x:
+			if p.is_gas(Vector2i(x, y)) and gas.x < 0:
+				gas = Vector2i(x, y)
+	m.tile = gas
+	m.home_tile = gas
+	var before := m.hp
+	for i in 50:  # 5 s im Gas
+		p.update(0.1)
+	check(before - m.hp <= PlanetState.GAS_DPS * 5.0 * PlanetState.PROLOG_HURT_SCALE + 0.01,
+		"Gas im Prolog zu stark: %.1f LP in 5 s" % (before - m.hp))
+	for cloud: Dictionary in p.clouds:
+		check(p.cloud_offset(cloud) == Vector2.ZERO, "Gas treibt im Prolog")
+
+
+func test_prolog_scout_holds_fire_until_target() -> void:
+	var battle := Battle.new(ShipState.new(_layout()), _enemy_ship(), 1)
+	battle.enemy_hold = true
+	var hull := battle.player.hull
+	for i in 300:  # 30 s
+		battle.update(0.1)
+	check(battle.player.hull == hull and battle.projectiles.is_empty(), "Späher schießt, obwohl er das Feuer hält")
+	battle.enemy_hold = false
+	var charged := false
+	for i in 100:
+		battle.update(0.1)
+		for w in battle.enemy.weapons:
+			charged = charged or w.charge > 0.0
+	check(charged, "Gegnerwaffen laden nach der Freigabe nicht")
+
+
+func test_sector_arrival_sometimes_meets_a_ship() -> void:
+	var met := 0
+	for seed_value in 12:
+		var run := RunState.new(seed_value, RunState.MODE_HUNT, BASE)
+		run.current = run.map.boss_id()
+		run.finish_battle("sieg")
+		run.fuel = 5
+		check(run.leave_sector(), "Sektorsprung geht nicht")
+		if not run.dialog.is_empty():
+			met += 1
+			check(run.events.get_event(run._ctx.id).get("pool", "") == "begegnung", "Ankunft öffnet kein Begegnungsereignis")
+	check(met >= 2 and met <= 10, "Begegnung bei Sektorankunft in %d von 12 Runs" % met)
+

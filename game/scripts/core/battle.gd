@@ -56,6 +56,9 @@ var flee_hull := FLEE_HULL
 var flee_chance := FLEE_CHANCE
 ## Gegner hat sich zur Flucht entschieden und lädt den Sprungantrieb.
 var enemy_fleeing := false
+## Gegner hält das Feuer, seine Waffen laden nicht (Prolog: bis du ein Ziel gewählt hast, damit
+## beim Lesen der Hinweise niemand getroffen wird).
+var enemy_hold := false
 var _flee_decided := false
 
 var _rng := RandomNumberGenerator.new()
@@ -159,7 +162,10 @@ func update(delta: float) -> void:
 		return
 	if not (boss and boss.blocks_player_fire()):
 		_fire_ready(player, true)
-	if not enemy_crewless:
+	if enemy_hold:
+		for w in enemy.weapons:
+			w.charge = 0.0
+	elif not enemy_crewless:
 		_fire_ready(enemy, false)
 	_move_projectiles(delta)
 	if enemy.is_destroyed():

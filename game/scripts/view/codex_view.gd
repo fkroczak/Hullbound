@@ -6,6 +6,8 @@ extends Control
 ## niedriger als MIN_ITEM_H), blättern Pfeile unter der Liste (oder das Mausrad) um eine Seite.
 
 signal closed
+## Zwischensequenz erneut ansehen (Reiter GESCHICHTE, Knopf beim Fragment).
+signal cutscene_requested(id: String)
 
 const COLOR_BG := Color("#07080F", 0.95)
 const COLOR_TITLE := Color("#FDE6BF")
@@ -188,6 +190,13 @@ func _draw_story(panel: Rect2, id: String, known: bool) -> void:
 	HudStyle.text(self, Vector2(x, y), Loc.t(str(d.get("title", id))), COLOR_TITLE, -1, 11)
 	y += 14
 	HudStyle.paragraph(self, Vector2(x, y), Loc.t(str(d.get("text", ""))), w, HudStyle.COLOR_TEXT)
+	var scene := Cutscenes.for_story(id)
+	if scene != "":
+		var label := Loc.t("SZENE ANSEHEN")
+		var bw := HudStyle.text_width(label) + 14.0
+		var r := Rect2(panel.end.x - 6 - bw, panel.end.y - 6 - 15, bw, 15)
+		HudStyle.button(self, r, label, HudStyle.COLOR_GOLD)
+		_hits.append({"rect": r, "cutscene": scene})
 
 
 ## Spielmechanik: Symbol, Name und Erklärung (unbekannt: nur der Hinweis, wie man sie freischaltet).
@@ -326,6 +335,8 @@ func _gui_input(event: InputEvent) -> void:
 			scroll_page(int(hit.scroll))
 		elif hit.has("index"):
 			_selected[_tab] = hit.index
+		elif hit.has("cutscene"):
+			cutscene_requested.emit(str(hit.cutscene))
 		queue_redraw()
 		return
 
