@@ -1841,7 +1841,7 @@ func _update_info() -> void:
 				info.text += ": " + SystemInfo.describe(system)
 			elif system == "" and state.layout.rooms[room].size == Vector2i(2, 2):
 				info.text += ": " + SystemInfo.describe("")
-		elif _phase == "kampf":
+		elif _phase == "kampf" and battle != null:  # nach dem Sieg kurz ohne Kampf (etwa während einer Zwischensequenz)
 			info.text = Loc.t("Gegnerraum: alle Waffen zielen · Waffenkarte: einzeln") if not battle.player_has_target() else Loc.t("Energie: antippen +1, halten −1 · ? = Symbole")
 		elif _phase == "ruhe":
 			var left := run.ship_damage_count()
@@ -1938,6 +1938,9 @@ func _ending_text() -> String:
 		"zerstoert":
 			Codex.discover(Codex.KIND_STORY, "ende_zerstoert")
 			return Loc.t("Ende: Niemandes Kern\nDer Kristall ist zerstört. Kein Faltkern wird nachgebaut.")
+		"anklage":
+			Codex.discover(Codex.KIND_STORY, "ende_anklage")
+			return Loc.t("Ende: Die Namen der Welten\nHal-Imre steht vor dem Rat. Die Gefalteten dürfen gehen.")
 	return Loc.t("Alle %d Sektoren geschafft!\nDie Jäger haben das Nachsehen.") % RunState.HUNT_SECTORS
 
 

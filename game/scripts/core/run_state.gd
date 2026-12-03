@@ -56,7 +56,7 @@ const MAX_CREW := 8
 const JUMP_SHIP_TIME := 8.0
 const MODE_HUNT := "jagd"
 const MODE_ENDLESS := "endlos"
-## Ereignis nach dem Sieg über den letzten Boss der Jagd (zwei Enden, Effekt "ending").
+## Ereignis nach dem Sieg über den letzten Boss der Jagd (drei Enden, Effekt "ending"; das dritte braucht Beweise, requires.story).
 const FINALE_EVENT := "finale"
 ## Jagd: so viele Sprünge, bis die Front den Ausgang erreicht, und so viele Sektoren bis zum Ziel.
 const HUNT_JUMPS := 10
@@ -118,7 +118,7 @@ var quests: Dictionary = {}
 var quest_note := ""
 ## Startausrüstung (vollständig, siehe Loadout.normalized); wird mitgespeichert.
 var loadout: Dictionary = {}
-## Gewähltes Ende nach dem Finale (Jagd): "konkordat" oder "zerstoert", sonst "".
+## Gewähltes Ende nach dem Finale (Jagd): "konkordat", "zerstoert" oder "anklage", sonst "".
 var ending := ""
 
 var rules: Dictionary = {}
@@ -214,6 +214,7 @@ func _setup_sector() -> void:
 			used[id] = true
 	_place_planets()
 	_place_encounters()
+	_place_faltkern()
 
 
 ## Eigener Sprung vom geschafften Ausgang in den nächsten Sektor. Kostet wie jeder Sprung Treibstoff.
@@ -777,7 +778,14 @@ func _open_event(id: String) -> void:
 			label += " (%s)" % (Loc.t("Jäger holen dich hier ein!") if is_overrun(current, front + front_step())
 				else Loc.t("Jäger rücken 1 Sprung vor"))
 		var enabled := _can_pay(cost) and ship.crew.size() >= int(req.get("crew_min", 0))
-		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species")})
+		if req.has("story"):
+			# Beweise aus dem Lexikon (über alle Runs): fehlt etwas, bleibt die Option ausgegraut mit Zähler
+			var needed: Array = req.story
+			var known := needed.filter(func(sid: Variant) -> bool: return Codex.is_known(Codex.KIND_STORY, str(sid))).size()
+			if known < needed.size():
+				label += " (%s)" % (Loc.t("Beweise: %d von %d") % [known, needed.size()])
+				enabled = false
+		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species") or req.has("story")})
 		options.append(c)
 	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices,
 		"ship": _event_ship(e), "ship_tint": e.get("ship_tint", ""), "talk": _talk(e.get("talk", []))}
@@ -1395,6 +1403,8 @@ func _apply(effects: Dictionary) -> Array[String]:
 		var taken := ship.crew.map(func(m: CrewMember) -> String: return m.display_name)
 		var free: Array = (Species.value(species, "names", []) as Array).filter(func(n: String) -> bool: return not taken.has(n))
 		var name: String = free[_rng.randi() % free.size()] if not free.is_empty() else Loc.t("Neuling")
+		if effects.has("name") and not taken.has(str(effects.name)):
+			name = str(effects.name)  # Bekannte Figur (etwa Iyen Thal)
 		if ship.add_crew_anywhere(name, species):
 			parts.append(Loc.t("%s (%s) kommt an Bord") % [name, Species.display_name(species)])
 	if effects.has("weapon") and Weapon.known(str(effects.weapon)):
@@ -1448,8 +1458,9 @@ func _apply(effects: Dictionary) -> Array[String]:
 		cleared[current] = "frieden"  # Verhandelt statt gekämpft: der Gegner zieht ab
 		run_log.note("peace", true)
 		parts.append(Loc.t("Kein Kampf"))
-	if effects.has("story") and Codex.discover(Codex.KIND_STORY, str(effects.story)):
-		parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(str(effects.story)).get("title", effects.story))))
+	for story_id in story_ids(effects):
+		if Codex.discover(Codex.KIND_STORY, story_id):
+			parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(story_id).get("title", story_id))))
 	if effects.has("ending"):
 		ending = str(effects.ending)
 		result = "geschafft"
@@ -1861,6 +1872,51 @@ func _place_encounters() -> void:
 		if id != "":
 			node_events[n.id] = id
 			used[id] = true
+
+
+## Story-Fragmente eines Effekts (`story`: eine ID oder eine Liste).
+static func story_ids(effects: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	var value: Variant = effects.get("story", [])
+	for sid: Variant in (value if typeof(value) == TYPE_ARRAY else [value]):
+		if str(sid) != "":
+			result.append(str(sid))
+	return result
+
+
+## Faltkern-Ereignis (Pool „faltkern“): In jedem Sektor der Jagd liegt genau eines auf einem
+## Ereignisknoten. Infrage kommen die mit from_sector <= Sektor (<= to_sector, falls gesetzt);
+## bevorzugt die, die noch ein unbekanntes Story-Fragment freischalten können. Eigener Zufall.
+func _place_faltkern() -> void:
+	if mode != MODE_HUNT:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "faltkern"])
+	var nodes: Array[int] = []
+	for n in map.nodes:
+		if n.type == "ereignis" and n.id != current:
+			nodes.append(n.id)
+	var id := pick_faltkern(sector, rng)
+	if nodes.is_empty() or id == "":
+		return
+	node_events[nodes[rng.randi() % nodes.size()]] = id
+
+
+## Wählt das Faltkern-Ereignis für einen Sektor (siehe _place_faltkern).
+func pick_faltkern(for_sector: int, rng: RandomNumberGenerator) -> String:
+	var fits: Array[String] = []
+	var fresh: Array[String] = []
+	for id in events.ids_in_pool("faltkern"):
+		var e := events.get_event(id)
+		if for_sector < int(e.get("from_sector", 1)) or for_sector > int(e.get("to_sector", 99)):
+			continue
+		fits.append(id)
+		for sid in events.story_reveals(id):
+			if not Codex.is_known(Codex.KIND_STORY, sid):
+				fresh.append(id)
+				break
+	var options := fresh if not fresh.is_empty() else fits
+	return options[rng.randi() % options.size()] if not options.is_empty() else ""
 
 
 ## Ankunft im neuen Sektor: mit encounters.sector_chance wartet am Startpunkt ein fremdes Schiff

@@ -3510,16 +3510,102 @@ func test_flagship_folds_at_half_hull() -> void:
 	check(battle.take_events().any(func(ev: Dictionary) -> bool: return ev.type == "fold" and not ev.first), "Keine weitere Faltung nach 20 s")
 
 
-func test_finale_has_two_endings() -> void:
-	for pick in 2:
+func test_finale_has_three_endings() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	var evidence := ["logbuch_flucht", "die_gefalteten", "hal_imre_aufnahme"]
+	for sid in evidence:
+		Codex._known[Codex.KIND_STORY].erase(sid)
+	Codex._known[Codex.KIND_STORY]["logbuch_flucht"] = true
+	for pick in 3:
 		var run := RunState.new(8)
 		run.sector = RunState.HUNT_SECTORS
 		run.current = run.map.boss_id()
 		run.finish_battle("sieg")
-		check(run.dialog.choices.size() == 2, "Finale ohne zwei Enden")
+		check(run.dialog.choices.size() == 3, "Finale ohne drei Enden")
+		if pick == 2:
+			check(not run.dialog.choices[2].enabled and "1 von 3" in run.dialog.choices[2].text,
+				"Drittes Ende ohne Beweise nicht ausgegraut: %s" % run.dialog.choices[2].text)
+			check(not run.choose(2), "Ausgegrautes Ende wählbar")
+			for sid in evidence:
+				Codex._known[Codex.KIND_STORY][sid] = true
+			run = RunState.new(8)
+			run.sector = RunState.HUNT_SECTORS
+			run.current = run.map.boss_id()
+			run.finish_battle("sieg")
+			check(run.dialog.choices[2].enabled, "Drittes Ende mit allen Beweisen ausgegraut")
 		run.choose(pick)
-		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert"][pick], "Ende %d nicht gesetzt" % pick)
+		check(run.result == "geschafft" and run.ending == ["konkordat", "zerstoert", "anklage"][pick], "Ende %d nicht gesetzt" % pick)
 		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
+		check(Cutscenes.exists("ende_" + run.ending), "Zwischensequenz zum Ende %s fehlt" % run.ending)
+	Codex._known[Codex.KIND_STORY] = saved
+
+
+## Jede Jagd-Sektorkarte hat genau ein Faltkern-Ereignis auf einem Ereignisknoten, passend zum Sektor;
+## im Endlosmodus keines.
+func test_faltkern_event_in_every_hunt_sector() -> void:
+	for seed_value in [3, 17, 99]:
+		for sector in range(1, RunState.HUNT_SECTORS + 1):
+			var run := RunState.new(seed_value)
+			run.sector = sector
+			run._setup_sector()
+			var found: Array[String] = []
+			for nid: int in run.node_events:
+				var e := run.events.get_event(run.node_events[nid])
+				if e.get("pool", "") == "faltkern":
+					found.append(e.id)
+					check(run.map.node(nid).type == "ereignis", "Faltkern-Ereignis nicht auf Ereignisknoten")
+					check(int(e.get("from_sector", 1)) <= sector, "%s zu früh in Sektor %d" % [e.id, sector])
+			check(found.size() == 1, "Sektor %d: %d Faltkern-Ereignisse" % [sector, found.size()])
+	var endless := RunState.new(3, RunState.MODE_ENDLESS)
+	for nid: int in endless.node_events:
+		check(endless.events.get_event(endless.node_events[nid]).get("pool", "") != "faltkern", "Faltkern-Ereignis im Endlosmodus")
+
+
+## Bevorzugt Ereignisse mit noch unbekanntem Fragment; sind alle bekannt, kommt trotzdem eines.
+func test_faltkern_prefers_unknown_fragments() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	var run := RunState.new(5)
+	for id in run.events.ids_in_pool("faltkern"):
+		for sid in run.events.story_reveals(id):
+			Codex._known[Codex.KIND_STORY][sid] = true
+	Codex._known[Codex.KIND_STORY].erase("hal_imre_aufnahme")
+	var rng := RandomNumberGenerator.new()
+	for i in 20:
+		rng.seed = i
+		check(run.pick_faltkern(4, rng) == "f_hal_imre", "Unbekanntes Fragment nicht bevorzugt")
+	Codex._known[Codex.KIND_STORY]["hal_imre_aufnahme"] = true
+	check(run.pick_faltkern(1, rng) == "f_echo_stimme", "Sektor 1 ohne Faltkern-Ereignis, wenn alles bekannt ist")
+	Codex._known[Codex.KIND_STORY] = saved
+
+
+## Effekt story als Liste, crew_add mit festem Namen (Iyen Thal).
+func test_story_list_and_named_recruit() -> void:
+	var saved: Dictionary = Codex._known.get(Codex.KIND_STORY, {}).duplicate()
+	Codex._known[Codex.KIND_STORY].erase("varen_kollegin")
+	Codex._known[Codex.KIND_STORY].erase("stillfaltung")
+	var run := RunState.new(4)
+	while run.ship.crew.size() >= RunState.MAX_CREW:
+		run.ship.crew.pop_back()
+	var parts: Array = run._apply({"story": ["varen_kollegin", "stillfaltung"], "crew_add": 1, "species": "veyari", "name": "Iyen Thal"})
+	check(Codex.is_known(Codex.KIND_STORY, "varen_kollegin") and Codex.is_known(Codex.KIND_STORY, "stillfaltung"), "Fragment-Liste nicht freigeschaltet")
+	check(run.ship.crew.any(func(m: CrewMember) -> bool: return m.display_name == "Iyen Thal" and m.species == "veyari"), "Iyen Thal nicht an Bord")
+	check(parts.size() >= 3, "Meldungen fehlen: %s" % str(parts))
+	Codex._known[Codex.KIND_STORY] = saved
+
+
+## Zwischensequenzen: gültiges Format, bekannte Szenen, je Boss und Ende eine, Gesehen-Merker.
+func test_cutscenes_are_valid() -> void:
+	var errors := Cutscenes.validate()
+	check(errors.is_empty(), "Zwischensequenzen: %s" % ", ".join(errors))
+	for id in ["aufbruch", "sektor_2", "sektor_3", "sektor_4", "finale", "boss_rotzahn", "boss_schleier", "boss_hornisse", "boss_flaggschiff"]:
+		check(Cutscenes.exists(id), "Zwischensequenz %s fehlt" % id)
+	var saved: Dictionary = Codex._known.get(Codex.KIND_CUTSCENE, {}).duplicate()
+	Codex._known[Codex.KIND_CUTSCENE].erase("sektor_2")
+	check(Cutscenes.is_new("sektor_2") and Cutscenes.for_story("sektor2") == "", "Ungesehene Szene nicht neu oder im Lexikon")
+	Codex._known[Codex.KIND_CUTSCENE]["sektor_2"] = true
+	check(not Cutscenes.is_new("sektor_2") and Cutscenes.for_story("sektor2") == "sektor_2", "Gesehene Szene nicht gemerkt")
+	check(not Cutscenes.is_new("gibt_es_nicht"), "Unbekannte Szene gilt als neu")
+	Codex._known[Codex.KIND_CUTSCENE] = saved
 
 
 

@@ -12,9 +12,7 @@ extends Control
 
 signal finished
 
-## Gezeichnete Szenen (art in data/cutscenes.json).
-const ART := ["planet_abflug", "kristall", "jaeger", "sprung", "echos", "faltung", "funk", "station", "tor",
-	"wrack", "flaggschiff_fall", "saal", "gefalteter"]
+## Gezeichnete Szenen (art in data/cutscenes.json): Cutscenes.ARTS, je eine Zeichenfunktion hier.
 const CHARS_PER_SEC := 45.0
 const FADE := 0.45
 const BAR := 16.0

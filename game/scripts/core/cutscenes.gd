@@ -4,6 +4,9 @@ extends RefCounted
 ## Gesehene Sequenzen merkt das Lexikon (Codex, Art KIND_CUTSCENE), über alle Runs hinweg.
 
 const PATH := "res://data/cutscenes.json"
+## Szenen, die CutscenePlayer zeichnen kann (art eines Bilds).
+const ARTS := ["planet_abflug", "kristall", "jaeger", "sprung", "echos", "faltung", "funk", "station", "tor",
+	"wrack", "flaggschiff_fall", "saal", "gefalteter"]
 
 static var _list: Array = []
 
@@ -55,7 +58,7 @@ static func for_story(story_id: String) -> String:
 
 
 ## Prüft das Format: Szenen bekannt, Zeilen [Sprecher, Text], Fragmente vorhanden. Liefert Fehlertexte.
-static func validate(arts: Array) -> Array[String]:
+static func validate(arts: Array = ARTS) -> Array[String]:
 	_load()
 	var errors: Array[String] = []
 	for c: Dictionary in _list:

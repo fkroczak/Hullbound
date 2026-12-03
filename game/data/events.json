@@ -1,5 +1,5 @@
 {
-  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd), begegnung (fremdes Schiff in manchen leeren Systemen, data/run.json encounters), verhandlung (Funkspruch vor dem Kampf an manchen Kampfknoten: Effekt peace erspart den Kampf, sonst greift der Gegner des Knotens an; ship muss @gegner sein). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). ship: fremdes Schiff (ID aus data/ships), erscheint rechts als Außenhülle ohne Räume, solange der Dialog offen ist; ship_tint färbt es ein (z. B. Gildenfrachter statt des eigenen Frachters); @gegner zeigt den Gegner, der am Knoten wartet. talk: Gespräch als Interview, Liste von [Sprecher, Zeile]; Sprecher @du ist der eigene Captain. Auch Ausgänge können talk haben. Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert), peace (Gegner am Kampfknoten zieht ab, kein Kampf)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
+  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd), begegnung (fremdes Schiff in manchen leeren Systemen, data/run.json encounters), verhandlung (Funkspruch vor dem Kampf an manchen Kampfknoten: Effekt peace erspart den Kampf, sonst greift der Gegner des Knotens an; ship muss @gegner sein), faltkern (Story um den Faltkern: je Sektor der Jagd liegt genau eines auf einem Ereignisknoten, ab from_sector bis to_sector, bevorzugt eines, das noch ein unbekanntes Story-Fragment freischalten kann). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). ship: fremdes Schiff (ID aus data/ships), erscheint rechts als Außenhülle ohne Räume, solange der Dialog offen ist; ship_tint färbt es ein (z. B. Gildenfrachter statt des eigenen Frachters); @gegner zeigt den Gegner, der am Knoten wartet. talk: Gespräch als Interview, Liste von [Sprecher, Zeile]; Sprecher @du ist der eigene Captain. Auch Ausgänge können talk haben. Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min, story} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus (crew_min; story: Liste von Story-Fragmenten, die im Lexikon bekannt sein müssen, sonst mit Zähler „Beweise: x von n“). Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies, name: fester Name), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat, zerstoert oder anklage), story (Story-Fragment fürs Lexikon, eine ID oder eine Liste), peace (Gegner am Kampfknoten zieht ab, kein Kampf)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
   "events": [
     {
       "id": "wrack_frachter", "pool": "ereignis", "scene": "wrack",
@@ -528,6 +528,9 @@
         ]},
         {"text": "Den Kristall zerstören", "outcomes": [
           {"text": "Ein Schlag mit dem Werkzeug, ein letztes Flackern. Kein Name wird genannt, kein Faltkern wird nachgebaut. Die Jäger haben ihr Ziel verloren, das Konkordat seine Wahrheit. Manche Welten bleiben dafür ungefaltet.", "effects": {"ending": "zerstoert"}}
+        ]},
+        {"text": "Hal-Imre vor dem Rat stellen", "requires": {"story": ["logbuch_flucht", "die_gefalteten", "hal_imre_aufnahme"]}, "outcomes": [
+          {"text": "Vor allen Spezies spielt ihr die Aufnahme ab und lest die Namen der 212 Welten vor, eine nach der anderen. Hal-Imre wird abgeführt. Vor dem Sprungtor schalten die Jägerschiffe ihre Faltkerne ab. Die Stillfaltung liegt jetzt beim Rat, und niemand benutzt sie, bevor jede Welt ihren Namen hat.", "effects": {"ending": "anklage"}}
         ]}
       ]
     },
@@ -793,6 +796,109 @@
         ]},
         {"text": "Grüßen und weiterfliegen", "outcomes": [
           {"text": "Juno tippt sich an die Mütze und zieht weiter.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_echo_stimme", "pool": "faltkern", "from_sector": 1, "scene": "nebel",
+      "title": "Eine Stimme im Rauschen",
+      "text": "Zwischen zwei Sprüngen knackt der Funk. Keine bekannte Frequenz, keine Kennung. Auf den Sensoren flackert ein Faltecho, dort, wo eben noch nichts war.",
+      "talk": [["Fremde Stimme", "Hört mich jemand? Hier ist Orrem. Unsere Sonne … sie ist doppelt. Sie ist …"], ["@du", "Wir hören euch. Wo seid ihr?"], ["Fremde Stimme", "Wo wir immer waren. Aber der Himmel ist falsch."]],
+      "choices": [
+        {"text": "Weiter mit der Stimme sprechen", "outcomes": [
+          {"text": "Die Stimme beschreibt eine Stadt, Brücken über einem Fluss, Kinder auf den Dächern. Mitten im Satz bricht sie ab. Das Faltecho verblasst.", "talk": [["Fremde Stimme", "Sagt jemandem, dass es uns gab. Sagt …"], ["@du", "Orrem? Orrem!"]], "effects": {"story": "echo_stimme"}}
+        ]},
+        {"text": "[Veyari] Das Faltecho vermessen", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Eure Veyari misst das Echo, bis es erlischt. Die Werte gleichen Varens Messreihen aufs Komma. Aus den Daten lässt sich der Sprungweg der Jäger ablesen, und der führt an einem Treibstofflager vorbei.", "effects": {"story": "echo_stimme", "fuel": 2}}
+        ]},
+        {"text": "Funk abschalten und weiterfliegen", "outcomes": [
+          {"text": "Ihr schaltet ab. Die Stille an Bord ist lauter als das Rauschen.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_doppelstern", "pool": "faltkern", "from_sector": 2, "scene": "asteroiden",
+      "title": "Der doppelte Stern",
+      "text": "Die Sensoren zeigen den Stern dieses Systems zweimal, leicht versetzt. Im Schatten des zweiten, blasseren treiben Trümmer, die auf keiner Karte stehen.",
+      "talk": [["Sensoren", "Zweite Signatur schwindet. Geschätzte Dauer: wenige Stunden."]],
+      "choices": [
+        {"text": "Trümmer bergen, solange sie da sind", "outcomes": [
+          {"weight": 0.7, "text": "Das Metall hat ein Kristallgitter, das es nicht geben dürfte. Es wiegt jede Stunde weniger. Was bleibt, taugt noch als Rohstoff.", "effects": {"scrap": 14, "story": "fremdes_metall"}},
+          {"weight": 0.3, "text": "Als der zweite Stern erlischt, reißt der Raum um die Trümmer. Die Druckwelle erwischt die Hülle, aber eine Probe ist an Bord.", "effects": {"hull": -4, "story": "fremdes_metall"}}
+        ]},
+        {"text": "Nur aus der Ferne scannen", "outcomes": [
+          {"text": "Ihr scannt, bis der zweite Stern verlischt. Die Messung ist sauber und zeigt etwas Unmögliches: Das Metall stammt nicht aus diesem Universum.", "effects": {"story": "fremdes_metall"}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_wrack_ohne_herkunft", "pool": "faltkern", "from_sector": 2, "scene": "wrack",
+      "title": "Ein Wrack ohne Herkunft",
+      "text": "Ein Jägerschiff treibt antriebslos. Kein Kampfschaden, keine Kennung. Sein Faltkern ist kalt, aber an Bord schlägt ein Lebenszeichen, schwach und unregelmäßig.",
+      "choices": [
+        {"text": "Andocken und nach Überlebenden suchen", "outcomes": [
+          {"text": "Im Cockpit sitzt jemand, dessen Umrisse flackern, als stünde er an zwei Orten zugleich.", "talk": [["Gefalteter", "Ihr seid die mit dem Kristall. Habt keine Angst. Ich kann nicht mehr jagen."], ["@du", "Wer seid ihr? Zu welcher Spezies gehört ihr?"], ["Gefalteter", "Zu keiner mehr. Meine Welt wurde gefaltet. Der Kern hat mich herausgerissen und festgehalten. Alle auf den Jägerschiffen sind wie ich."], ["Gefalteter", "Ohne Kern verlöschen wir. Darum fliegen wir."]], "effects": {"story": "die_gefalteten", "scrap": 6}}
+        ]},
+        {"text": "[Androide] Den kalten Faltkern auslesen", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide verbindet sich mit dem Kern. Im Speicher: eine Besatzungsliste ohne Spezies, nur mit Namen von Welten. Und eine letzte Stimme, die um Ruhe bittet.", "talk": [["Gefalteter", "Ihr habt unsere Welten beim Namen gelesen. Danke."]], "effects": {"story": "die_gefalteten", "battery": true}}
+        ]},
+        {"text": "Nicht anfassen, weiterfliegen", "outcomes": [
+          {"text": "Ihr lasst das Wrack treiben. Das Lebenszeichen erlischt, bevor ihr springt.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_jaeger_funk", "pool": "faltkern", "from_sector": 3, "scene": "nebel", "ship": "jaeger_spaeher",
+      "title": "Der Funk der Jäger",
+      "text": "Ein Späher der Jägerflotte liegt im Nebel, ohne euch zu bemerken. Auf einem verschlüsselten Kanal spricht er mit jemandem, der nicht zur Flotte gehört.",
+      "choices": [
+        {"text": "Den Kanal abhören", "outcomes": [
+          {"weight": 0.7, "text": "Ihr hört mit. Es geht um den Kristall, und um etwas auf seiner tiefsten Schicht.", "talk": [["Werftkommission", "Die Rechnung darf nicht beschädigt werden. Ohne die Stillfaltung ist der Kern unverkäuflich."], ["Jägerflotte", "Und die Welten?"], ["Werftkommission", "Kosten der Entwicklung."]], "effects": {"story": "stillfaltung"}},
+          {"weight": 0.3, "text": "Euer Empfänger streut zurück. Der Späher wendet und eröffnet das Feuer.", "talk": [["Jägerflotte", "Der Kern hat Vorrang."]], "battle": true, "victory": {"story": "stillfaltung", "scrap": 6}}
+        ]},
+        {"text": "[Veyari] Den Kanal entschlüsseln, ohne zu senden", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Eure Veyari liest den Kanal mit, ohne eine Spur zu hinterlassen. Die Werftkommission spricht von einer Rechnung auf dem Kristall: der Stillfaltung.", "effects": {"story": "stillfaltung"}}
+        ]},
+        {"text": "Im Nebel abwarten, bis er weg ist", "outcomes": [
+          {"text": "Der Späher springt. Was er gesagt hat, bleibt im Nebel.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_iyen_thal", "pool": "faltkern", "from_sector": 3, "scene": "station",
+      "title": "Die versteckte Forscherin",
+      "text": "Eine stillgelegte Messstation, offiziell geräumt. Doch die Notbeleuchtung brennt, und jemand hat die Andockklammer frisch geölt.",
+      "talk": [["Iyen Thal", "Ihr habt Ssaels Kristall. Ich erkenne das Pulsieren. Wir haben die Echos zusammen vermessen."], ["@du", "Ihr seid seine Kollegin?"], ["Iyen Thal", "Iyen Thal. Die Kommission hat die Station räumen lassen. Mich hat sie vergessen."]],
+      "choices": [
+        {"text": "Iyen Thal an Bord nehmen", "outcomes": [
+          {"text": "Iyen Thal packt eine Tasche voller Messkristalle und kommt an Bord.", "talk": [["Iyen Thal", "Ssael hat die Stillfaltung absichtlich unfertig gelassen. Erst sollen alle wissen, was der Kern gekostet hat."]], "effects": {"story": ["varen_kollegin", "stillfaltung"], "crew_add": 1, "species": "veyari", "name": "Iyen Thal"}}
+        ]},
+        {"text": "Sie den Kristall lesen lassen", "outcomes": [
+          {"text": "Iyen Thal öffnet eine Schicht, die ihr nicht kanntet: eine unfertige Rechnung. Dann gibt sie euch ihre alten Sprungkarten.", "talk": [["Iyen Thal", "Die Stillfaltung. Ein Sprung, bei dem keine Welt reißt. Er hat sie nie beendet."]], "effects": {"story": ["varen_kollegin", "stillfaltung"], "fuel": 3}}
+        ]},
+        {"text": "Weiterfliegen, sie bleibt versteckt", "outcomes": [
+          {"text": "Iyen Thal nickt. »Bringt ihn nach Haven Prime. Und glaubt dort niemandem mit einer Werftkennung.«", "effects": {"story": "varen_kollegin"}}
+        ]}
+      ]
+    },
+    {
+      "id": "f_hal_imre", "pool": "faltkern", "from_sector": 3, "scene": "station",
+      "title": "Ein Angebot über Funk",
+      "text": "Auf einem Kanal des Konkordats meldet sich eine ruhige Stimme. Die Kennung gehört der Werftkommission von Haven Prime.",
+      "talk": [["Hal-Imre", "Direktor Hal-Imre. Ihr tragt Eigentum der Kommission. Gebt mir eure Position, und die Flotte zieht ab. Treibstoff, Rohstoffe, was ihr wollt."], ["@du", "Und die Welten auf dem Kristall?"], ["Hal-Imre", "Kosten der Entwicklung. Die Stillfaltung wird alles rechtfertigen."]],
+      "choices": [
+        {"text": "Zum Schein verhandeln und heimlich aufzeichnen", "outcomes": [
+          {"weight": 0.65, "text": "Ihr lasst ihn reden. Kennung, Zeitstempel, seine Stimme: alles auf dem Speicher.", "talk": [["Hal-Imre", "Zweihundertzwölf Welten, die niemand vermisst. Gegen einen Antrieb für alle Spezies."], ["@du", "Danke, Direktor. Das reicht."]], "effects": {"story": ["hal_imre", "hal_imre_aufnahme"]}},
+          {"weight": 0.35, "text": "Hal-Imre bemerkt die Aufzeichnung. Die Verbindung bricht ab, kurz darauf fällt ein Kanonenboot der Kommission aus dem Sprung.", "talk": [["Hal-Imre", "Wie schade. Ich hatte gehofft, wir verstehen uns."]], "battle": true, "victory": {"story": ["hal_imre", "hal_imre_aufnahme"], "scrap": 8}}
+        ]},
+        {"text": "[Androide] Die Aufzeichnung im Funkrauschen verstecken", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide bettet die Aufnahme ins Trägersignal ein. Hal-Imre merkt nichts und redet weiter.", "talk": [["Hal-Imre", "Personal ersetzt man. Eine Rechnung wie die Stillfaltung nicht."]], "effects": {"story": ["hal_imre", "hal_imre_aufnahme"]}}
+        ]},
+        {"text": "Zum Schein zusagen und kassieren", "outcomes": [
+          {"text": "Ihr schickt eine falsche Position. Die Lieferung kommt, bevor er es merkt.", "talk": [["Hal-Imre", "Eine kluge Entscheidung. Wir sehen uns in Haven Prime."]], "effects": {"story": "hal_imre", "scrap": 20, "fuel": 2}}
+        ]},
+        {"text": "Ablehnen", "outcomes": [
+          {"text": "Ihr trennt die Verbindung.", "talk": [["@du", "Der Kristall gehört nicht euch."], ["Hal-Imre", "Er gehört dem, der ihn hat. Noch seid das ihr."]], "effects": {"story": "hal_imre"}}
         ]}
       ]
     }
