@@ -3538,6 +3538,7 @@ func test_finale_has_three_endings() -> void:
 		check(Codex.story("ende_" + run.ending).size() > 0, "Story-Fragment zum Ende %s fehlt" % run.ending)
 		check(Cutscenes.exists("ende_" + run.ending), "Zwischensequenz zum Ende %s fehlt" % run.ending)
 	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
 
 
 ## Jede Jagd-Sektorkarte hat genau ein Faltkern-Ereignis auf einem Ereignisknoten, passend zum Sektor;
@@ -3576,6 +3577,7 @@ func test_faltkern_prefers_unknown_fragments() -> void:
 	Codex._known[Codex.KIND_STORY]["hal_imre_aufnahme"] = true
 	check(run.pick_faltkern(1, rng) == "f_echo_stimme", "Sektor 1 ohne Faltkern-Ereignis, wenn alles bekannt ist")
 	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
 
 
 ## Effekt story als Liste, crew_add mit festem Namen (Iyen Thal).
@@ -3591,6 +3593,7 @@ func test_story_list_and_named_recruit() -> void:
 	check(run.ship.crew.any(func(m: CrewMember) -> bool: return m.display_name == "Iyen Thal" and m.species == "veyari"), "Iyen Thal nicht an Bord")
 	check(parts.size() >= 3, "Meldungen fehlen: %s" % str(parts))
 	Codex._known[Codex.KIND_STORY] = saved
+	Codex.save()
 
 
 ## Zwischensequenzen: gültiges Format, bekannte Szenen, je Boss und Ende eine, Gesehen-Merker.
@@ -3606,6 +3609,7 @@ func test_cutscenes_are_valid() -> void:
 	check(not Cutscenes.is_new("sektor_2") and Cutscenes.for_story("sektor2") == "sektor_2", "Gesehene Szene nicht gemerkt")
 	check(not Cutscenes.is_new("gibt_es_nicht"), "Unbekannte Szene gilt als neu")
 	Codex._known[Codex.KIND_CUTSCENE] = saved
+	Codex.save()
 
 
 

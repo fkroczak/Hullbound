@@ -868,13 +868,13 @@
       "id": "f_iyen_thal", "pool": "faltkern", "from_sector": 3, "scene": "station",
       "title": "Die versteckte Forscherin",
       "text": "Eine stillgelegte Messstation, offiziell geräumt. Doch die Notbeleuchtung brennt, und jemand hat die Andockklammer frisch geölt.",
-      "talk": [["Iyen Thal", "Ihr habt Ssaels Kristall. Ich erkenne das Pulsieren. Wir haben die Echos zusammen vermessen."], ["@du", "Ihr seid seine Kollegin?"], ["Iyen Thal", "Iyen Thal. Die Kommission hat die Station räumen lassen. Mich hat sie vergessen."]],
+      "talk": [["Iyen Thal", "Ihr habt Ssaels Kristall. Ich erkenne das Pulsieren. Wir haben die Echos zusammen vermessen."], ["@du", "Ihr habt mit ihr geforscht?"], ["Iyen Thal", "Iyen Thal. Die Kommission hat die Station räumen lassen. Mich hat sie vergessen."]],
       "choices": [
         {"text": "Iyen Thal an Bord nehmen", "outcomes": [
           {"text": "Iyen Thal packt eine Tasche voller Messkristalle und kommt an Bord.", "talk": [["Iyen Thal", "Ssael hat die Stillfaltung absichtlich unfertig gelassen. Erst sollen alle wissen, was der Kern gekostet hat."]], "effects": {"story": ["varen_kollegin", "stillfaltung"], "crew_add": 1, "species": "veyari", "name": "Iyen Thal"}}
         ]},
         {"text": "Sie den Kristall lesen lassen", "outcomes": [
-          {"text": "Iyen Thal öffnet eine Schicht, die ihr nicht kanntet: eine unfertige Rechnung. Dann gibt sie euch ihre alten Sprungkarten.", "talk": [["Iyen Thal", "Die Stillfaltung. Ein Sprung, bei dem keine Welt reißt. Er hat sie nie beendet."]], "effects": {"story": ["varen_kollegin", "stillfaltung"], "fuel": 3}}
+          {"text": "Iyen Thal öffnet eine Schicht, die ihr nicht kanntet: eine unfertige Rechnung. Dann gibt sie euch ihre alten Sprungkarten.", "talk": [["Iyen Thal", "Die Stillfaltung. Ein Sprung, bei dem keine Welt reißt. Ssael hat sie nie beendet."]], "effects": {"story": ["varen_kollegin", "stillfaltung"], "fuel": 3}}
         ]},
         {"text": "Weiterfliegen, sie bleibt versteckt", "outcomes": [
           {"text": "Iyen Thal nickt. »Bringt ihn nach Haven Prime. Und glaubt dort niemandem mit einer Werftkennung.«", "effects": {"story": "varen_kollegin"}}

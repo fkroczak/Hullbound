@@ -50,10 +50,14 @@ static func discover(kind: String, id: String) -> bool:
 	if id == "" or is_known(kind, id):
 		return false
 	_known[kind][id] = true
+	save()
+	return true
+
+
+static func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(_known))
-	return true
 
 
 ## Alle Schiffe aus data/ships, die eigenen zuerst (Frachter vorn), dann nach Hülle.
