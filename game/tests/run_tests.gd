@@ -3702,8 +3702,8 @@ func test_event_ships_show_exterior() -> void:
 	var with_ship := 0
 	for e: Dictionary in data.events:
 		var ship_id := str(e.get("ship", ""))
-		if ship_id == "":
-			continue
+		if ship_id == "" or ship_id == RunState.ENEMY_SHIP:
+			continue  # @gegner: der Gegner am Kampfknoten (test_parley_shows_enemy_and_peace_skips_battle)
 		with_ship += 1
 		var path := "res://data/ships/%s.json" % ship_id
 		check(FileAccess.file_exists(path), "Ereignis %s: Schiff %s fehlt" % [e.id, ship_id])
@@ -3838,3 +3838,154 @@ func test_run_share_encodes_and_tracks_sent_logs() -> void:
 	RunLog.dir = RunLog.DIR
 	Settings.set_value("share_logs", old_share)
 	Loc.set_language("de")  # set_value wendet die Sprache aus den Einstellungen an
+
+
+# --- Begegnungen, Verhandlungen, Gespräche ---
+
+
+## Erster Kampfknoten ohne Elite, als aktueller Knoten (unbesucht, nicht geschafft).
+func _at_battle_node(run: RunState) -> int:
+	var elite := run.elite_ids()
+	for n: Dictionary in run.map.nodes:
+		if n.type == "kampf" and not elite.has(n.id):
+			run.current = n.id
+			return n.id
+	return -1
+
+
+func test_encounters_placed_on_empty_and_battle_nodes() -> void:
+	var empty := 0
+	var battle := 0
+	for seed_value in 12:
+		var run := RunState.new(seed_value, RunState.MODE_HUNT, BASE)
+		var elite := run.elite_ids()
+		check(not run.node_events.has(run.current), "Begegnung am Startknoten")
+		for id: int in run.node_events:
+			var n: Dictionary = run.map.node(id)
+			var pool := str(run.events.get_event(run.node_events[id]).get("pool", ""))
+			if n.type == "leer":
+				check(pool == "begegnung", "Leeres System mit Ereignis aus Pool %s" % pool)
+				empty += 1
+			elif n.type == "kampf":
+				check(pool == "verhandlung", "Kampfknoten mit Ereignis aus Pool %s" % pool)
+				check(not elite.has(id), "Verhandlung an einem Elite-Knoten")
+				battle += 1
+	check(empty >= 6 and battle >= 6, "Zu wenige Begegnungen: %d leer, %d Kampf" % [empty, battle])
+
+
+func test_encounter_opens_on_arrival_at_empty_node() -> void:
+	var run: RunState
+	var target := -1
+	for seed_value in 20:
+		run = RunState.new(seed_value, RunState.MODE_ENDLESS, BASE)
+		for id: int in run.node_events:
+			if run.map.node(id).type == "leer":
+				target = id
+		if target >= 0:
+			break
+	check(target >= 0, "Keine Begegnung auf der Karte")
+	if target < 0:
+		return
+	run.visited.erase(target)
+	run.current = target
+	run._open_node_dialog()
+	check(not run.dialog.is_empty() and str(run.dialog.get("ship", "")) != "", "Begegnung zeigt kein Schiff")
+	check(not run.needs_battle(), "Begegnung im leeren System erzwingt einen Kampf")
+
+
+func test_parley_shows_enemy_and_peace_skips_battle() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var id := _at_battle_node(run)
+	var enemy_ship := str(run.enemy_spec().ship).get_file().get_basename()
+	run.fuel = 5
+	run._open_event("v_tauschhandel")
+	check(run.dialog.get("ship", "") == enemy_ship, "Verhandlung zeigt nicht den Gegner (%s statt %s)" % [run.dialog.get("ship", ""), enemy_ship])
+	check(not run.needs_battle(), "Kampf beginnt, bevor die Verhandlung vorbei ist")
+	check(run.choose(0), "Tausch nicht wählbar")  # 1 Treibstoff gegen Ersatzteile: Frieden
+	check(run.dialog.choices[0].text == "Weiter", "Nach dem Frieden steht %s statt Weiter" % run.dialog.choices[0].text)
+	run.choose(0)
+	check(run.cleared.has(id) and not run.needs_battle(), "Frieden erspart den Kampf nicht")
+
+
+func test_parley_failure_starts_node_battle() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var id := _at_battle_node(run)
+	run._open_event("v_wegezoll")
+	var attack := -1
+	for i in run.dialog.choices.size():
+		if run.dialog.choices[i].text == "Angreifen":
+			attack = i
+	check(attack >= 0, "Option Angreifen fehlt")
+	run.choose(attack)
+	check(run.dialog.choices[0].text == "Kampf!", "Gescheiterte Verhandlung kündigt keinen Kampf an")
+	run.choose(0)
+	check(run.needs_battle() and not run.cleared.has(id) and not run.pending_battle.has(id),
+		"Nach der Verhandlung kein normaler Kampf gegen den Gegner am Knoten")
+
+
+func test_talk_shows_captain_for_own_lines() -> void:
+	var run := RunState.new(3, RunState.MODE_HUNT, BASE)
+	var captain := ""
+	for m in run.ship.crew:
+		if m.is_captain():
+			captain = m.display_name.get_slice(" ", 0)
+	run._open_event("piratenzoll")
+	var talk: Array = run.dialog.get("talk", [])
+	check(talk.size() == 3, "Gespräch hat %d Zeilen" % talk.size())
+	if talk.size() == 3:
+		check(not talk[0].own and talk[0].who == "Kutter-Kapitän", "Gegenseite falsch: %s" % talk[0].who)
+		check(talk[1].own and talk[1].who == captain, "Eigene Zeile nicht beim Captain (%s)" % talk[1].who)
+	var book := EventBook.load_default()
+	check(book.validate().is_empty(), "Ereignisse: %s" % ", ".join(book.validate()))
+
+
+func test_prolog_hazards_barely_hurt() -> void:
+	var p := _prolog_planet()
+	p.hurt_scale = PlanetState.PROLOG_HURT_SCALE
+	p.calm = true
+	var m: CrewMember = p.crew[0]
+	var gas := Vector2i(-1, -1)
+	for y in p.size.y:
+		for x in p.size.x:
+			if p.is_gas(Vector2i(x, y)) and gas.x < 0:
+				gas = Vector2i(x, y)
+	m.tile = gas
+	m.home_tile = gas
+	var before := m.hp
+	for i in 50:  # 5 s im Gas
+		p.update(0.1)
+	check(before - m.hp <= PlanetState.GAS_DPS * 5.0 * PlanetState.PROLOG_HURT_SCALE + 0.01,
+		"Gas im Prolog zu stark: %.1f LP in 5 s" % (before - m.hp))
+	for cloud: Dictionary in p.clouds:
+		check(p.cloud_offset(cloud) == Vector2.ZERO, "Gas treibt im Prolog")
+
+
+func test_prolog_scout_holds_fire_until_target() -> void:
+	var battle := Battle.new(ShipState.new(_layout()), _enemy_ship(), 1)
+	battle.enemy_hold = true
+	var hull := battle.player.hull
+	for i in 300:  # 30 s
+		battle.update(0.1)
+	check(battle.player.hull == hull and battle.projectiles.is_empty(), "Späher schießt, obwohl er das Feuer hält")
+	battle.enemy_hold = false
+	var charged := false
+	for i in 100:
+		battle.update(0.1)
+		for w in battle.enemy.weapons:
+			charged = charged or w.charge > 0.0
+	check(charged, "Gegnerwaffen laden nach der Freigabe nicht")
+
+
+func test_sector_arrival_sometimes_meets_a_ship() -> void:
+	var met := 0
+	for seed_value in 12:
+		var run := RunState.new(seed_value, RunState.MODE_HUNT, BASE)
+		run.current = run.map.boss_id()
+		run.finish_battle("sieg")
+		run.fuel = 5
+		check(run.leave_sector(), "Sektorsprung geht nicht")
+		if not run.dialog.is_empty():
+			met += 1
+			check(run.events.get_event(run._ctx.id).get("pool", "") == "begegnung", "Ankunft öffnet kein Begegnungsereignis")
+	check(met >= 2 and met <= 10, "Begegnung bei Sektorankunft in %d von 12 Runs" % met)
+

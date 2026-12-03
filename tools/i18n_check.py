@@ -109,10 +109,16 @@ def keys_from_data() -> dict:
         add(e.get("quest"), where)
         for text in e.get("scan", {}).values():  # Planeten-Scan (Sensors)
             add(text, where)
+        for who, line in e.get("talk", []):  # Gespräch: Sprecher (außer dem eigenen Captain) und Zeile
+            add(None if who == "@du" else who, where)
+            add(line, where)
         for c in e.get("choices", []):
             add(c.get("text"), where)
             for o in c.get("outcomes", []):
                 add(o.get("text"), where)
+                for who, line in o.get("talk", []):
+                    add(None if who == "@du" else who, where)
+                    add(line, where)
     for f in json.loads((data / "story.json").read_text(encoding="utf-8"))["fragments"]:
         for key in ("chapter", "title", "text", "hint"):
             add(f.get(key), f"data/story.json#{f['id']}")

@@ -447,6 +447,7 @@ func _start_battle() -> void:
 	battle.flee_chance = run.enemy_flee_chance()
 	battle.flee_hull = run.enemy_flee_hull()
 	battle.enemy_may_flee = battle.flee_chance > 0.0
+	battle.enemy_hold = Game.tutorial  # Prolog: der Späher schießt erst, wenn du ein Ziel gewählt hast
 	var boss_intro := _setup_boss_battle()
 	effects.battle = battle
 	enemy_view.setup(enemy)
@@ -967,6 +968,8 @@ func _process(delta: float) -> void:
 	run.run_log.play_time += delta
 	delta *= Settings.speed()
 	if battle:
+		if battle.enemy_hold and (battle.player_has_target() or not coach.current_id() in ["scout", "target"]):
+			battle.enemy_hold = false
 		battle.update(delta)
 		for e in battle.take_events():
 			_on_battle_event(e)

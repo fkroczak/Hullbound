@@ -77,6 +77,13 @@ var pickups: Dictionary = {}
 var found: Array[String] = []
 ## Prolog: Figuren fallen nicht unter 1 LP (der Prolog soll nicht scheitern).
 var protected := false
+## Faktor auf allen Schaden durch Gas, Feuer und Ersticken (Prolog: PROLOG_HURT_SCALE, kaum Schaden,
+## damit niemand verletzt wird, während man noch einen Hinweis liest).
+var hurt_scale := 1.0
+const PROLOG_HURT_SCALE := 0.15
+## Windstille: Gaswolken bleiben liegen, wo die Karte sie zeigt (Prolog: kein Gas, das unbemerkt
+## auf die Figuren treibt, während ein Hinweis offen ist).
+var calm := false
 ## Countdown in Sekunden (< 0 = aus), z. B. Näherungsalarm.
 var alarm := -1.0
 ## Geöffnete Luken und gelöschte Brände seit Start (für Aufgaben im Prolog).
@@ -367,7 +374,7 @@ func _build_clouds(cells: Dictionary, vents: Array[Vector2i]) -> void:
 
 ## Versatz einer Wolke im Wind (Kacheln, nicht gerundet).
 func cloud_offset(cloud: Dictionary) -> Vector2:
-	if cloud.vent:
+	if cloud.vent or calm:
 		return Vector2.ZERO
 	return Vector2(wind) * GAS_SWAY * sin(TAU * gas_time / GAS_PERIOD + float(cloud.phase))
 
@@ -658,7 +665,7 @@ func _adjacent(t: Vector2i) -> Array[Vector2i]:
 
 
 func _hurt(m: CrewMember, amount: float) -> void:
-	m.hp = maxf(m.hp - amount, 1.0 if protected else 0.0)
+	m.hp = maxf(m.hp - amount * hurt_scale, 1.0 if protected else 0.0)
 	if m.hp <= 0.0:
 		crew.erase(m)
 		lost.append(m)

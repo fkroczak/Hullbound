@@ -28,7 +28,7 @@ Jede Entscheidung mit Begründung und wo man sie ändert. Abschnitte mit „(Rü
 | Entern Schritte 2–5 | Entern Schritte 2–5 | umgesetzt; Reparaturbots, Einzelauswahl beim Beamen und Kith’ra-Kaperschiff offen |
 | Prolog (ersetzt Tutorial) | Prolog und Planetenkarte | umgesetzt, automatischer Durchlauf `game/tests/drive_prolog.gd` |
 | Run-Protokoll | Run-Protokoll und Kleinentscheidungen | umgesetzt (`user://runlogs/`) |
-| Bosse je Sektor, Finale | Bosse je Sektor | umgesetzt; eigene Sprites und Beute-Balancing offen |
+| Bosse je Sektor, Finale | Bosse je Sektor | umgesetzt; eigene Sprites umgesetzt (siehe „Eigene Grafiken für Bosse, Drohnen und Planetenobjekte“), Beute-Balancing offen |
 | Planeten im Run | Planeten im Run | umgesetzt, 6 Ketten; Planeten-Scan und Sprites offen |
 | Zusammenspiel | Integrations-Prüfung | geprüft, Fehler behoben |
 | Faltantrieb / Systemerkundung | `docs/konzept-faltantrieb.md` | nur Konzept |
@@ -367,3 +367,20 @@ Anlass: Run-Protokoll (Jagd, normal, Frachter): Ein Schwerer Kutter tötete in S
 | Farben | Luftmangel violett (`HudStyle.COLOR_AIR`) mit Streifen „/“ (andersherum als die grauen Streifen leerer Erweiterungsräume), unter 10 % wandernd mit „O2“-Schild; Schaden bleibt rot, flächig mit Rahmen. Die Luftfläche lässt den roten Rahmen frei. Erstickende haben violette Lebensbalken. Legende mit Farbschlüssel | Wunsch: Luftmangel und Schaden waren beide rot | `ShipView._draw_oxygen/_hatch`, `CrewPanel`, `Legend.COLOR_KEY`, `PlanetView.LOW_AIR` |
 
 Prüfen: `run_tests.gd` (229 Tests) und die Rauchtests ohne Skriptfehler; Bildschirmfotos unter xvfb angesehen (Farben alt und neu, Rückzug, Warnung, Legende).
+
+## Gespräche, Begegnungen, Verhandlungen, Prolog ohne Lese-Schaden (Wunsch Spielleiter, 2.12.2026)
+
+| Was | Entscheidung | Warum | Wo ändern |
+| --- | --- | --- | --- |
+| Gespräche (Rückfrage „Ego-Perspektive oder Interview“) | Als Interview: unter dem Ereignistext je Zeile links der Sprecher, daneben die Zeile mit hängendem Einzug. Die Gegenseite steht in Orange, die eigenen Zeilen in Grün unter dem Vornamen des Captains (Ich-Perspektive). Auch Ausgänge können antworten | Zwei Parteien sind sofort unterscheidbar, und die Spielenden sprechen selbst. Ganz in Ich-Form zu erzählen hätte alle Ereignistexte umgeschrieben | `talk` in `data/events.json` (Sprecher `@du` = Captain), `RunState._talk`, `EventDialog._draw_body` |
+| Umgestellte Ereignisse | Piratenzoll, Schmuggler, Havarierter Gildenfrachter, Geleitschutz und die drei Notsignal-Antworten sprechen jetzt als Gespräch | Dort reden schon vorher zwei Parteien | `data/events.json` |
+| Begegnungen in leeren Systemen | 70 % der leeren Systeme haben ein fremdes Schiff (Pool `begegnung`, 8 Ereignisse): Gildenkonvoi, Flüchtlingsschiff, Kontrolle der Gilde, Fliegende Händlerin, Veyari-Pilger, Frachter in Not? (Falle mit Kampf möglich), Kith'ra-Kundschafter, Bergungsschlepper. Meist friedlich; Spezies- und Gildenbrief-Optionen wie bei Ereignissen | Wunsch: nicht immer in ein leeres Feld springen. Leere Systeme sind mit 13 % selten, darum eine hohe Chance | `encounters.empty_chance` in `data/run.json`, `RunState._place_encounters` |
+| Ankunft im neuen Sektor | In 50 % der Sektorsprünge wartet am Startpunkt ein Schiff aus dem Pool `begegnung` (keines, das schon auf dieser Karte liegt) | Wunsch „bei Ankunft in einem Sektor“ | `encounters.sector_chance`, `RunState._sector_encounter` |
+| Verhandeln statt sofort kämpfen | 35 % der Kampfknoten (ohne Elite) beginnen mit einem Funkspruch (Pool `verhandlung`, 5 Ereignisse: Wegezoll, Waffen im Anschlag, Falsche Flagge, Hungrige Piraten, Ein Flüstern im Funk). Das Bild zeigt den Gegner, der dort wartet (`ship: @gegner`). Effekt `peace` erspart den Kampf (Knoten gilt als geschafft, Protokoll `peace`), sonst greift genau dieser Gegner an, mit normaler Beute. Der Knopf zeigt dann „Kampf!“ | Wunsch: mal Kampf, mal diplomatischer Weg. Der normale Gegner bleibt, damit Stufe, Elite und Beute stimmen | `encounters.battle_chance`, Effekt `peace` in `RunState._apply`, `RunState._event_ship` |
+| Kosten der Diplomatie | Frieden kostet meist etwas (Rohstoffe, Treibstoff) oder ist ein Glücksspiel (45–70 %). Spezies-Optionen (Ormok, Veyari, Androide) und der Gildenbrief bringen ihn sicherer und manchmal mit Beute | Verhandeln soll keine Gratis-Abkürzung um alle Kämpfe sein; Kampf bringt weiter die volle Beute | `data/events.json` |
+| Schiffe der Begegnungen | Vorhandene Außenhüllen, eingefärbt (Frachter, Schlepper, Korvette, Kanonenboot). Kämpfe gibt es nur in Begegnungen mit Piraten (der Gegner kommt aus der normalen Stufe) | Ein Kampf gegen ein anderes Schiff als das gezeigte wäre verwirrend | `ship`, `ship_tint` je Ereignis |
+| Prolog: kein Schaden beim Lesen | Auf Keth-4 wirken Gas, Feuer und Ersticken nur zu 15 %, und das Gas treibt nicht (keine Wolke, die unbemerkt auf die Figuren zieht, während ein Hinweis offen ist). An Bord hält der Jäger-Späher das Feuer, bis ein Ziel gewählt ist (oder der Schritt übersprungen wurde); seine Waffen laden so lange nicht | Wunsch: Man kann beim Lesen nichts tun, wird aber verletzt. Die Gefahr bleibt sichtbar und kostet beim Durchlaufen etwas, das Heilen am Medkit lohnt sich weiter | `PlanetState.PROLOG_HURT_SCALE`, `PlanetState.calm`, `Battle.enemy_hold`, `ship_screen.gd` (`_process`) |
+
+Prüfen: `run_tests.gd` (238 Tests, neu: Begegnungen, Verhandlung mit Frieden und mit Kampf, Gespräch mit Captain, Sektorankunft, Prolog-Schaden, Späher hält das Feuer), Rauchtests ohne Skriptfehler, `tools/i18n_check.py` vollständig; Bildschirmfotos der Gesprächsdialoge unter xvfb angesehen.
+
+**Offen:** Chancen und Kosten nach Testspielen abstimmen (Protokoll zählt `peace`); weitere Gespräche in Aufträgen und Planetenketten.

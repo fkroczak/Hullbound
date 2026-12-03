@@ -213,6 +213,7 @@ func _setup_sector() -> void:
 			node_events[n.id] = id
 			used[id] = true
 	_place_planets()
+	_place_encounters()
 
 
 ## Eigener Sprung vom geschafften Ausgang in den nächsten Sektor. Kostet wie jeder Sprung Treibstoff.
@@ -228,6 +229,7 @@ func leave_sector() -> bool:
 	_pay_jump()
 	total_jumps += 1
 	next_sector()
+	_sector_encounter()
 	return true
 
 
@@ -555,6 +557,10 @@ func _open_node_dialog() -> void:
 			_open_repair()
 		"planet":
 			_open_event(node_events.get(current, ""))
+		"leer", "kampf":
+			# Begegnung (fremdes Schiff) bzw. Funkspruch vor dem Kampf, siehe _place_encounters
+			if node_events.has(current) and not cleared.has(current):
+				_open_event(node_events[current])
 
 
 ## Ohne Treibstoff festsitzen: Notsignal senden (auch am geschafften Ausgang).
@@ -774,8 +780,37 @@ func _open_event(id: String) -> void:
 		choices.append({"text": label, "enabled": enabled, "special": req.has("flag") or req.has("species")})
 		options.append(c)
 	dialog = {"title": Loc.t(e.title), "text": Loc.t(e.text), "scene": e.get("scene", ""), "choices": choices,
-		"ship": e.get("ship", ""), "ship_tint": e.get("ship_tint", "")}
+		"ship": _event_ship(e), "ship_tint": e.get("ship_tint", ""), "talk": _talk(e.get("talk", []))}
 	_ctx = {"kind": "event", "id": id, "options": options}
+
+
+## Schiff im Ereignisbild: `ship` aus dem Ereignis; ENEMY_SHIP zeigt den Gegner, der an diesem
+## Knoten wartet (Funkspruch vor dem Kampf).
+const ENEMY_SHIP := "@gegner"
+func _event_ship(e: Dictionary) -> String:
+	var ship_id := str(e.get("ship", ""))
+	if ship_id == ENEMY_SHIP:
+		return str(enemy_spec().get("ship", "")).get_file().get_basename()
+	return ship_id
+
+
+## Sprecher für die eigenen Zeilen im Gespräch (`talk`): der Captain.
+const TALK_SELF := "@du"
+## Gespräch als Interview: [[Sprecher, Zeile], …] -> [{who, line, own}], übersetzt. TALK_SELF
+## steht für den eigenen Captain (Ich-Perspektive), sonst der Name der Gegenseite.
+func _talk(lines: Array) -> Array:
+	var out: Array = []
+	for entry: Array in lines:
+		var own := str(entry[0]) == TALK_SELF
+		var who := Loc.t(str(entry[0]))
+		if own:
+			who = Loc.t("Du")
+			for m in ship.crew:
+				if m.is_captain():
+					who = m.display_name.get_slice(" ", 0)
+					break
+		out.append({"who": who, "line": Loc.t(str(entry[1])), "own": own})
+	return out
 
 
 ## Ist jemand dieser Spezies an Bord?
@@ -801,14 +836,16 @@ func _choose_event(index: int) -> void:
 	var text: String = Loc.t(outcome.text)
 	if not parts.is_empty():
 		text += "\n\n" + " · ".join(parts)
-	var follow := Loc.t("Kampf!") if outcome.get("battle", false) else Loc.t("Weiter")
+	var fights: bool = bool(outcome.get("battle", false)) or (outcome.get("next", "") == "" and node().type == "kampf"
+		and not cleared.has(current) and not sector_cleared)  # Verhandlung gescheitert: der Gegner am Knoten greift an
+	var follow := Loc.t("Kampf!") if fights else Loc.t("Weiter")
 	if result == "verloren":
 		follow = Loc.t("Run vorbei")
 	elif result == "geschafft":
 		follow = Loc.t("Ende")
 	dialog = {"title": dialog.title, "text": text, "scene": dialog.scene,
 		"choices": [{"text": follow, "enabled": true, "special": false}],
-		"ship": dialog.get("ship", ""), "ship_tint": dialog.get("ship_tint", "")}
+		"ship": dialog.get("ship", ""), "ship_tint": dialog.get("ship_tint", ""), "talk": _talk(outcome.get("talk", []))}
 	_ctx = {"kind": "result", "battle": outcome.get("battle", false), "victory": outcome.get("victory", {}),
 		"next": outcome.get("next", ""), "walk": outcome.get("walk", {}), "title": dialog.title}
 	if not (_ctx.walk as Dictionary).is_empty():
@@ -1407,6 +1444,10 @@ func _apply(effects: Dictionary) -> Array[String]:
 		parts.append(Loc.t("Die Jäger rücken einen Sprung vor"))
 	if effects.get("land", false):
 		run_log.note("landed", true)
+	if effects.get("peace", false):
+		cleared[current] = "frieden"  # Verhandelt statt gekämpft: der Gegner zieht ab
+		run_log.note("peace", true)
+		parts.append(Loc.t("Kein Kampf"))
 	if effects.has("story") and Codex.discover(Codex.KIND_STORY, str(effects.story)):
 		parts.append(Loc.t("Neu im Lexikon: %s") % Loc.t(str(Codex.story(str(effects.story)).get("title", effects.story))))
 	if effects.has("ending"):
@@ -1789,6 +1830,52 @@ func _place_planets() -> void:
 		map.nodes[id].type = "planet"
 		node_events[id] = chain
 		used[chain] = true
+
+
+## Begegnungen (data/run.json, encounters): Manche leeren Systeme haben ein fremdes Schiff (Pool
+## „begegnung“: Durchreisende, Patrouillen, Händler; meist friedlich, manchmal mit Verhandlung, die
+## im Kampf enden kann). Manche Kampfknoten beginnen mit einem Funkspruch (Pool „verhandlung“):
+## Erst wird geredet, Effekt `peace` erspart den Kampf, sonst greift der Gegner am Knoten an. Nie an
+## Elite-Knoten, am Start oder im Prolog (dort sind die Nachbarn fest leer). Eigener Zufall, damit
+## Karte, Ereignisse und Planeten gleich bleiben.
+func _place_encounters() -> void:
+	var cfg: Dictionary = rules.get("encounters", {})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "begegnung"])
+	var used := {}
+	var elite := elite_ids()
+	for n in map.nodes:
+		if n.id == current or node_events.has(n.id):
+			continue
+		var pool := ""
+		var chance := 0.0
+		if n.type == "leer":
+			pool = "begegnung"
+			chance = float(cfg.get("empty_chance", 0.0))
+		elif n.type == "kampf" and not elite.has(n.id):
+			pool = "verhandlung"
+			chance = float(cfg.get("battle_chance", 0.0))
+		if pool == "" or rng.randf() >= chance:
+			continue
+		var id := events.pick(pool, rng, used)
+		if id != "":
+			node_events[n.id] = id
+			used[id] = true
+
+
+## Ankunft im neuen Sektor: mit encounters.sector_chance wartet am Startpunkt ein fremdes Schiff
+## (Pool „begegnung“, keines, das schon auf dieser Karte liegt).
+func _sector_encounter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, sector, "ankunft"])
+	if result != "" or rng.randf() >= float(rules.get("encounters", {}).get("sector_chance", 0.0)):
+		return
+	var used := {}
+	for id: int in node_events:
+		used[node_events[id]] = true
+	var event := events.pick("begegnung", rng, used)
+	if event != "":
+		_open_event(event)
 
 
 ## Außenteam starten: Die Karte entsteht per Seed aus Bausteinen (PlanetState.generate). Jede Karte

@@ -1,5 +1,5 @@
 {
-  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). ship: fremdes Schiff (ID aus data/ships), erscheint rechts als Außenhülle ohne Räume, solange der Dialog offen ist; ship_tint färbt es ein (z. B. Gildenfrachter statt des eigenen Frachters). Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
+  "_doc": "Ereignisse der Sternenkarte. pool: ereignis (normale Systeme), notsignal (Notsignal ohne Treibstoff), auftrag (Abschluss eines Auftrags, nur über den Effekt quest), finale (nach dem letzten Boss der Jagd), begegnung (fremdes Schiff in manchen leeren Systemen, data/run.json encounters), verhandlung (Funkspruch vor dem Kampf an manchen Kampfknoten: Effekt peace erspart den Kampf, sonst greift der Gegner des Knotens an; ship muss @gegner sein). quest: kurzer Name des Auftrags für die Karte (bei Abschlussereignissen). frist: so viele Sprünge bleiben bis zum Ziel, sonst scheitert der Auftrag; fail: Effekte beim Scheitern. beacon: auf der Karte als NOTRUF sichtbar. scene: Bild links (wrack, planet, notruf, station, schiff, asteroiden, nebel). ship: fremdes Schiff (ID aus data/ships), erscheint rechts als Außenhülle ohne Räume, solange der Dialog offen ist; ship_tint färbt es ein (z. B. Gildenfrachter statt des eigenen Frachters); @gegner zeigt den Gegner, der am Knoten wartet. talk: Gespräch als Interview, Liste von [Sprecher, Zeile]; Sprecher @du ist der eigene Captain. Auch Ausgänge können talk haben. Choice: text, cost {fuel, scrap} wird vorher abgezogen und ist Bedingung, requires {flag, species, crew_min} blendet die Option sonst aus (flag, species: jemand dieser Spezies an Bord) bzw. graut sie aus. Outcome: weight, text, effects {scrap, fuel, hull, hull_full, crew_hp, crew_lose, crew_add (species: feste Spezies), flag, weapon (Waffe einbauen oder ins Lager), quest (Auftrag: ID des Abschlussereignisses, Ziel wird auf der Karte markiert), ending (Ende des Runs nach dem Finale: konkordat oder zerstoert), peace (Gegner am Kampfknoten zieht ab, kein Kampf)}, battle (danach Kampf), victory (Effekte nach dem Sieg), next (Folgeereignis).",
   "events": [
     {
       "id": "wrack_frachter", "pool": "ereignis", "scene": "wrack",
@@ -63,7 +63,8 @@
     {
       "id": "havarierter_frachter", "ship": "mensch_frachter", "ship_tint": "#E8D9B0", "pool": "ereignis", "scene": "schiff",
       "title": "Havarierter Gildenfrachter",
-      "text": "Ein Frachter der Händlergilde treibt mit ausgefallenem Antrieb. Die Kapitänin bittet um eine Starthilfe aus eurem Reaktor.",
+      "text": "Ein Frachter der Händlergilde treibt mit ausgefallenem Antrieb.",
+      "talk": [["Kapitänin Leda", "Unser Antrieb ist tot. Eine Starthilfe aus eurem Reaktor, mehr brauchen wir nicht."]],
       "choices": [
         {"text": "Starthilfe geben", "cost": {"fuel": 1}, "outcomes": [
           {"text": "Der Antrieb springt an. Die Kapitänin schickt ihre Mechaniker herüber und gibt euch einen Gildenbrief: Händler machen euch künftig bessere Preise.", "effects": {"hull": 6, "flag": "gilde_freund"}}
@@ -89,7 +90,12 @@
     {
       "id": "piratenzoll", "ship": "piraten_kutter", "pool": "ereignis", "scene": "schiff",
       "title": "Piratenzoll",
-      "text": "Ein Kutter bremst neben euch ab. Auf allen Kanälen: „Zoll für die Durchreise. Zahlt, oder wir holen ihn uns.“",
+      "text": "Ein Kutter bremst neben euch ab, die Geschütze ausgefahren. Dann auf allen Kanälen:",
+      "talk": [
+        ["Kutter-Kapitän", "Zoll für die Durchreise. Zahlt, oder wir holen ihn uns."],
+        ["@du", "Wie viel?"],
+        ["Kutter-Kapitän", "Acht Teile. Heute ist mein großzügiger Tag."]
+      ],
       "choices": [
         {"text": "Zoll zahlen", "cost": {"scrap": 8}, "outcomes": [
           {"text": "Die Piraten nehmen die Teile und ziehen ab.", "effects": {}}
@@ -106,7 +112,8 @@
     {
       "id": "schmuggler", "ship": "pluenderer", "pool": "ereignis", "scene": "schiff",
       "title": "Schmuggler",
-      "text": "Ein nervöser Pilot bietet Treibstoff aus unklarer Quelle an, günstig und ohne Fragen.",
+      "text": "Ein nervöser Pilot ruft euch auf einem verschlüsselten Kanal an.",
+      "talk": [["Schmuggler", "Treibstoff, sauber wie Quellwasser. Fast. Drei Kanister für sechs Teile, keine Fragen."]],
       "choices": [
         {"text": "3 Treibstoff kaufen", "cost": {"scrap": 6}, "outcomes": [
           {"weight": 0.85, "text": "Der Treibstoff ist sauber. Ein guter Handel.", "effects": {"fuel": 3}},
@@ -162,7 +169,8 @@
     {
       "id": "geleitschutz", "ship": "mensch_frachter", "ship_tint": "#E8D9B0", "pool": "ereignis", "scene": "schiff", "beacon": true,
       "title": "Geleitschutz",
-      "text": "Eine Frachterkapitänin der Gilde wird von Piraten verfolgt und bittet euch, sie zu decken.",
+      "text": "Ein Frachter der Gilde rast mit Piraten im Nacken durchs System.",
+      "talk": [["Kapitänin Senna", "Zwei Kutter hinter uns! Bitte, deckt uns!"]],
       "choices": [
         {"text": "Den Piraten entgegenfliegen", "outcomes": [
           {"text": "Ihr stellt euch zwischen Frachter und Kutter.", "battle": true, "victory": {"fuel": 3, "flag": "gilde_freund"}}
@@ -174,7 +182,8 @@
     {
       "id": "notsignal_haendler", "ship": "mensch_frachter", "ship_tint": "#D9E6C8", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
       "title": "Ein Händler antwortet",
-      "text": "Ein kleiner Händler hat euer Notsignal aufgefangen. Treibstoff hat er, umsonst gibt es nichts.",
+      "text": "Ein kleiner Händler hat euer Notsignal aufgefangen.",
+      "talk": [["Händler", "Treibstoff hab ich. Umsonst gibt es aber nichts."]],
       "choices": [
         {"text": "3 Treibstoff kaufen", "cost": {"scrap": 9}, "outcomes": [
           {"text": "Er pumpt den Treibstoff herüber.", "effects": {"fuel": 3}}
@@ -188,6 +197,7 @@
       "id": "notsignal_piraten", "ship": "piraten_kutter", "pool": "notsignal", "weight": 0.4, "scene": "schiff",
       "title": "Piraten antworten",
       "text": "Auf euer Notsignal antwortet nicht die Gilde, sondern ein Piratenkutter mit vollen Tanks.",
+      "talk": [["Piratin", "Ein Frachter mit leeren Tanks? Was für ein Glück. Für uns."]],
       "choices": [
         {"text": "Kämpfen und die Tanks erbeuten", "outcomes": [
           {"text": "Die Piraten greifen an.", "battle": true, "victory": {"fuel": 3}}
@@ -198,6 +208,7 @@
       "id": "notsignal_patrouille", "ship": "kanonenboot", "pool": "notsignal", "weight": 0.2, "scene": "station",
       "title": "Gildenpatrouille",
       "text": "Eine Patrouille der Händlergilde schwenkt auf euer Signal ein.",
+      "talk": [["Patrouillenführer", "Hier Gildenpatrouille. Was ist euer Problem, Frachter?"], ["@du", "Leere Tanks."]],
       "choices": [
         {"text": "[Gildenbrief] Hilfe erbitten", "requires": {"flag": "gilde_freund"}, "outcomes": [
           {"text": "Für Freunde der Gilde ist das selbstverständlich: volle Tanks.", "effects": {"fuel": 4}}
@@ -517,6 +528,271 @@
         ]},
         {"text": "Den Kristall zerstören", "outcomes": [
           {"text": "Ein Schlag mit dem Werkzeug, ein letztes Flackern. Kein Name wird genannt, kein Faltkern wird nachgebaut. Die Jäger haben ihr Ziel verloren, das Konkordat seine Wahrheit. Manche Welten bleiben dafür ungefaltet.", "effects": {"ending": "zerstoert"}}
+        ]}
+      ]
+    },
+    {
+      "id": "v_wegezoll", "pool": "verhandlung", "scene": "schiff", "ship": "@gegner",
+      "title": "Funkspruch: Wegezoll",
+      "text": "Kaum seid ihr aus dem Sprung, schwenken die Geschütze eines Piratenschiffs auf euch. Dann knackt der Funk.",
+      "talk": [
+        ["Piratin Vell", "Hübscher Frachter. Hier fliegt keiner durch, ohne zu zahlen."],
+        ["@du", "Wir haben kaum genug für uns selbst."],
+        ["Piratin Vell", "Dann zahlt ihr eben mit dem, was übrig ist."]
+      ],
+      "choices": [
+        {"text": "Zahlen", "cost": {"scrap": 10}, "outcomes": [
+          {"text": "Die Teile wandern hinüber. Die Geschütze schwenken weg.", "talk": [["Piratin Vell", "Kluge Entscheidung. Gute Reise."]], "effects": {"peace": true}}
+        ]},
+        {"text": "Herunterhandeln", "outcomes": [
+          {"weight": 0.5, "text": "Sie nimmt die Hälfte und lässt euch ziehen.", "talk": [["@du", "Fünf Teile, und ihr seht uns nie wieder."], ["Piratin Vell", "Na gut. Aber schnell."]], "effects": {"scrap": -5, "peace": true}},
+          {"weight": 0.5, "text": "Sie lacht, dann eröffnet sie das Feuer.", "talk": [["@du", "Fünf Teile, und ihr seht uns nie wieder."], ["Piratin Vell", "Feilschen? Mit mir?"]]}
+        ]},
+        {"text": "[Ormok] Zum Zweikampf fordern", "requires": {"species": "ormok"}, "outcomes": [
+          {"weight": 0.7, "text": "Euer Ormok brüllt die Herausforderung über alle Kanäle. Vell zögert, dann winkt sie ab.", "talk": [["Piratin Vell", "Nicht heute. Zieht weiter, Großer."]], "effects": {"peace": true}},
+          {"weight": 0.3, "text": "Vell nimmt an, aber nicht im Ring: Ihre Geschütze antworten."}
+        ]},
+        {"text": "Angreifen", "outcomes": [
+          {"text": "Ihr wartet nicht, bis sie es sich anders überlegt.", "talk": [["@du", "Wir zahlen nicht. Feuer frei!"]]}
+        ]}
+      ]
+    },
+    {
+      "id": "v_jaeger_warnung", "pool": "verhandlung", "scene": "schiff", "ship": "@gegner",
+      "title": "Waffen im Anschlag",
+      "text": "Ein Piratenschiff fängt euch ab. Die Waffen sind geladen, aber es schießt noch nicht.",
+      "talk": [
+        ["Kapitän Doruk", "Frachter! Ladung ablassen, Triebwerke aus."],
+        ["@du", "Hinter uns kommt die Jägerflotte. Wer uns aufhält, den holt sie gleich mit."],
+        ["Kapitän Doruk", "Die Jäger? Hier draußen?"]
+      ],
+      "choices": [
+        {"text": "Sensordaten der Front schicken", "outcomes": [
+          {"weight": 0.6, "text": "Doruk sieht die Daten durch. Kurz darauf springt sein Schiff davon, zum Abschied treibt ein Kanister herüber.", "talk": [["Kapitän Doruk", "Dann seid ihr eh schon tot. Hier, für die letzte Meile."]], "effects": {"fuel": 1, "peace": true}},
+          {"weight": 0.4, "text": "Er glaubt kein Wort.", "talk": [["Kapitän Doruk", "Netter Trick. Die Ladung, sofort!"]]}
+        ]},
+        {"text": "[Veyari] Das Faltecho vorspielen", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Eure Veyari spielt das Echo eines Faltsprungs ein, verzerrt und unheimlich. Auf der anderen Seite wird es still.", "talk": [["Kapitän Doruk", "Das reicht. Wir sind weg."]], "effects": {"peace": true}}
+        ]},
+        {"text": "Angreifen", "outcomes": [
+          {"text": "Ihr nutzt das Zögern und feuert zuerst."}
+        ]}
+      ]
+    },
+    {
+      "id": "v_falsche_flagge", "pool": "verhandlung", "scene": "schiff", "ship": "@gegner",
+      "title": "Falsche Flagge",
+      "text": "Ein Schiff mit gefälschter Gildenkennung ruft euch an. Die Stimme klingt zu freundlich.",
+      "talk": [
+        ["Funker", "Gildenkontrolle! Bitte Schilde senken und Andocken vorbereiten."],
+        ["@du", "Eure Kennung ist drei Jahre alt."],
+        ["Funker", "Wie bitte?"]
+      ],
+      "choices": [
+        {"text": "[Gildenbrief] Echte Gildenpapiere senden", "requires": {"flag": "gilde_freund"}, "outcomes": [
+          {"text": "Ihr schickt euren Gildenbrief samt Rückrufcode. Der Kanal bleibt stumm, dann springt das Schiff weg.", "talk": [["Funker", "Verzeihung, falsches Schiff!"]], "effects": {"peace": true}}
+        ]},
+        {"text": "Bluffen: Die Gilde ist schon unterwegs", "outcomes": [
+          {"weight": 0.45, "text": "Sie wollen es nicht darauf ankommen lassen und drehen ab.", "talk": [["@du", "Die echte Gildenkontrolle ist in zwei Minuten hier. Wollt ihr warten?"]], "effects": {"peace": true}},
+          {"weight": 0.55, "text": "Ein Blick auf die Sensoren genügt ihnen: Da kommt niemand.", "talk": [["Funker", "Netter Versuch."]]}
+        ]},
+        {"text": "Schilde hoch, Waffen laden", "outcomes": [
+          {"text": "Ihr spielt das Spiel nicht mit."}
+        ]}
+      ]
+    },
+    {
+      "id": "v_tauschhandel", "pool": "verhandlung", "scene": "schiff", "ship": "@gegner",
+      "title": "Hungrige Piraten",
+      "text": "Ein abgerissenes Piratenschiff hängt im Leerraum, die Triebwerke stottern. Die Geschütze zeigen trotzdem auf euch.",
+      "talk": [
+        ["Kapitänin Sela", "Wir wollen keinen Ärger. Nur Treibstoff. Gebt ihn uns, oder wir nehmen ihn."],
+        ["@du", "Und wenn wir tauschen?"],
+        ["Kapitänin Sela", "Tauschen? Wir haben Ersatzteile. Viele."]
+      ],
+      "choices": [
+        {"text": "Treibstoff gegen Ersatzteile", "cost": {"fuel": 1}, "outcomes": [
+          {"text": "Der Tausch geht glatt. Sela hält Wort.", "talk": [["Kapitänin Sela", "Ehrliche Leute. Selten hier draußen."]], "effects": {"scrap": 14, "peace": true}}
+        ]},
+        {"text": "[Androide] Ihren Antrieb fernwarten", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide findet den Fehler in ihrer Einspritzung in Minuten. Selas Triebwerke laufen wieder rund.", "talk": [["Kapitänin Sela", "Danke. Nehmt das, und vergesst, dass ihr uns gesehen habt."]], "effects": {"scrap": 10, "peace": true}}
+        ]},
+        {"text": "Ablehnen", "outcomes": [
+          {"weight": 0.4, "text": "Sela flucht, aber ihr Schiff ist zu schwach für einen Angriff. Sie lässt euch ziehen.", "effects": {"peace": true}},
+          {"weight": 0.6, "text": "Verzweiflung macht mutig: Sela eröffnet das Feuer.", "talk": [["Kapitänin Sela", "Dann eben auf die harte Tour!"]]}
+        ]}
+      ]
+    },
+    {
+      "id": "v_ueberlaeufer", "pool": "verhandlung", "scene": "schiff", "ship": "@gegner",
+      "title": "Ein Flüstern im Funk",
+      "text": "Das Piratenschiff vor euch lädt seine Waffen. Auf einem Nebenkanal meldet sich jemand, ganz leise.",
+      "talk": [
+        ["Navigator", "Leise. Ich bin ihr Navigator. Holt mich hier raus, und ich sorge dafür, dass ihre Geschütze klemmen."],
+        ["@du", "Warum sollten wir dir trauen?"],
+        ["Navigator", "Weil ihr keine bessere Wahl habt."]
+      ],
+      "choices": [
+        {"text": "Auf den Handel eingehen", "outcomes": [
+          {"weight": 0.6, "text": "Die Geschütze schweigen, eine Rettungskapsel löst sich. Die Piraten fluchen über alle Kanäle und springen davon.", "talk": [["Navigator", "Ich schulde euch was. Wo ist meine Koje?"]], "effects": {"crew_add": 1, "peace": true}},
+          {"weight": 0.4, "text": "Der Kapitän hat mitgehört. Ein Schrei im Funk, dann feuern die Geschütze."}
+        ]},
+        {"text": "Ablehnen und Waffen laden", "outcomes": [
+          {"text": "Ihr traut dem Angebot nicht.", "talk": [["@du", "Netter Versuch. Waffen klar!"]]}
+        ]}
+      ]
+    },
+    {
+      "id": "b_gildenkonvoi", "pool": "begegnung", "scene": "schiff", "ship": "mensch_frachter", "ship_tint": "#E8D9B0",
+      "title": "Gildenkonvoi",
+      "text": "Drei Frachter der Händlergilde ziehen in enger Formation vorbei. Die Positionslichter blinken einen Gruß.",
+      "talk": [["Konvoiführerin Ama", "Gute Reise, Frachter. Und haltet die Augen offen."]],
+      "choices": [
+        {"text": "Gruß erwidern", "outcomes": [
+          {"text": "Die Lichter blinken noch einmal, dann ist der Konvoi im Sprung verschwunden.", "effects": {}}
+        ]},
+        {"text": "Sensordaten austauschen", "outcomes": [
+          {"text": "Ihr tauscht Sensordaten. Die Gilde schickt etwas zum Dank mit.", "talk": [["@du", "Die Jägerflotte ist hinter uns. Meidet die Route nach links."], ["Konvoiführerin Ama", "Dann nehmen wir einen Umweg. Danke, Frachter."]], "effects": {"scrap": 5}}
+        ]},
+        {"text": "[Gildenbrief] Um Nachschub bitten", "requires": {"flag": "gilde_freund"}, "outcomes": [
+          {"text": "Für Freunde der Gilde gibt es einen vollen Kanister.", "talk": [["Konvoiführerin Ama", "Für euch immer."]], "effects": {"fuel": 1}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_fluechtlinge", "pool": "begegnung", "scene": "schiff", "ship": "schlepper", "ship_tint": "#B8C4D6",
+      "title": "Flüchtlingsschiff",
+      "text": "Ein überladener Bergungsschlepper kriecht durchs System. An jedem Bullauge drängen sich Gesichter.",
+      "talk": [
+        ["Pilot Hesk", "Wir kommen aus dem Vahl-System. Die Jäger haben alles genommen. Habt ihr Treibstoff übrig?"],
+        ["@du", "Wir sind selbst auf der Flucht."],
+        ["Pilot Hesk", "Dann wisst ihr, wie es ist."]
+      ],
+      "choices": [
+        {"text": "Treibstoff abgeben", "cost": {"fuel": 1}, "outcomes": [
+          {"weight": 0.6, "text": "Der Schlepper dankt mit Lichtsignalen. Eine junge Mechanikerin fragt, ob sie mit euch fliegen darf.", "talk": [["Pilot Hesk", "Nehmt sie mit. Bei euch hat sie bessere Chancen als bei uns."]], "effects": {"crew_add": 1}},
+          {"weight": 0.4, "text": "Hesk schickt zum Dank, was sie entbehren können.", "talk": [["Pilot Hesk", "Mögen die Sterne euch gnädig sein."]], "effects": {"scrap": 10}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [
+          {"text": "Ihr seht dem Schlepper nach, bis er in der Dunkelheit verschwindet.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_patrouille", "pool": "begegnung", "scene": "schiff", "ship": "kanonenboot", "ship_tint": "#9FB8D9",
+      "title": "Kontrolle der Gilde",
+      "text": "Ein Kanonenboot der Gilde legt sich längsseits. Die Waffen sind nicht geladen, aber die Scanner laufen.",
+      "talk": [
+        ["Leutnant Orrin", "Routinekontrolle. Fracht und Crewliste, bitte."],
+        ["@du", "Wir haben es eilig."],
+        ["Leutnant Orrin", "Das haben alle."]
+      ],
+      "choices": [
+        {"text": "[Gildenbrief] Brief vorzeigen", "requires": {"flag": "gilde_freund"}, "outcomes": [
+          {"text": "Orrin salutiert knapp.", "talk": [["Leutnant Orrin", "Freunde der Gilde. Nehmt das mit, die Route ist unsicher."]], "effects": {"fuel": 1}}
+        ]},
+        {"text": "Kontrolle zulassen", "outcomes": [
+          {"weight": 0.75, "text": "Der Scan findet nichts. Den Kristall halten die Sensoren für einen Reaktorkern.", "talk": [["Leutnant Orrin", "Alles in Ordnung. Gute Reise."]], "effects": {}},
+          {"weight": 0.25, "text": "Die Patrouille findet Bauteile aus geplünderten Wracks.", "talk": [["Leutnant Orrin", "Bergungsgut ohne Lizenz. Das kostet."]], "effects": {"scrap": -6}}
+        ]},
+        {"text": "Kontrolle verweigern", "outcomes": [
+          {"weight": 0.5, "text": "Orrin lässt euch ziehen, ohne ein weiteres Wort.", "talk": [["Leutnant Orrin", "Wie ihr wollt. Ihr habt heute Glück."]], "effects": {}},
+          {"weight": 0.5, "text": "Orrin notiert eure Kennung und gibt sie an alle Gildenhändler weiter.", "talk": [["Leutnant Orrin", "Das wird sich herumsprechen."]], "effects": {"flag": "ruf_schlecht"}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_haendlerin", "pool": "begegnung", "scene": "schiff", "ship": "schlepper", "ship_tint": "#D9C8A0",
+      "title": "Fliegende Händlerin",
+      "text": "Ein kleiner Schlepper mit bunt bemalten Frachtcontainern dreht bei.",
+      "talk": [["Händlerin Mirr", "Treibstoff, Ersatzteile, Gerüchte! Alles frisch, fast alles legal."]],
+      "choices": [
+        {"text": "2 Treibstoff kaufen", "cost": {"scrap": 7}, "outcomes": [
+          {"text": "Mirr pumpt den Treibstoff herüber und zwinkert in die Kamera.", "effects": {"fuel": 2}}
+        ]},
+        {"text": "Hüllenplatten kaufen", "cost": {"scrap": 6}, "outcomes": [
+          {"text": "Die Platten passen fast. Eure Crew schweißt sie an.", "effects": {"hull": 6}}
+        ]},
+        {"text": "Nach Gerüchten fragen", "outcomes": [
+          {"text": "Mirr beugt sich vor die Kamera.", "talk": [["Händlerin Mirr", "Die Jäger fliegen nie allein. Wo ein Späher ist, ist die Fregatte nicht weit. Merkt euch das."]], "effects": {}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [
+          {"text": "Mirr winkt euch hinterher.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_veyari_pilger", "pool": "begegnung", "scene": "schiff", "ship": "korvette", "ship_tint": "#B9A6E0",
+      "title": "Veyari-Pilger",
+      "text": "Eine schlanke Korvette der Veyari treibt antriebslos im System. An Bord singt jemand, auf allen Frequenzen.",
+      "talk": [
+        ["Pilgerin Ysse", "Ihr tragt etwas, das singt. Ich höre es bis hierher."],
+        ["@du", "Das geht euch nichts an."],
+        ["Pilgerin Ysse", "Alles, was singt, geht uns an."]
+      ],
+      "choices": [
+        {"text": "[Veyari] In ihrer Sprache antworten", "requires": {"species": "veyari"}, "outcomes": [
+          {"text": "Die beiden Veyari reden lange. Am Ende segnet Ysse den Kristall und schickt ihre Techniker herüber.", "effects": {"hull": 8}}
+        ]},
+        {"text": "Den Kristall zeigen", "outcomes": [
+          {"weight": 0.65, "text": "Ysse betrachtet den Kristall lange. Dann schickt sie Vorräte herüber, ohne ein Wort.", "effects": {"scrap": 8}},
+          {"weight": 0.35, "text": "Ihr Gesang bricht ab. Dann ist die Korvette fort.", "talk": [["Pilgerin Ysse", "Er gehört euch nicht. Er gehört niemandem."]], "effects": {}}
+        ]},
+        {"text": "Weiterfliegen", "outcomes": [
+          {"text": "Der Gesang folgt euch noch eine Weile über den Funk.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_frachter_in_not", "pool": "begegnung", "scene": "schiff", "ship": "mensch_frachter", "ship_tint": "#C9B79A",
+      "title": "Frachter in Not?",
+      "text": "Ein Frachter funkt, sein Antrieb sei ausgefallen. Die Sensoren zeigen allerdings warme Triebwerke.",
+      "talk": [["Kapitän Brask", "Bitte, kommt näher! Wir haben Verletzte an Bord!"]],
+      "choices": [
+        {"text": "Andocken und helfen", "outcomes": [
+          {"weight": 0.5, "text": "Die Verletzten sind echt, die Triebwerke liefen nur für die Heizung. Brask zahlt mit allem, was er hat.", "talk": [["Kapitän Brask", "Ich dachte schon, hier hilft keiner mehr."]], "effects": {"scrap": 12}},
+          {"weight": 0.5, "text": "Kaum liegt ihr längsseits, löst sich hinter dem Frachter ein Piratenkutter.", "talk": [["Kapitän Brask", "Nichts Persönliches."]], "battle": true, "victory": {"scrap": 8}}
+        ]},
+        {"text": "[Androide] Das Funksignal prüfen", "requires": {"species": "androide"}, "outcomes": [
+          {"text": "Euer Androide findet einen Piratencode im Signal. Ihr haltet Abstand und meldet die Falle der Gilde, die eine Prämie zahlt.", "effects": {"scrap": 6}}
+        ]},
+        {"text": "Abstand halten", "outcomes": [
+          {"text": "Ihr wartet. Nach einer Weile verstummt das Signal, und der Frachter springt davon.", "talk": [["@du", "Verletzte, die so schnell springen können? Schon klar."]], "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_kithra_kundschafter", "pool": "begegnung", "scene": "schiff", "ship": "korvette", "ship_tint": "#8FCF9A",
+      "title": "Kith'ra-Kundschafter",
+      "text": "Eine Kith'ra-Korvette taucht aus dem Schatten eines Mondes auf, die Waffenluken geschlossen.",
+      "talk": [
+        ["Kundschafter Tik-Rae", "Klick. Ihr riecht nach Jägern. Seid ihr Beute oder Jäger?"],
+        ["@du", "Beute. Leider."],
+        ["Kundschafter Tik-Rae", "Klick-klick. Dann fliegen wir ein Stück zusammen."]
+      ],
+      "choices": [
+        {"text": "[Kith'ra] Duftzeichen tauschen", "requires": {"species": "kithra"}, "outcomes": [
+          {"text": "Eure Kith'ra tauscht Duftzeichen. Tik-Rae schickt Karten mit sicheren Routen und zwei Kanister.", "effects": {"fuel": 2}}
+        ]},
+        {"text": "Ein Stück gemeinsam fliegen", "outcomes": [
+          {"text": "Die Korvette deckt euch bis zum Systemrand. Ihre Drohnen flicken nebenbei eine Hüllenplatte.", "effects": {"hull": 4}}
+        ]},
+        {"text": "Lieber allein weiter", "outcomes": [
+          {"text": "Tik-Rae klickt etwas, das wie ein Lachen klingt, und verschwindet.", "effects": {}}
+        ]}
+      ]
+    },
+    {
+      "id": "b_bergerin", "pool": "begegnung", "scene": "schiff", "ship": "schlepper", "ship_tint": "#C4CAD3",
+      "title": "Bergungsschlepper",
+      "text": "Ein Bergungsschlepper zieht ein halbes Wrack hinter sich her, quer durchs System.",
+      "talk": [["Bergerin Juno", "Keine Sorge, das ist meins. Wollt ihr was davon? Ich hab Platten übrig."]],
+      "choices": [
+        {"text": "Hüllenplatten kaufen", "cost": {"scrap": 7}, "outcomes": [
+          {"text": "Juno schickt einen Stapel Platten herüber. Gute Ware.", "effects": {"hull": 8}}
+        ]},
+        {"text": "Grüßen und weiterfliegen", "outcomes": [
+          {"text": "Juno tippt sich an die Mütze und zieht weiter.", "effects": {}}
         ]}
       ]
     }

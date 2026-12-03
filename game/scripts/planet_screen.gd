@@ -56,6 +56,8 @@ func _ready() -> void:
 	Game.tutorial = true
 	planet = PlanetState.load_json(Game.PROLOG_MAP)
 	planet.protected = true
+	planet.hurt_scale = PlanetState.PROLOG_HURT_SCALE
+	planet.calm = true
 	for c: Array in CREW:
 		var m := CrewMember.new(c[0], "mensch", Vector2i.ZERO)
 		if c[1]:
