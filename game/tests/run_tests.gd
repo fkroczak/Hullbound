@@ -3533,8 +3533,15 @@ func test_codex_story_list_pages_instead_of_shrinking() -> void:
 	check(per_page < count and per_page >= 10, "Story-Liste blättert nicht oder zeigt zu wenig: %d" % per_page)
 	check(per_page * HudStyle.CODEX_MIN_ITEM_H + HudStyle.CODEX_ARROW_H <= room, "Seite plus Pfeile passt nicht")
 	check(HudStyle.codex_page_size(room, 5) == 5, "Kurze Liste blättert unnötig")
-	check(HudStyle.codex_scroll(0, 1, room, count) == count - per_page, "Blättern landet nicht auf der letzten Seite")
-	check(HudStyle.codex_scroll(count - per_page, -1, room, count) == 0, "Zurückblättern landet nicht am Anfang")
+	check(HudStyle.codex_scroll(0, 1, room, count) == mini(per_page, count - per_page), "Blättern springt nicht um eine Seite")
+	var last := 0
+	for i in 5:
+		last = HudStyle.codex_scroll(last, 1, room, count)
+	check(last == count - per_page, "Blättern landet nicht auf der letzten Seite")
+	var back := last
+	for i in 5:
+		back = HudStyle.codex_scroll(back, -1, room, count)
+	check(back == 0, "Zurückblättern landet nicht am Anfang")
 	check(HudStyle.codex_page_size(216.0 - 42.0 - 4.0, count) >= 8, "Auf 4:3 zu wenige Einträge je Seite")
 
 

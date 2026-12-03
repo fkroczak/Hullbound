@@ -14,6 +14,8 @@ const STORY_PATH := "res://data/story.json"
 ## Spielmechaniken (Entern, Teleporter …), Texte in data/codex_tech.json.
 const KIND_TECH := "tech"
 const TECH_PATH := "res://data/codex_tech.json"
+## Schon gesehene Zwischensequenzen (data/cutscenes.json, Cutscenes).
+const KIND_CUTSCENE := "cutscenes"
 const STARTERS := {KIND_SHIP: ["mensch_frachter", "korvette", "schlepper"], KIND_SPECIES: ["mensch"]}
 
 static var _known: Dictionary = {}
@@ -25,7 +27,7 @@ static var _tech: Dictionary = {}  # id -> {name, icon, hint, text}
 static func _load() -> void:
 	if not _known.is_empty():
 		return
-	_known = {KIND_SHIP: {}, KIND_SPECIES: {}, KIND_STORY: {}, KIND_TECH: {}}
+	_known = {KIND_SHIP: {}, KIND_SPECIES: {}, KIND_STORY: {}, KIND_TECH: {}, KIND_CUTSCENE: {}}
 	if FileAccess.file_exists(PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if parsed is Dictionary:
