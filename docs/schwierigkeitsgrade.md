@@ -228,3 +228,22 @@ Mögliche Änderungen (**zurückgestellt**, Entscheidung Spielleiter 2.12.2026: 
 3. Mehr Spielraum: `front_step` 0.11 statt 0.12 (10 statt 9 Sprünge).
 
 Noch nicht belastbar: 4 Runs, vermutlich ein Spieler, nur Wahnsinn. Nächster Schritt: Runs auf Normal und weitere Wahnsinn-Runs abwarten, dann entscheiden.
+
+### Fünfter geteilter Run (3.12.2026): Flucht und Notsignal
+
+1 neuer Run (Android, 0.3.33), Jagd auf Wahnsinn mit dem Schlepper (Bordkanone, Brandkanone, 2 Menschen). Verloren in Sektor 1 nach 4 min, **erstmals nicht durch die Jäger**, sondern durch einen Schweren Kutter.
+
+| Station | Typ | Was geschah | Hülle | Treibstoff | Rohstoffe |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Händler | 2 Treibstoff gekauft | 36 | +2 | −12 |
+| 2 | Kampf | „Falsche Flagge“: friedlich gelöst | – | −1 | – |
+| 3 | Kampf | Schwerer Kutter: **Flucht** | **−28** | −1 | – |
+| 4 | Planet | „Die doppelte Welt“ | – | −1 | – |
+| 5 | Reparatur | Ankunft mit 8 Hülle, 3 Rohstoffen, leerem Tank → Notsignal → „Piraten antworten“ (Schwerer Kutter) → zerstört | −8 | −3 | – |
+
+Befund: Die Kette ist Flucht → kaum Hülle → Tank leer → Notsignal → Kampf. Die Flucht kostete 28 der 36 Hülle; das Notsignal brachte dann einen Kampf, der mit 8 Hülle nicht zu gewinnen war. Die Reparaturstation half nicht, weil die Rohstoffe beim Händler in Treibstoff gegangen waren. Bestätigt Risiko 3 (Treibstoff, Front und Jäger zusammen) von der Treibstoffseite: Auf Wahnsinn reichen 4 Treibstoff kaum, und der Ausweg Notsignal endet bei wenig Hülle tödlich.
+
+Stand nach 5 Runs (Prüfung 4.12.2026): 5× Jagd/Wahnsinn, 0 Siege; 4× Jäger-Fregatte, 1× Schwerer Kutter nach Notsignal; 4× Sektor 1, 1× Sektor 2. Weiter nicht belastbar (nur Wahnsinn, vermutlich ein Spieler). Die zurückgestellten Änderungen oben bleiben zurückgestellt; zusätzlich zu beobachten:
+
+- Wie teuer Fluchten auf Wahnsinn sind (hier −28 Hülle gegen einen normalen Kampfgegner in Sektor 1).
+- Ob „Piraten antworten“ bei sehr wenig Hülle ein No-win-Fall ist. Möglicher Hebel: Gewicht von `notsignal_piraten` senken, wenn die Hülle niedrig ist, oder eine Ausweichoption (Rohstoffe/Fracht abgeben) anbieten.
