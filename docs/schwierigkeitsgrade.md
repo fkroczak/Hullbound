@@ -235,7 +235,7 @@ Noch nicht belastbar: 4 Runs, vermutlich ein Spieler, nur Wahnsinn. Nächster Sc
 
 | Station | Typ | Was geschah | Hülle | Treibstoff | Rohstoffe |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Händler | 2 Treibstoff gekauft | 36 | +2 | −12 |
+| 1 | Händler | 2 Treibstoff gekauft (Start: 36 Hülle, 4 Treibstoff, 15 Rohstoffe) | – | +2 | −12 |
 | 2 | Kampf | „Falsche Flagge“: friedlich gelöst | – | −1 | – |
 | 3 | Kampf | Schwerer Kutter: **Flucht** | **−28** | −1 | – |
 | 4 | Planet | „Die doppelte Welt“ | – | −1 | – |
