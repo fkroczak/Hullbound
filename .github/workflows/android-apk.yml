@@ -8,6 +8,8 @@
 #    (alte „apk-…“-Tags gehen weiter und bauen ebenfalls beide)
 # Das Release entsteht nur, wenn beide Builds geklappt haben. Danach bleiben nur die 10 neuesten
 # Releases erhalten, ältere werden samt Tag gelöscht.
+# Dazu kommt die Web-Version: Läuft der Build auf main, geht sie nach dem Release auf GitHub Pages.
+# Einmalig nötig: Settings → Pages → Source „GitHub Actions“. Klappt sie nicht, bleibt das Release trotzdem.
 name: Release bauen (Android + Windows + iOS)
 
 on:
@@ -178,6 +180,53 @@ jobs:
     with:
       called_from_release: true
 
+  web:
+    # Web-Version ohne Threads: läuft auch in Safari und braucht keine besonderen Server-Header
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Godot-Exportvorlagen aus dem Cache
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-web-${{ env.GODOT_VERSION }}
+
+      - name: Godot installieren
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          if [ "${{ steps.templates.outputs.cache-hit }}" != "true" ]; then
+            curl -sSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+            unzip -q templates.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d "$RUNNER_TEMP/tpl"
+            dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+            mkdir -p "$dest"
+            mv "$RUNNER_TEMP"/tpl/templates/* "$dest/"
+          fi
+
+      - name: Versionsnummer setzen
+        env:
+          VERSION_NAME: ${{ needs.android.outputs.version }}
+        run: sed -i "s/^config\/version=.*/config\/version=\"${VERSION_NAME}\"/" game/project.godot
+
+      - name: Web-Version exportieren
+        run: |
+          "$GODOT" --headless --path game --import
+          mkdir -p build/web
+          "$GODOT" --headless --path game --export-release "Web" ../build/web/index.html
+          test -s build/web/index.html
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
   release:
     needs: [android, windows, ios]
     runs-on: ubuntu-latest
@@ -207,6 +256,8 @@ jobs:
 
             **iOS:** Die IPA ist unsigniert. Mit AltStore oder Sideloadly und der eigenen Apple-ID aufs iPhone bringen (kostenlose Apple-ID: alle 7 Tage neu signieren).
 
+            **Ohne Installation (auch iPhone):** https://fkroczak.github.io/Hullbound/ zeigt die neueste Version von `main`. In Safari über „Teilen“ → „Zum Home-Bildschirm“ startet sie wie eine App.
+
       # Nur die 10 neuesten Releases behalten; ältere samt Tag löschen
       - name: Alte Releases aufräumen
         env:
@@ -220,3 +271,19 @@ jobs:
                 echo "Lösche Release $tag"
                 gh release delete "$tag" --cleanup-tag --yes --repo "${{ github.repository }}"
               done
+
+  pages:
+    # Erst nach dem Release und nur von main: Es gibt eine Web-Adresse, Test-Branches
+    # sollen sie nicht überschreiben (GitHub lässt Pages ohnehin nur vom Standardbranch zu)
+    needs: [web, release]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

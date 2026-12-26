@@ -21,12 +21,19 @@ const YES := "ja"
 const NO := "nein"
 
 
+## Im Browser geht das Teilen nicht: Google erlaubt fremden Seiten keinen Zugriff auf die Antwort
+## (kein CORS). Jedes Senden sähe wie ein Fehler aus und käme bei jedem Start erneut.
+static func available() -> bool:
+	return not OS.has_feature("web")
+
+
 static func enabled() -> bool:
-	return str(Settings.get_value("share_logs")) == YES
+	return available() and str(Settings.get_value("share_logs")) == YES
 
 
+## Schon entschieden? Wo Teilen nicht geht, gibt es auch nichts zu fragen.
 static func asked() -> bool:
-	return str(Settings.get_value("share_logs")) != ASK
+	return not available() or str(Settings.get_value("share_logs")) != ASK
 
 
 ## Protokoll (JSON-Text) mit Version und Plattform als Text fürs Formularfeld ("" = nicht lesbar).
