@@ -46,9 +46,10 @@ func _rows() -> Array:
 			"note": Loc.t("Kampf hält an, solange Crew oder Waffe ausgewählt ist")},
 		{"key": "shake", "label": Loc.t("Wackeln"), "options": [[true, Loc.t("An")], [false, Loc.t("Aus")]],
 			"note": Loc.t("Bildschirm wackelt bei Treffern und Explosionen")},
-		{"key": "share_logs", "label": Loc.t("Protokolle teilen"), "options": [[RunShare.YES, Loc.t("An")], [RunShare.NO, Loc.t("Aus")]],
-			"note": Loc.t("Run-Protokolle anonym für das Balancing senden (ohne Namen, ohne Geräte-ID)")},
 	]
+	if RunShare.available():
+		rows.append({"key": "share_logs", "label": Loc.t("Protokolle teilen"), "options": [[RunShare.YES, Loc.t("An")], [RunShare.NO, Loc.t("Aus")]],
+			"note": Loc.t("Run-Protokolle anonym für das Balancing senden (ohne Namen, ohne Geräte-ID)")})
 	if Settings.has_fullscreen():
 		rows.append({"key": "fullscreen", "label": Loc.t("Vollbild"), "options": [[true, Loc.t("An")], [false, Loc.t("Aus")]], "note": Loc.t("Nur am Computer")})
 	return rows
